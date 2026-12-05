@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -150,8 +151,8 @@ public class TutorServiceImpl implements TutorService {
         IPage<TutorEntity> p = tutorMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
         List<TutorEntity> records = p.getRecords();
-        Map<Long, Long> evalCount = countMap(evaluationMapper.countGroupByTutorIds(userIds(records)), records);
-        Map<Long, Long> finishedCount = countMap(appointmentMapper.countFinishedGroupByTutorIds(userIds(records)), records);
+        Map<Long, Long> evalCount = countByTutorIds(records, evaluationMapper::countGroupByTutorIds);
+        Map<Long, Long> finishedCount = countByTutorIds(records, appointmentMapper::countFinishedGroupByTutorIds);
         IPage<TutorVO> result = p.convert(t -> toVO(t, evalCount, finishedCount));
         // 写入缓存，过期时间3分钟；写失败不影响返回结果
         try {
@@ -213,8 +214,8 @@ public class TutorServiceImpl implements TutorService {
             return Collections.emptyList();
         }
         List<TutorEntity> list = tutorMapper.selectBatchIds(ids);
-        Map<Long, Long> evalCount = countMap(evaluationMapper.countGroupByTutorIds(userIds(list)), list);
-        Map<Long, Long> finishedCount = countMap(appointmentMapper.countFinishedGroupByTutorIds(userIds(list)), list);
+        Map<Long, Long> evalCount = countByTutorIds(list, evaluationMapper::countGroupByTutorIds);
+        Map<Long, Long> finishedCount = countByTutorIds(list, appointmentMapper::countFinishedGroupByTutorIds);
         return list.stream().map(t -> toVO(t, evalCount, finishedCount)).collect(Collectors.toList());
     }
 
@@ -247,8 +248,8 @@ public class TutorServiceImpl implements TutorService {
            .orderByDesc(TutorEntity::getRating)
            .last("LIMIT " + limit);
         List<TutorEntity> list = tutorMapper.selectList(qw);
-        Map<Long, Long> evalCount = countMap(evaluationMapper.countGroupByTutorIds(userIds(list)), list);
-        Map<Long, Long> finishedCount = countMap(appointmentMapper.countFinishedGroupByTutorIds(userIds(list)), list);
+        Map<Long, Long> evalCount = countByTutorIds(list, evaluationMapper::countGroupByTutorIds);
+        Map<Long, Long> finishedCount = countByTutorIds(list, appointmentMapper::countFinishedGroupByTutorIds);
         return list.stream().map(t -> toVO(t, evalCount, finishedCount)).collect(Collectors.toList());
     }
 
@@ -262,8 +263,8 @@ public class TutorServiceImpl implements TutorService {
         qw.eq(TutorEntity::getStatus, 1)
            .eq(subjectId != null, TutorEntity::getSubjectId, subjectId);
         List<TutorEntity> list = tutorMapper.selectList(qw);
-        Map<Long, Long> evalCount = countMap(evaluationMapper.countGroupByTutorIds(userIds(list)), list);
-        Map<Long, Long> finishedCount = countMap(appointmentMapper.countFinishedGroupByTutorIds(userIds(list)), list);
+        Map<Long, Long> evalCount = countByTutorIds(list, evaluationMapper::countGroupByTutorIds);
+        Map<Long, Long> finishedCount = countByTutorIds(list, appointmentMapper::countFinishedGroupByTutorIds);
         List<TutorVO> vos = list.stream().map(t -> toVO(t, evalCount, finishedCount)).collect(Collectors.toList());
         for (TutorVO v : vos) {
             v.setRecommendScore(creditRules.recommendScore(
@@ -299,6 +300,16 @@ public class TutorServiceImpl implements TutorService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
+    }
+
+    /** 先判空再查聚合：老师列表筛不到结果时，不能拼出 IN () 这样的非法 SQL */
+    private Map<Long, Long> countByTutorIds(List<TutorEntity> records,
+                                             Function<List<Long>, List<Map<String, Object>>> query) {
+        List<Long> ids = userIds(records);
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return countMap(query.apply(ids), records);
     }
 
     /** 把 mapper 返回的聚合行转为 userId -> count，空查询返回空 Map */
