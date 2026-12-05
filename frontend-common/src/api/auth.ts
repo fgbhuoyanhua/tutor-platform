@@ -1,4 +1,4 @@
-import { get, post } from './request';
+import { get, post, put } from './request';
 import type { LoginVO, RegisterDTO } from '../models';
 
 /** 发送短信验证码（Redis 可用时有效） */
@@ -14,4 +14,12 @@ export function register(data: RegisterDTO): Promise<void> {
 /** 登录，返回 JWT 与角色信息 */
 export function login(username: string, password: string): Promise<LoginVO> {
   return post<LoginVO>('/auth/login', { username, password });
+}
+
+/**
+ * 修改密码（登录后所有角色可用）
+ * 后端会校验：原密码是否正确、新密码 6-20 位、新密码不能与原密码相同
+ */
+export function updatePassword(oldPassword: string, newPassword: string): Promise<void> {
+  return put<void>('/users/password', { oldPassword, newPassword });
 }

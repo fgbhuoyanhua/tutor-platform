@@ -26,7 +26,9 @@ public class RoleInterceptor implements HandlerInterceptor {
         }
         Integer role = UserContext.getRole();
         for (int r : require.value()) {
-            if (r == role) {
+            // role 为 null 说明 JWT 拦截器把它当公开接口放行了（历史坑：/api/tutors/ 前缀），
+            // 此时按未登录/无权限处理，不能直接拆箱抛 NPE 变成 500
+            if (role != null && r == role) {
                 return true;
             }
         }

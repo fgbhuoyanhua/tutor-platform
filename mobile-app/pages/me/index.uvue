@@ -25,6 +25,10 @@
     <view class="card menu-card">
       <!-- 2026-11-25：UVUE 里 computed 布尔（isTutor/isStudent）放在多个相邻 v-if 上只有第一个生效，
            实测会导致学生看到老师的「课时账单」入口。改为从「角色」出发单分支判断。 -->
+      <view v-if="role == 2" class="menu-item menu-item-gap" @click="goMyTutor">
+        <text class="menu-text">我的家教信息</text>
+        <text class="menu-arrow">›</text>
+      </view>
       <view v-if="role == 2" class="menu-item menu-item-gap" @click="goCert">
         <text class="menu-text">资格认证</text>
         <text class="menu-arrow">›</text>
@@ -122,6 +126,9 @@ export default {
     },
     goCert() {
       uni.navigateTo({ url: '/pages/tutor/cert' })
+    },
+    goMyTutor() {
+      uni.navigateTo({ url: '/pages/tutor/my' })
     },
     goBill() {
       uni.navigateTo({ url: '/pages/tutor/bill' })

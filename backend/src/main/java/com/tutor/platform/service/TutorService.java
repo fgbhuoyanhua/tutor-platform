@@ -24,6 +24,9 @@ public interface TutorService {
 
     TutorVO detail(Long id);
 
+    /** 当前登录老师自己的家教信息：不筛状态（待审核/驳回也要能编辑），没有则返回 null */
+    TutorVO mine(Long userId);
+
     /** 按 tutor.id 列表批量组装 VO（收藏等场景用） */
     List<TutorVO> listByIds(List<Long> ids);
 

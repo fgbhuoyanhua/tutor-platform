@@ -121,7 +121,11 @@
             </span>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="logout">退出登录</el-dropdown-item>
+                <el-dropdown-item command="password">
+                  <el-icon><Lock /></el-icon>
+                  修改密码
+                </el-dropdown-item>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -154,6 +158,7 @@ import {
   Tickets,
   Warning,
   CircleClose,
+  Lock,
 } from '@element-plus/icons-vue';
 import {
   ROLE_LABELS,
@@ -221,6 +226,8 @@ function onCommand(cmd: string) {
   if (cmd === 'logout') {
     userStore.logout();
     router.push('/login');
+  } else if (cmd === 'password') {
+    router.push('/me/password');
   }
 }
 </script>

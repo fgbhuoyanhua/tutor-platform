@@ -112,6 +112,12 @@ const router = createRouter({
           meta: { title: '我的消息', roles: [1, 2] },
         },
         {
+          path: 'me/password',
+          name: 'password',
+          component: () => import('@/views/me/Password.vue'),
+          meta: { title: '修改密码', roles: [1, 2, ROLE_ADMIN] },
+        },
+        {
           path: 'admin/stats',
           name: 'adminStats',
           component: () => import('@/views/admin/Stats.vue'),

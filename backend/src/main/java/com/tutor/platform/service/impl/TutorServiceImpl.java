@@ -192,6 +192,22 @@ public class TutorServiceImpl implements TutorService {
     }
 
     @Override
+    public TutorVO mine(Long userId) {
+        LambdaQueryWrapper<TutorEntity> qw = new LambdaQueryWrapper<>();
+        qw.eq(TutorEntity::getUserId, userId)
+          .orderByDesc(TutorEntity::getId)
+          .last("LIMIT 1");
+        TutorEntity t = tutorMapper.selectOne(qw);
+        if (t == null) {
+            return null;
+        }
+        List<TutorEntity> one = List.of(t);
+        Map<Long, Long> evalCount = countMap(evaluationMapper.countGroupByTutorIds(List.of(t.getUserId())), one);
+        Map<Long, Long> finishedCount = countMap(appointmentMapper.countFinishedGroupByTutorIds(List.of(t.getUserId())), one);
+        return toVO(t, evalCount, finishedCount);
+    }
+
+    @Override
     public List<TutorVO> listByIds(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyList();

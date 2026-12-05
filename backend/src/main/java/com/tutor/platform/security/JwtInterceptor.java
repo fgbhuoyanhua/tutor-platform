@@ -31,6 +31,8 @@ public class JwtInterceptor implements HandlerInterceptor {
                 && !uri.startsWith("/api/tutors/income")
                 && !uri.startsWith("/api/tutors/my-students")
                 && !uri.startsWith("/api/tutors/dashboard")
+                // /api/tutors/mine 必须带 token 才能知道"我是谁"，不能当公开详情放行
+                && !uri.startsWith("/api/tutors/mine")
                 && (uri.equals("/api/tutors") || uri.startsWith("/api/tutors/")
                 || uri.equals("/api/evaluations/tutor/") || uri.startsWith("/api/evaluations/tutor/"));
         if (publicGet) {

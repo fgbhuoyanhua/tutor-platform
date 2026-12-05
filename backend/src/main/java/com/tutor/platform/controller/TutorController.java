@@ -98,6 +98,13 @@ public class TutorController {
         return ApiResponse.ok(tutorService.detail(id));
     }
 
+    @Operation(summary = "当前老师自己的家教信息（含待审核/未通过，未发布返回 null）")
+    @GetMapping("/mine")
+    @RequireRole({UserContext.ROLE_TUTOR})
+    public ApiResponse<TutorVO> mine() {
+        return ApiResponse.ok(tutorService.mine(UserContext.getUid()));
+    }
+
     @Operation(summary = "老师发布家教信息")
     @PostMapping
     @RequireRole({UserContext.ROLE_TUTOR})
