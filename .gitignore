@@ -57,6 +57,7 @@ tmp*.png
 docs/**
 # 开工必备：换电脑/换对话后靠这几份捡回上下文
 !docs/交接单.md
+!docs/交接表-*.md
 !docs/技能使用指南.md
 !docs/技能调研清单.md
 
