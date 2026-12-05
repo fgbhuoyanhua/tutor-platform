@@ -74,6 +74,10 @@
             <el-icon><Warning /></el-icon>
             <span>投诉处理</span>
           </el-menu-item>
+          <el-menu-item index="/admin/pending-orders">
+            <el-icon><AlarmClock /></el-icon>
+            <span>待介入订单</span>
+          </el-menu-item>
           <el-menu-item index="/admin/violations">
             <el-icon><CircleClose /></el-icon>
             <span>违规记录</span>
@@ -159,6 +163,7 @@ import {
   Warning,
   CircleClose,
   Lock,
+  AlarmClock,
 } from '@element-plus/icons-vue';
 import {
   ROLE_LABELS,

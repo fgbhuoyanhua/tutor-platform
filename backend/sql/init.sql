@@ -64,6 +64,10 @@ CREATE TABLE `appointment` (
   `status`       TINYINT       NOT NULL COMMENT '0待确认 1已预约 2授课中 3已完成 4已取消 5已拒绝',
   `pay_status`   TINYINT       NOT NULL DEFAULT 0 COMMENT '支付状态：0未支付 1已支付',
   `create_time`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '下单时间',
+  `remind_count` INT           NOT NULL DEFAULT 0 COMMENT '已提醒次数（0未提醒 1T1 2T2 3T3，管理员再催继续累加）',
+  `last_remind_time` DATETIME  DEFAULT NULL COMMENT '最近一次提醒时间',
+  `cancel_reason` VARCHAR(20)  DEFAULT NULL COMMENT '取消来源：student/timeout/admin',
+  `cancel_note`  VARCHAR(255)  DEFAULT NULL COMMENT '取消说明/理由',
   -- 有效占位标记：订单处于有效状态(0待确认/1已预约/2授课中)时为 1，否则为 NULL。
   -- MySQL 唯一索引允许多个 NULL，故已完成/已取消/已拒绝 的订单不会互相冲突。
   `active_flag`  TINYINT       GENERATED ALWAYS AS (
@@ -73,6 +77,7 @@ CREATE TABLE `appointment` (
   UNIQUE KEY `uk_order_no` (`order_no`),
   KEY `idx_student` (`student_id`),
   KEY `idx_tutor` (`tutor_id`),
+  KEY `idx_status_create` (`status`, `create_time`),
   -- 并发冲突兜底：同一老师同一日期同一时间段仅允许一个【有效】预约（状态 0/1/2）。
   -- ⚠️ 不能把 status 直接放进唯一键：否则同一时段只能各存在一条已完成/已取消订单，
   --    正常的复购场景（同一老师同一时段上第二次课）会在「确认完成」时抛 uk_slot 冲突。

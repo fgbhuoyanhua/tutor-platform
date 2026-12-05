@@ -183,6 +183,10 @@ public class OrderServiceImpl implements OrderService {
         if (rows == 0) {
             throw new BizException("订单状态已变化或无权操作");
         }
+        // 学生取消：补写取消来源，前端据此显示「学生取消」而不是只显示「已取消」
+        if ("cancel".equals(action)) {
+            appointmentMapper.updateCancelReasonIfNull(orderId, OrderDomain.CANCEL_STUDENT);
+        }
         // 状态流转后站内消息通知对端（fromId=操作者，toId=接收者）
         String orderNo = order.getOrderNo();
         switch (action) {
@@ -383,6 +387,11 @@ public class OrderServiceImpl implements OrderService {
                 .status(o.getStatus())
                 .statusName(o.getStatus() == null ? null : OrderDomain.statusText(o.getStatus()))
                 .createTime(o.getCreateTime())
+                .remindCount(o.getRemindCount())
+                .lastRemindTime(o.getLastRemindTime())
+                .cancelReason(o.getCancelReason())
+                .cancelReasonLabel(OrderDomain.cancelReasonText(o.getCancelReason()))
+                .cancelNote(o.getCancelNote())
                 .build();
     }
 

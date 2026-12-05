@@ -42,4 +42,16 @@ public class AppointmentEntity {
     private Integer payStatus;
 
     private LocalDateTime createTime;
+
+    /** 已提醒次数：0未提醒 1已过T1 2已过T2 3已过T3（管理员再催继续累加） */
+    private Integer remindCount;
+
+    /** 最近一次提醒时间 */
+    private LocalDateTime lastRemindTime;
+
+    /** 取消来源：student 学生取消 / timeout 系统超时自动关闭 / admin 管理员代取消 */
+    private String cancelReason;
+
+    /** 取消说明（管理员代取消的理由 / 系统固定文案） */
+    private String cancelNote;
 }

@@ -142,6 +142,12 @@ const router = createRouter({
           meta: { title: '投诉处理', roles: [ROLE_ADMIN] },
         },
         {
+          path: 'admin/pending-orders',
+          name: 'adminPendingOrders',
+          component: () => import('@/views/admin/PendingOrders.vue'),
+          meta: { title: '待介入订单', roles: [ROLE_ADMIN] },
+        },
+        {
           path: 'admin/violations',
           name: 'adminViolations',
           component: () => import('@/views/admin/ViolationList.vue'),

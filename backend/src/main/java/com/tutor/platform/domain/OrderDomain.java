@@ -19,6 +19,11 @@ public final class OrderDomain {
     public static final int CANCELED = 4;
     public static final int REJECTED = 5;
 
+    /** 取消来源：学生取消 / 系统超时自动关闭 / 管理员代取消 */
+    public static final String CANCEL_STUDENT = "student";
+    public static final String CANCEL_TIMEOUT = "timeout";
+    public static final String CANCEL_ADMIN = "admin";
+
     /** 订单双方角色：学生 / 老师 */
     public static final int OP_STUDENT = 1;
     public static final int OP_TUTOR = 2;
@@ -73,6 +78,19 @@ public final class OrderDomain {
             case CANCELED -> "已取消";
             case REJECTED -> "已拒绝";
             default -> "未知";
+        };
+    }
+
+    /** 取消来源中文（前端直接展示，避免两端各维护一套映射） */
+    public static String cancelReasonText(String reason) {
+        if (reason == null) {
+            return null;
+        }
+        return switch (reason) {
+            case CANCEL_STUDENT -> "学生取消";
+            case CANCEL_TIMEOUT -> "系统超时自动关闭";
+            case CANCEL_ADMIN -> "管理员代取消";
+            default -> "其他原因";
         };
     }
 }

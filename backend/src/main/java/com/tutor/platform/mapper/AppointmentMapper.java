@@ -7,6 +7,8 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -96,4 +98,47 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
     @Select("SELECT status AS status, COUNT(*) AS cnt FROM appointment " +
             "WHERE tutor_id = #{tutorId} GROUP BY status ORDER BY status")
     List<Map<String, Object>> statusDistribution(@Param("tutorId") Long tutorId);
+
+    // ==================== 超时未确认（二期） ====================
+
+    /**
+     * 扫描待确认且已超过 T1 的订单（按创建时间升序），limit 防止单次扫描过大。
+     */
+    @Select("SELECT * FROM appointment WHERE status = 0 AND create_time <= #{deadline} " +
+            "ORDER BY create_time ASC LIMIT #{limit}")
+    List<AppointmentEntity> selectPendingBefore(@Param("deadline") LocalDateTime deadline,
+                                                @Param("limit") int limit);
+
+    /**
+     * 幂等推进提醒阶段：仅当当前 remind_count 小于目标阶段才更新。
+     * 并发/重复扫描时只有第一次能成功（返回 1），后续返回 0，保证同一阶段只提醒一次。
+     */
+    @Update("UPDATE appointment SET remind_count = #{stage}, last_remind_time = #{now} " +
+            "WHERE id = #{id} AND status = 0 " +
+            "AND (remind_count IS NULL OR remind_count < #{stage})")
+    int markRemindIfLower(@Param("id") Long id,
+                          @Param("stage") int stage,
+                          @Param("now") LocalDateTime now);
+
+    /**
+     * 管理员再催一次：不限阶段，提醒次数 +1，并刷新最近提醒时间。
+     */
+    @Update("UPDATE appointment SET remind_count = COALESCE(remind_count, 0) + 1, " +
+            "last_remind_time = #{now} WHERE id = #{id} AND status = 0")
+    int markAdminRemind(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /**
+     * 超时自动关闭 / 管理员代取消：仅允许从待确认(0) → 已取消(4)，并写取消来源。
+     * status 离开 0/1/2 后 active_flag 自动变 NULL，时段释放。
+     */
+    @Update("UPDATE appointment SET status = 4, cancel_reason = #{reason}, cancel_note = #{note} " +
+            "WHERE id = #{id} AND status = 0")
+    int cancelIfPending(@Param("id") Long id,
+                        @Param("reason") String reason,
+                        @Param("note") String note);
+
+    /** 学生取消成功后补写取消来源（仅当为空时，避免覆盖系统/管理员原因） */
+    @Update("UPDATE appointment SET cancel_reason = #{reason} " +
+            "WHERE id = #{id} AND status = 4 AND cancel_reason IS NULL")
+    int updateCancelReasonIfNull(@Param("id") Long id, @Param("reason") String reason);
 }

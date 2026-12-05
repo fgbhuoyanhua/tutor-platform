@@ -65,3 +65,15 @@ app:
   upload:
     # 证明材料存储根目录，生产用 UPLOAD_DIR 覆盖
     dir: ${UPLOAD_DIR:E:/毕业设计/project/uploads}
+
+# 老师超时未确认：分级提醒 → 管理员介入 → 自动关闭
+# 测试时可用命令行参数覆盖为秒级，例如 --order.timeout.t1=10s --order.timeout.scan-interval-ms=2000
+order:
+  timeout:
+    enabled: true
+    scan-interval-ms: 300000  # 5 分钟
+    batch-size: 200
+    t1: 30m   # 首次提醒老师
+    t2: 2h    # 二次提醒
+    t3: 6h    # 进入管理员待介入队列 + 提醒学生
+    t4: 24h   # 系统自动关闭，释放时段

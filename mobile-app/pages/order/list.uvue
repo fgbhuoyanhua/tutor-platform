@@ -11,7 +11,7 @@
     <view v-for="(o: UTSJSONObject, i: number) in list" :key="i" class="card order-card">
       <view class="order-head">
         <text class="subject">{{ o['subjectName'] }}</text>
-        <text class="status">{{ fmtStatus(o['status'] as number) }}</text>
+        <text class="status">{{ statusText(o) }}</text>
       </view>
       <view class="order-body">
         <view class="row">
@@ -25,6 +25,10 @@
         <view class="row">
           <text class="label">金额</text>
           <text class="value price">¥{{ o['totalPrice'] }}</text>
+        </view>
+        <view v-if="o['status'] == 4 && o['cancelNote'] != null" class="row">
+          <text class="label">取消说明</text>
+          <text class="value cancel-note">{{ o['cancelNote'] }}</text>
         </view>
       </view>
       <view class="order-foot">
@@ -134,6 +138,17 @@ export default {
   methods: {
     fmtStatus(status: number): string {
       return orderStatusLabel(status)
+    },
+    statusText(o: UTSJSONObject): string {
+      const s = o['status'] as number
+      if (s != 4) {
+        return orderStatusLabel(s)
+      }
+      const label = o['cancelReasonLabel']
+      if (label != null) {
+        return '已取消 · ' + (label as string)
+      }
+      return '已取消'
     },
     goIncome() {
       uni.navigateTo({ url: '/pages/tutor/income' })
@@ -326,6 +341,9 @@ background: #f5f7fa;
 .price {
   color: #f56c6c;
   font-weight: 600;
+}
+.cancel-note {
+  color: #f56c6c;
 }
 .order-foot {
   display: flex;

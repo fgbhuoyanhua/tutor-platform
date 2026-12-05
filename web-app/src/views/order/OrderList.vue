@@ -15,9 +15,17 @@
         <el-table-column label="金额" width="110">
           <template #default="{ row }">{{ formatPrice(row.totalPrice) }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column label="状态" width="160">
           <template #default="{ row }">
-            <el-tag :type="tagType(row.status)" size="small">{{ orderStatusLabel(row.status) }}</el-tag>
+            <el-tag :type="tagType(row.status)" size="small">
+              {{ row.statusName || orderStatusLabel(row.status) }}
+            </el-tag>
+            <div v-if="row.status === 4 && row.cancelReasonLabel" class="cancel-reason">
+              {{ row.cancelReasonLabel }}
+            </div>
+            <div v-if="row.status === 4 && row.cancelNote" class="cancel-note" :title="row.cancelNote">
+              {{ row.cancelNote }}
+            </div>
           </template>
         </el-table-column>
         <el-table-column label="下单时间" width="150">
@@ -315,5 +323,19 @@ async function doAction(row: OrderVO, action: string) {
   padding: 12px;
   background: linear-gradient(135deg, #f8faff, #f0f4ff);
   border-radius: 10px;
+}
+.cancel-reason {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #f56c6c;
+}
+.cancel-note {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #909399;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 150px;
 }
 </style>

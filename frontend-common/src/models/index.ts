@@ -165,7 +165,17 @@ export interface OrderVO {
   timeSlot: string;
   totalPrice: number;
   status: number;
+  /** 状态中文名（后端统一给出） */
+  statusName?: string;
   createTime: string;
+  /** 超时提醒次数（0未提醒 1T1 2T2 3T3，管理员再催继续累加） */
+  remindCount?: number;
+  lastRemindTime?: string | null;
+  /** 取消来源：student / timeout / admin */
+  cancelReason?: string | null;
+  /** 取消来源中文：学生取消 / 系统超时自动关闭 / 管理员代取消 */
+  cancelReasonLabel?: string | null;
+  cancelNote?: string | null;
 }
 
 /** 下单参数 */

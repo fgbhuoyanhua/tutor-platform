@@ -49,6 +49,16 @@ public interface GovernanceService {
     /** 管理员：违规记录列表（tutorId 为空查全部，按时间倒序） */
     List<TutorViolationVO> violations(Long tutorId, Integer limit);
 
+    /**
+     * 记录一次老师违规（超时未确认等）。
+     *
+     * @param type        1投诉成立 2超时未确认 3频繁拒绝
+     * @param deduct      扣减信用分，0 表示只警告不扣分
+     * @param operatorId  操作管理员，系统执行为 null
+     */
+    void recordViolation(Long tutorUserId, Integer type, String refType, Long refId,
+                         int deduct, String reason, Long operatorId);
+
     /** 学生上传投诉证据（jpg/png/pdf，≤5MB），返回后端访问路径 */
     String uploadEvidence(Long userId, MultipartFile file);
 

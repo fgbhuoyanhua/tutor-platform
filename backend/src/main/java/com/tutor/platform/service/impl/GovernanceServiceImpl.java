@@ -351,6 +351,27 @@ public class GovernanceServiceImpl implements GovernanceService {
         return list.stream().map(this::violationToVO).collect(Collectors.toList());
     }
 
+    @Override
+    public void recordViolation(Long tutorUserId, Integer type, String refType, Long refId,
+                                int deduct, String reason, Long operatorId) {
+        int d = Math.max(deduct, 0);
+        TutorViolationEntity v = new TutorViolationEntity();
+        v.setTutorId(tutorUserId);
+        v.setType(type == null ? 3 : type);
+        v.setRefType(refType);
+        v.setRefId(refId);
+        v.setDeduct(d);
+        v.setReason(reason);
+        v.setOperatorId(operatorId);
+        v.setStatus(1);
+        v.setCreateTime(LocalDateTime.now());
+        violationMapper.insert(v);
+        // deduct=0 时只增加违规次数（违规警告），不扣信用分
+        addCredit(tutorUserId, -d, 1);
+        // 老师端收到系统通知，知道被记了一次警告
+        safeSend(tutorUserId, reason == null ? "你被记录一次违规警告" : reason);
+    }
+
     private TutorViolationVO violationToVO(TutorViolationEntity v) {
         return TutorViolationVO.builder()
                 .id(v.getId())

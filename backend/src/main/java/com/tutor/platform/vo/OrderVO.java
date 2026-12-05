@@ -47,4 +47,19 @@ public class OrderVO {
     private String statusName;
 
     private LocalDateTime createTime;
+
+    /** 已提醒次数（0未提醒，1已过T1，2已过T2，3已过T3，管理员再催继续累加） */
+    private Integer remindCount;
+
+    /** 最近一次提醒时间 */
+    private LocalDateTime lastRemindTime;
+
+    /** 取消来源：student / timeout / admin（仅 status=4 有值） */
+    private String cancelReason;
+
+    /** 取消来源中文（学生取消 / 系统超时自动关闭 / 管理员代取消） */
+    private String cancelReasonLabel;
+
+    /** 取消说明/理由 */
+    private String cancelNote;
 }

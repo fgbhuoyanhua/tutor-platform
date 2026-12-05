@@ -2,6 +2,7 @@ import { get, put } from './request';
 import type {
   AdminLogEntity,
   ComplaintVO,
+  OrderVO,
   PageResult,
   StatsVO,
   TutorEntity,
@@ -64,4 +65,24 @@ export function handleComplaint(
 /** 老师违规记录列表（tutorId 为空查全部） */
 export function adminViolations(tutorId?: number, limit = 100): Promise<TutorViolationVO[]> {
   return get<TutorViolationVO[]>('/admin/violations', { tutorId, limit });
+}
+
+/** 待介入订单：老师超过 T3 仍未确认 */
+export function pendingInterventionOrders(limit = 200): Promise<OrderVO[]> {
+  return get<OrderVO[]>('/admin/orders/pending-intervention', { limit });
+}
+
+/** 再催一次：给老师发站内提醒 */
+export function remindPendingOrder(id: number): Promise<void> {
+  return put<void>(`/admin/orders/${id}/remind`);
+}
+
+/** 代取消：必须填写理由 */
+export function cancelPendingOrder(id: number, reason: string): Promise<void> {
+  return put<void>(`/admin/orders/${id}/cancel`, undefined, { reason });
+}
+
+/** 记一次违规警告（不扣分） */
+export function recordPendingViolation(id: number): Promise<void> {
+  return put<void>(`/admin/orders/${id}/violation`);
 }
