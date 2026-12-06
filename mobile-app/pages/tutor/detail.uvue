@@ -15,8 +15,10 @@
             </view>
             <view class="tags">
               <text class="tag tag-subject">{{ tutor!['subjectName'] }}</text>
+              <text v-if="certTag(tutor) != ''" class="tag tag-cert">{{ certTag(tutor) }}</text>
               <text class="tag">{{ tutor!['grade'] }}</text>
             </view>
+            <text v-if="schoolLine(tutor) != ''" class="school">{{ schoolLine(tutor) }}</text>
             <view class="stats">
               <text class="stat">评分 ★{{ tutor!['rating'] }}</text>
               <text class="stat">{{ tutor!['evaluateCount'] }} 条评价</text>
@@ -85,6 +87,18 @@ export default {
     }
   },
   methods: {
+    certTag(t: UTSJSONObject): string {
+      const cs = t['certStatus']
+      return cs != null && (cs as number) == 2 ? '已认证' : ''
+    },
+    schoolLine(t: UTSJSONObject): string {
+      const cs = t['certStatus']
+      if (cs == null || (cs as number) != 2) return ''
+      const s = t['school']
+      if (s == null || s == '') return ''
+      const m = t['major']
+      return m == null || m == '' ? (s as string) : (s as string) + ' · ' + (m as string)
+    },
     async load() {
       this.loading = true
       try {
@@ -236,6 +250,15 @@ background: #f5f7fa;
 .tag-subject {
   color: #4f6ef7;
   background: #ecf5ff;
+}
+.tag-cert {
+  color: #059669;
+  background: #ecfdf5;
+}
+.school {
+  font-size: 23rpx;
+  color: #6b7280;
+  margin-top: 10rpx;
 }
 .stats {
   display: flex;
