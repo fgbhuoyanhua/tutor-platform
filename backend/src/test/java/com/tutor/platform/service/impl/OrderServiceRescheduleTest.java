@@ -1,0 +1,317 @@
+package com.tutor.platform.service.impl;
+
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tutor.platform.common.BizException;
+import com.tutor.platform.common.CacheEvictor;
+import com.tutor.platform.entity.AppointmentEntity;
+import com.tutor.platform.entity.RescheduleEntity;
+import com.tutor.platform.mapper.AppointmentMapper;
+import com.tutor.platform.mapper.RescheduleMapper;
+import com.tutor.platform.mapper.SubjectMapper;
+import com.tutor.platform.mapper.TutorMapper;
+import com.tutor.platform.mapper.UserMapper;
+import com.tutor.platform.service.GovernanceService;
+import com.tutor.platform.service.MessageService;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 调课三方法单元测试：学生申请、老师同意、老师拒绝。
+ *
+ * <p>本类故意手工 new OrderServiceImpl + Mockito，不启动 Spring；只验证 Service 分支逻辑，
+ * 数据库唯一索引和跨老师学生冲突另见 2026-12-06 的只读/临时事务核查报告。
+ */
+class OrderServiceRescheduleTest {
+
+    private AppointmentMapper appointmentMapper;
+    private RescheduleMapper rescheduleMapper;
+    private MessageService messageService;
+    private CacheEvictor cacheEvictor;
+    private OrderServiceImpl orderService;
+
+    private static final Long ORDER_ID = 1L;
+    private static final Long STUDENT_ID = 10L;
+    private static final Long TUTOR_ID = 2L;
+    private static final LocalDate OLD_DATE = LocalDate.of(2027, 1, 10);
+    private static final String OLD_SLOT = "09:00-11:00";
+
+    @BeforeAll
+    static void initMybatisPlusLambdaCache() {
+        // 纯 Mockito 测试里构造 LambdaQueryWrapper 需要实体元数据，否则报 can not find lambda cache
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""),
+                RescheduleEntity.class);
+    }
+
+    @BeforeEach
+    void setUp() {
+        appointmentMapper = mock(AppointmentMapper.class);
+        rescheduleMapper = mock(RescheduleMapper.class);
+        messageService = mock(MessageService.class);
+        cacheEvictor = mock(CacheEvictor.class);
+        orderService = new OrderServiceImpl(
+                appointmentMapper,
+                mock(TutorMapper.class),
+                mock(UserMapper.class),
+                mock(SubjectMapper.class),
+                messageService,
+                rescheduleMapper,
+                mock(StringRedisTemplate.class),
+                new ObjectMapper(),
+                cacheEvictor,
+                mock(GovernanceService.class));
+    }
+
+    private AppointmentEntity order(int status) {
+        AppointmentEntity o = new AppointmentEntity();
+        o.setId(ORDER_ID);
+        o.setOrderNo("T20261206000001");
+        o.setStudentId(STUDENT_ID);
+        o.setTutorId(TUTOR_ID);
+        o.setSubjectId(1L);
+        o.setAppointDate(OLD_DATE);
+        o.setTimeSlot(OLD_SLOT);
+        o.setStatus(status);
+        o.setCreateTime(LocalDateTime.of(2026, 12, 1, 10, 0));
+        return o;
+    }
+
+    private RescheduleEntity pending() {
+        RescheduleEntity r = new RescheduleEntity();
+        r.setId(5L);
+        r.setOrderId(ORDER_ID);
+        r.setStudentId(STUDENT_ID);
+        r.setOldDate(OLD_DATE);
+        r.setOldSlot(OLD_SLOT);
+        r.setNewDate(LocalDate.of(2029, 1, 15));
+        r.setNewSlot("14:00-16:00");
+        r.setStatus(0);
+        r.setCreateTime(LocalDateTime.of(2026, 12, 6, 9, 0));
+        return r;
+    }
+
+    private BizException assertBiz(String expected, Runnable action) {
+        BizException e = assertThrows(BizException.class, action::run);
+        assertEquals(expected, e.getMessage());
+        return e;
+    }
+
+    @Test
+    @DisplayName("学生申请调课：订单不存在 → 订单不存在或无权操作")
+    void requestRejectsMissingOrder() {
+        assertBiz("订单不存在或无权操作",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00"));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：订单不属于该学生 → 订单不存在或无权操作")
+    void requestRejectsOtherStudentsOrder() {
+        AppointmentEntity o = order(1);
+        o.setStudentId(11L);
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+
+        assertBiz("订单不存在或无权操作",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00"));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：订单不是已预约(1) → 仅已预约的订单可申请调课")
+    void requestRejectsNonConfirmedOrder() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(0));
+
+        assertBiz("仅已预约的订单可申请调课",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00"));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：日期格式非法（斜杠） → 调课日期不合法")
+    void requestRejectsInvalidDateFormat() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+
+        assertBiz("调课日期不合法，不能早于今天",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2026/12/10", "14:00-16:00"));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：日期早于今天 → 调课日期不合法")
+    void requestRejectsPastDate() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        String yesterday = LocalDate.now().minusDays(1).toString();
+
+        assertBiz("调课日期不合法，不能早于今天",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, yesterday, "14:00-16:00"));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：时段格式非法（8:00） → 时间段格式不合法")
+    void requestRejectsInvalidSlotFormat() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+
+        assertBiz("时间段格式不合法",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "8:00-10:00"));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：已有待处理申请 → 拒绝重复提交且不发消息")
+    void requestRejectsWhenPendingExists() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        when(rescheduleMapper.selectCount(any())).thenReturn(1L);
+
+        assertBiz("已有待处理的调课申请，请等待老师回复",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00"));
+
+        verify(rescheduleMapper, never()).insert(any(RescheduleEntity.class));
+        verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
+    @DisplayName("学生申请调课：正常申请 → insert 一次并向老师发一条消息")
+    void requestSuccessInsertsAndNotifiesTutor() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        when(rescheduleMapper.selectCount(any())).thenReturn(0L);
+
+        orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00");
+
+        verify(rescheduleMapper, times(1)).insert(any(RescheduleEntity.class));
+        verify(messageService, times(1)).send(
+                eq(STUDENT_ID), eq(TUTOR_ID), eq(2), contains("学生申请调课"));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：insert 实体的新旧日期/时段取值正确")
+    void requestSuccessCopiesOldAndNewValues() {
+        AppointmentEntity o = order(1);
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectCount(any())).thenReturn(0L);
+
+        orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00");
+
+        ArgumentCaptor<RescheduleEntity> captor = ArgumentCaptor.forClass(RescheduleEntity.class);
+        verify(rescheduleMapper).insert(captor.capture());
+        RescheduleEntity saved = captor.getValue();
+        assertEquals(ORDER_ID, saved.getOrderId());
+        assertEquals(STUDENT_ID, saved.getStudentId());
+        assertEquals(o.getAppointDate(), saved.getOldDate());
+        assertEquals(o.getTimeSlot(), saved.getOldSlot());
+        assertEquals(LocalDate.of(2029, 1, 15), saved.getNewDate());
+        assertEquals("14:00-16:00", saved.getNewSlot());
+        assertEquals(0, saved.getStatus());
+    }
+
+    @Test
+    @DisplayName("老师同意调课：订单不存在或不属于该老师 → 订单不存在或无权操作")
+    void acceptRejectsMissingOrOtherTutorsOrder() {
+        assertBiz("订单不存在或无权操作",
+                () -> orderService.rescheduleAccept(ORDER_ID, TUTOR_ID));
+
+        AppointmentEntity other = order(1);
+        other.setTutorId(3L);
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(other);
+
+        assertBiz("订单不存在或无权操作",
+                () -> orderService.rescheduleAccept(ORDER_ID, TUTOR_ID));
+    }
+
+    @Test
+    @DisplayName("老师同意调课：没有待处理申请 → 没有待处理的调课申请")
+    void acceptRejectsWithoutPendingRequest() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        when(rescheduleMapper.selectOne(any())).thenReturn(null);
+
+        assertBiz("没有待处理的调课申请",
+                () -> orderService.rescheduleAccept(ORDER_ID, TUTOR_ID));
+    }
+
+    @Test
+    @DisplayName("老师同意调课：新时段与老师已有订单冲突 → 新时段已被其他预约占用")
+    void acceptRejectsTutorSlotConflict() {
+        AppointmentEntity o = order(1);
+        RescheduleEntity r = pending();
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectOne(any())).thenReturn(r);
+        when(appointmentMapper.countConflict(TUTOR_ID, r.getNewDate(), r.getNewSlot())).thenReturn(1L);
+
+        assertBiz("新时段已被其他预约占用，请与学生协商其他时间",
+                () -> orderService.rescheduleAccept(ORDER_ID, TUTOR_ID));
+
+        verify(appointmentMapper, never()).updateById(any(AppointmentEntity.class));
+        verify(rescheduleMapper, never()).updateById(any(RescheduleEntity.class));
+        verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
+    @DisplayName("老师同意调课：正常同意 → 改订单时间、申请置1、发消息、清看板缓存")
+    void acceptSuccessUpdatesOrderAndNotifiesStudent() {
+        AppointmentEntity o = order(1);
+        RescheduleEntity r = pending();
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectOne(any())).thenReturn(r);
+        when(appointmentMapper.countConflict(TUTOR_ID, r.getNewDate(), r.getNewSlot())).thenReturn(0L);
+
+        orderService.rescheduleAccept(ORDER_ID, TUTOR_ID);
+
+        assertEquals(r.getNewDate(), o.getAppointDate());
+        assertEquals(r.getNewSlot(), o.getTimeSlot());
+        assertEquals(1, r.getStatus());
+        verify(appointmentMapper).updateById(o);
+        verify(rescheduleMapper).updateById(r);
+        verify(messageService).send(
+                eq(TUTOR_ID), eq(STUDENT_ID), eq(2), contains("已同意"));
+        verify(cacheEvictor).evictDashboard(TUTOR_ID);
+    }
+
+    @Test
+    @DisplayName("老师拒绝调课：没有待处理申请 → 没有待处理的调课申请")
+    void rejectRejectsWithoutPendingRequest() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        when(rescheduleMapper.selectOne(any())).thenReturn(null);
+
+        assertBiz("没有待处理的调课申请",
+                () -> orderService.rescheduleReject(ORDER_ID, TUTOR_ID));
+    }
+
+    @Test
+    @DisplayName("老师拒绝调课：正常拒绝 → 申请置2、发消息，订单时间保持不变")
+    void rejectSuccessKeepsOrderTime() {
+        AppointmentEntity o = order(1);
+        RescheduleEntity r = pending();
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectOne(any())).thenReturn(r);
+
+        orderService.rescheduleReject(ORDER_ID, TUTOR_ID);
+
+        assertEquals(2, r.getStatus());
+        assertEquals(OLD_DATE, o.getAppointDate(), "拒绝调课不得改订单日期");
+        assertEquals(OLD_SLOT, o.getTimeSlot(), "拒绝调课不得改订单时段");
+        assertNotEquals(r.getNewDate(), o.getAppointDate());
+        verify(appointmentMapper, never()).updateById(any(AppointmentEntity.class));
+        verify(rescheduleMapper).updateById(r);
+        verify(messageService).send(
+                eq(TUTOR_ID), eq(STUDENT_ID), eq(2), contains("被老师拒绝"));
+    }
+}
