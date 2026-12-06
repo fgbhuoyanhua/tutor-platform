@@ -19,6 +19,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -125,7 +126,7 @@ class TutorServiceOnlineOfflineTest {
         UserEntity u = new UserEntity();
         u.setId(TUTOR_USER_ID);
         u.setRealName("王老师");
-        when(userMapper.selectById(TUTOR_USER_ID)).thenReturn(u);
+        when(userMapper.selectBatchIds(any())).thenReturn(List.of(u));
 
         var vo = service.mine(TUTOR_USER_ID);
 

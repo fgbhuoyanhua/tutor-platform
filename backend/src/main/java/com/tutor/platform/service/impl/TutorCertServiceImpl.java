@@ -2,6 +2,7 @@ package com.tutor.platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.tutor.platform.common.BatchLoader;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.common.MaskUtil;
@@ -33,6 +34,8 @@ import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -186,8 +189,14 @@ public class TutorCertServiceImpl implements TutorCertService {
         List<TutorCertEntity> list = tutorCertMapper.selectList(new LambdaQueryWrapper<TutorCertEntity>()
                 .eq(TutorCertEntity::getStatus, 0)
                 .orderByAsc(TutorCertEntity::getCreateTime));
+        List<Long> tutorIds = list.stream()
+                .map(TutorCertEntity::getTutorId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, UserEntity> userMap = BatchLoader.load(tutorIds, userMapper::selectBatchIds, UserEntity::getId);
         return list.stream()
-                .map(c -> toVO(c, 1, true))
+                .map(c -> toVO(c, 1, true, userMap.get(c.getTutorId())))
                 .collect(Collectors.toList());
     }
 
@@ -270,7 +279,11 @@ public class TutorCertServiceImpl implements TutorCertService {
     }
 
     private TutorCertVO toVO(TutorCertEntity c, Integer certStatus, boolean maskPhone) {
-        UserEntity u = userMapper.selectById(c.getTutorId());
+        UserEntity u = c.getTutorId() == null ? null : userMapper.selectById(c.getTutorId());
+        return toVO(c, certStatus, maskPhone, u);
+    }
+
+    private TutorCertVO toVO(TutorCertEntity c, Integer certStatus, boolean maskPhone, UserEntity u) {
         return TutorCertVO.builder()
                 .id(c.getId())
                 .tutorId(c.getTutorId())

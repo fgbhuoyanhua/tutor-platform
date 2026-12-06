@@ -283,8 +283,7 @@ class GovernanceServiceTest {
         v.setOperatorId(1L);
         v.setStatus(1);
         when(violationMapper.selectList(any())).thenReturn(List.of(v));
-        when(userMapper.selectById(2L)).thenReturn(user(2L, "王老师"));
-        when(userMapper.selectById(1L)).thenReturn(user(1L, "管理员"));
+        when(userMapper.selectBatchIds(any())).thenReturn(List.of(user(2L, "王老师"), user(1L, "管理员")));
 
         var list = service.violations(null, 50);
 

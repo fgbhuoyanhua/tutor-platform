@@ -3,6 +3,7 @@ package com.tutor.platform.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tutor.platform.common.BatchLoader;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.common.CreditRules;
@@ -42,8 +43,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 /**
  * 预约订单服务实现：核心流转均经 OrderDomain 状态机校验 + 条件更新防并发
@@ -173,7 +176,7 @@ public class OrderServiceImpl implements OrderService {
         qw.orderByDesc(AppointmentEntity::getCreateTime);
         IPage<AppointmentEntity> p = appointmentMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
-        return p.convert(this::toVO);
+        return convertPage(p);
     }
 
     /**
@@ -232,7 +235,7 @@ public class OrderServiceImpl implements OrderService {
         qw.orderByDesc(AppointmentEntity::getCreateTime);
         IPage<AppointmentEntity> p = appointmentMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
-        return p.convert(this::toVO);
+        return convertPage(p);
     }
 
     @Override
@@ -295,18 +298,28 @@ public class OrderServiceImpl implements OrderService {
         BigDecimal totalIncome = trend.stream()
                 .map(IncomeVO::getTotalIncome)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        long totalOrders = trend.stream().mapToLong(IncomeVO::getOrderCount).sum();
-        // 已完成订单数（status=3），不能复用 totalOrders
-        long completed = appointmentMapper.selectCount(
-                new LambdaQueryWrapper<AppointmentEntity>()
-                        .eq(AppointmentEntity::getTutorId, tutorId)
-                        .eq(AppointmentEntity::getStatus, 3));
 
-        // 待确认订单数（status=0）
-        Long pending = appointmentMapper.selectCount(
-                new LambdaQueryWrapper<AppointmentEntity>()
-                        .eq(AppointmentEntity::getTutorId, tutorId)
-                        .eq(AppointmentEntity::getStatus, 0));
+        // 订单状态分布：一条 GROUP BY status 同时算总数、已完成、待确认，避免三次 selectCount
+        List<TutorDashboardVO.StatusCountVO> statusList = new ArrayList<>();
+        long totalOrders = 0;
+        long completed = 0;
+        long pending = 0;
+        for (Map<String, Object> row : appointmentMapper.statusDistribution(tutorId)) {
+            Integer st = row.get("status") == null ? null : ((Number) row.get("status")).intValue();
+            long cnt = row.get("cnt") == null ? 0 : ((Number) row.get("cnt")).longValue();
+            totalOrders += cnt;
+            if (st != null && st == 3) {
+                completed += cnt;
+            }
+            if (st != null && st == 0) {
+                pending += cnt;
+            }
+            statusList.add(TutorDashboardVO.StatusCountVO.builder()
+                    .status(st)
+                    .statusName(st == null ? "未知" : OrderDomain.statusText(st))
+                    .count(cnt)
+                    .build());
+        }
 
         // 学科收入分布
         List<TutorDashboardVO.SubjectIncomeVO> subjectList = new ArrayList<>();
@@ -320,24 +333,11 @@ public class OrderServiceImpl implements OrderService {
                     .subjectId(sid).subjectName(sname).income(amount).orderCount(cnt).build());
         }
 
-        // 订单状态分布：状态名统一由 OrderDomain 提供，避免多处维护映射表
-        List<TutorDashboardVO.StatusCountVO> statusList = new ArrayList<>();
-        for (Map<String, Object> row : appointmentMapper.statusDistribution(tutorId)) {
-            Integer st = row.get("status") == null ? null : ((Number) row.get("status")).intValue();
-            long cnt = row.get("cnt") == null ? 0 : ((Number) row.get("cnt")).longValue();
-            statusList.add(TutorDashboardVO.StatusCountVO.builder()
-                    .status(st)
-                    .statusName(st == null ? "未知" : OrderDomain.statusText(st))
-                    .count(cnt)
-                    .build());
-        }
-
         TutorDashboardVO result = TutorDashboardVO.builder()
                 .totalIncome(totalIncome)
-                .totalOrders(appointmentMapper.selectCount(
-                        new LambdaQueryWrapper<AppointmentEntity>().eq(AppointmentEntity::getTutorId, tutorId)))
+                .totalOrders(totalOrders)
                 .completedOrders(completed)
-                .pendingOrders(pending == null ? 0 : pending)
+                .pendingOrders(pending)
                 .incomeTrend(trend)
                 .subjectIncome(subjectList)
                 .statusDistribution(statusList)
@@ -356,11 +356,17 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public List<MyStudentVO> myStudents(Long tutorId) {
         List<Map<String, Object>> rows = appointmentMapper.myStudents(tutorId);
+        List<Long> studentIds = rows.stream()
+                .map(row -> row.get("student_id") == null ? null : ((Number) row.get("student_id")).longValue())
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, UserEntity> userMap = BatchLoader.load(studentIds, userMapper::selectBatchIds, UserEntity::getId);
         List<MyStudentVO> result = new ArrayList<>();
         for (Map<String, Object> row : rows) {
             Long studentId = row.get("student_id") == null ? null : ((Number) row.get("student_id")).longValue();
             if (studentId == null) continue;
-            UserEntity stu = userMapper.selectById(studentId);
+            UserEntity stu = userMap.get(studentId);
             long orderCount = row.get("order_count") == null ? 0 : ((Number) row.get("order_count")).longValue();
             long finished = row.get("finished_count") == null ? 0 : ((Number) row.get("finished_count")).longValue();
             Object lastDate = row.get("last_date");
@@ -375,10 +381,38 @@ public class OrderServiceImpl implements OrderService {
         return result;
     }
 
-    private OrderVO toVO(AppointmentEntity o) {
-        UserEntity stu = userMapper.selectById(o.getStudentId());
-        UserEntity tut = userMapper.selectById(o.getTutorId());
-        SubjectEntity s = subjectMapper.selectById(o.getSubjectId());
+    private IPage<OrderVO> convertPage(IPage<AppointmentEntity> p) {
+        List<AppointmentEntity> records = p.getRecords();
+        Map<Long, UserEntity> userMap = loadUserMap(records);
+        Map<Long, SubjectEntity> subjectMap = loadSubjectMap(records);
+        return p.convert(o -> toVO(o, userMap, subjectMap));
+    }
+
+    /** 一次批量查回订单双方用户，学生/老师 id 合并去重 */
+    private Map<Long, UserEntity> loadUserMap(List<AppointmentEntity> records) {
+        List<Long> ids = records.stream()
+                .flatMap(o -> Stream.of(o.getStudentId(), o.getTutorId()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return BatchLoader.load(ids, userMapper::selectBatchIds, UserEntity::getId);
+    }
+
+    /** 一次批量查回订单科目 */
+    private Map<Long, SubjectEntity> loadSubjectMap(List<AppointmentEntity> records) {
+        List<Long> ids = records.stream()
+                .map(AppointmentEntity::getSubjectId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return BatchLoader.load(ids, subjectMapper::selectBatchIds, SubjectEntity::getId);
+    }
+
+    private OrderVO toVO(AppointmentEntity o, Map<Long, UserEntity> userMap,
+                         Map<Long, SubjectEntity> subjectMap) {
+        UserEntity stu = userMap.get(o.getStudentId());
+        UserEntity tut = userMap.get(o.getTutorId());
+        SubjectEntity s = subjectMap.get(o.getSubjectId());
         return OrderVO.builder()
                 .id(o.getId())
                 .orderNo(o.getOrderNo())

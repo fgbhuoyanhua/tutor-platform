@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tutor.platform.common.BatchLoader;
 import com.tutor.platform.common.PageParam;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.CacheEvictor;
@@ -153,7 +154,9 @@ public class TutorServiceImpl implements TutorService {
         List<TutorEntity> records = p.getRecords();
         Map<Long, Long> evalCount = countByTutorIds(records, evaluationMapper::countGroupByTutorIds);
         Map<Long, Long> finishedCount = countByTutorIds(records, appointmentMapper::countFinishedGroupByTutorIds);
-        IPage<TutorVO> result = p.convert(t -> toVO(t, evalCount, finishedCount));
+        Map<Long, UserEntity> userMap = loadUserMap(records);
+        Map<Long, SubjectEntity> subjectMap = loadSubjectMap(records);
+        IPage<TutorVO> result = p.convert(t -> toVO(t, evalCount, finishedCount, userMap, subjectMap));
         // 写入缓存，过期时间3分钟；写失败不影响返回结果
         try {
             CachedTutorPage payload = new CachedTutorPage();
@@ -189,7 +192,7 @@ public class TutorServiceImpl implements TutorService {
         List<TutorEntity> one = List.of(t);
         Map<Long, Long> evalCount = countMap(evaluationMapper.countGroupByTutorIds(List.of(t.getUserId())), one);
         Map<Long, Long> finishedCount = countMap(appointmentMapper.countFinishedGroupByTutorIds(List.of(t.getUserId())), one);
-        return toVO(t, evalCount, finishedCount);
+        return toVO(t, evalCount, finishedCount, loadUserMap(one), loadSubjectMap(one));
     }
 
     @Override
@@ -205,7 +208,7 @@ public class TutorServiceImpl implements TutorService {
         List<TutorEntity> one = List.of(t);
         Map<Long, Long> evalCount = countMap(evaluationMapper.countGroupByTutorIds(List.of(t.getUserId())), one);
         Map<Long, Long> finishedCount = countMap(appointmentMapper.countFinishedGroupByTutorIds(List.of(t.getUserId())), one);
-        return toVO(t, evalCount, finishedCount);
+        return toVO(t, evalCount, finishedCount, loadUserMap(one), loadSubjectMap(one));
     }
 
     @Override
@@ -216,7 +219,9 @@ public class TutorServiceImpl implements TutorService {
         List<TutorEntity> list = tutorMapper.selectBatchIds(ids);
         Map<Long, Long> evalCount = countByTutorIds(list, evaluationMapper::countGroupByTutorIds);
         Map<Long, Long> finishedCount = countByTutorIds(list, appointmentMapper::countFinishedGroupByTutorIds);
-        return list.stream().map(t -> toVO(t, evalCount, finishedCount)).collect(Collectors.toList());
+        Map<Long, UserEntity> userMap = loadUserMap(list);
+        Map<Long, SubjectEntity> subjectMap = loadSubjectMap(list);
+        return list.stream().map(t -> toVO(t, evalCount, finishedCount, userMap, subjectMap)).collect(Collectors.toList());
     }
 
     @Override
@@ -290,7 +295,9 @@ public class TutorServiceImpl implements TutorService {
         List<TutorEntity> list = tutorMapper.selectList(qw);
         Map<Long, Long> evalCount = countByTutorIds(list, evaluationMapper::countGroupByTutorIds);
         Map<Long, Long> finishedCount = countByTutorIds(list, appointmentMapper::countFinishedGroupByTutorIds);
-        return list.stream().map(t -> toVO(t, evalCount, finishedCount)).collect(Collectors.toList());
+        Map<Long, UserEntity> userMap = loadUserMap(list);
+        Map<Long, SubjectEntity> subjectMap = loadSubjectMap(list);
+        return list.stream().map(t -> toVO(t, evalCount, finishedCount, userMap, subjectMap)).collect(Collectors.toList());
     }
 
     /**
@@ -305,7 +312,9 @@ public class TutorServiceImpl implements TutorService {
         List<TutorEntity> list = tutorMapper.selectList(qw);
         Map<Long, Long> evalCount = countByTutorIds(list, evaluationMapper::countGroupByTutorIds);
         Map<Long, Long> finishedCount = countByTutorIds(list, appointmentMapper::countFinishedGroupByTutorIds);
-        List<TutorVO> vos = list.stream().map(t -> toVO(t, evalCount, finishedCount)).collect(Collectors.toList());
+        Map<Long, UserEntity> userMap = loadUserMap(list);
+        Map<Long, SubjectEntity> subjectMap = loadSubjectMap(list);
+        List<TutorVO> vos = list.stream().map(t -> toVO(t, evalCount, finishedCount, userMap, subjectMap)).collect(Collectors.toList());
         for (TutorVO v : vos) {
             v.setRecommendScore(creditRules.recommendScore(
                     v.getCertStatus(), v.getRating() == null ? null : v.getRating().doubleValue(),
@@ -342,6 +351,21 @@ public class TutorServiceImpl implements TutorService {
                 .collect(Collectors.toList());
     }
 
+    /** 一次批量查回老师用户，避免 toVO 里逐条 selectById */
+    private Map<Long, UserEntity> loadUserMap(List<TutorEntity> records) {
+        return BatchLoader.load(userIds(records), userMapper::selectBatchIds, UserEntity::getId);
+    }
+
+    /** 一次批量查回科目，避免 toVO 里逐条 selectById */
+    private Map<Long, SubjectEntity> loadSubjectMap(List<TutorEntity> records) {
+        List<Long> ids = records.stream()
+                .map(TutorEntity::getSubjectId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        return BatchLoader.load(ids, subjectMapper::selectBatchIds, SubjectEntity::getId);
+    }
+
     /** 先判空再查聚合：老师列表筛不到结果时，不能拼出 IN () 这样的非法 SQL */
     private Map<Long, Long> countByTutorIds(List<TutorEntity> records,
                                              Function<List<Long>, List<Map<String, Object>>> query) {
@@ -362,9 +386,10 @@ public class TutorServiceImpl implements TutorService {
                 r -> ((Number) r.get("cnt")).longValue()));
     }
 
-    private TutorVO toVO(TutorEntity t, Map<Long, Long> evalCount, Map<Long, Long> finishedCount) {
-        UserEntity u = userMapper.selectById(t.getUserId());
-        SubjectEntity s = subjectMapper.selectById(t.getSubjectId());
+    private TutorVO toVO(TutorEntity t, Map<Long, Long> evalCount, Map<Long, Long> finishedCount,
+                         Map<Long, UserEntity> userMap, Map<Long, SubjectEntity> subjectMap) {
+        UserEntity u = userMap.get(t.getUserId());
+        SubjectEntity s = subjectMap.get(t.getSubjectId());
         Long evalCnt = evalCount == null ? null : evalCount.get(t.getUserId());
         Long finCnt = finishedCount == null ? null : finishedCount.get(t.getUserId());
         int credit = t.getCreditScore() == null ? CreditRules.MAX_SCORE : t.getCreditScore();

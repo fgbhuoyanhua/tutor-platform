@@ -1,6 +1,7 @@
 package com.tutor.platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.tutor.platform.common.BatchLoader;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.common.CreditRules;
@@ -43,9 +44,13 @@ import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 治理闭环实现：课时账单（订单快照）+ 信用分账本 + 投诉处理。
@@ -95,6 +100,22 @@ public class GovernanceServiceImpl implements GovernanceService {
                 .orderByAsc(AppointmentEntity::getAppointDate)
                 .orderByAsc(AppointmentEntity::getTimeSlot));
         List<BillItemVO> items = new ArrayList<>();
+        Map<Long, UserEntity> userMap = BatchLoader.load(
+                orders.stream()
+                        .map(AppointmentEntity::getStudentId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .collect(Collectors.toList()),
+                userMapper::selectBatchIds, UserEntity::getId);
+        Map<Long, SubjectEntity> subjectMap = BatchLoader.load(
+                orders.stream()
+                        .map(AppointmentEntity::getSubjectId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .collect(Collectors.toList()),
+                subjectMapper::selectBatchIds, SubjectEntity::getId);
+        Long billTutorId = orders.isEmpty() ? null : orders.get(0).getTutorId();
+        BigDecimal unitPrice = billTutorId == null ? BigDecimal.ZERO : priceOf(billTutorId);
         int finished = 0;
         int minutes = 0;
         BigDecimal total = BigDecimal.ZERO;
@@ -112,12 +133,12 @@ public class GovernanceServiceImpl implements GovernanceService {
             items.add(BillItemVO.builder()
                     .orderId(a.getId())
                     .orderNo(a.getOrderNo())
-                    .studentName(MaskUtil.maskName(nameOf(a.getStudentId())))
-                    .subjectName(subjectNameOf(a.getSubjectId()))
+                    .studentName(MaskUtil.maskName(nameOf(userMap, a.getStudentId())))
+                    .subjectName(subjectNameOf(subjectMap, a.getSubjectId()))
                     .appointDate(a.getAppointDate() == null ? null : a.getAppointDate().toString())
                     .timeSlot(a.getTimeSlot())
                     .durationMinutes(duration)
-                    .unitPrice(priceOf(a.getTutorId()))
+                    .unitPrice(unitPrice)
                     .amount(a.getTotalPrice())
                     .status(a.getStatus())
                     .statusName(statusName(a.getStatus()))
@@ -239,10 +260,9 @@ public class GovernanceServiceImpl implements GovernanceService {
 
     @Override
     public List<ComplaintVO> myComplaints(Long complainantId) {
-        return complaintMapper.selectList(new LambdaQueryWrapper<ComplaintEntity>()
-                        .eq(ComplaintEntity::getComplainantId, complainantId)
-                        .orderByDesc(ComplaintEntity::getCreateTime))
-                .stream().map(this::toVO).collect(Collectors.toList());
+        return toVOs(complaintMapper.selectList(new LambdaQueryWrapper<ComplaintEntity>()
+                .eq(ComplaintEntity::getComplainantId, complainantId)
+                .orderByDesc(ComplaintEntity::getCreateTime)));
     }
 
     @Override
@@ -251,7 +271,7 @@ public class GovernanceServiceImpl implements GovernanceService {
         qw.eq(status != null, ComplaintEntity::getStatus, status)
           .orderByAsc(ComplaintEntity::getStatus)
           .orderByDesc(ComplaintEntity::getCreateTime);
-        return complaintMapper.selectList(qw).stream().map(this::toVO).collect(Collectors.toList());
+        return toVOs(complaintMapper.selectList(qw));
     }
 
     @Override
@@ -348,7 +368,13 @@ public class GovernanceServiceImpl implements GovernanceService {
                 .orderByDesc(TutorViolationEntity::getCreateTime)
                 .orderByDesc(TutorViolationEntity::getId)
                 .last("LIMIT " + lim));
-        return list.stream().map(this::violationToVO).collect(Collectors.toList());
+        List<Long> userIds = list.stream()
+                .flatMap(v -> Stream.of(v.getTutorId(), v.getOperatorId()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, UserEntity> userMap = BatchLoader.load(userIds, userMapper::selectBatchIds, UserEntity::getId);
+        return list.stream().map(v -> violationToVO(v, userMap)).collect(Collectors.toList());
     }
 
     @Override
@@ -372,11 +398,11 @@ public class GovernanceServiceImpl implements GovernanceService {
         safeSend(tutorUserId, reason == null ? "你被记录一次违规警告" : reason);
     }
 
-    private TutorViolationVO violationToVO(TutorViolationEntity v) {
+    private TutorViolationVO violationToVO(TutorViolationEntity v, Map<Long, UserEntity> userMap) {
         return TutorViolationVO.builder()
                 .id(v.getId())
                 .tutorId(v.getTutorId())
-                .tutorName(nameOf(v.getTutorId()))
+                .tutorName(nameOf(userMap, v.getTutorId()))
                 .type(v.getType())
                 .typeLabel(violationTypeLabel(v.getType()))
                 .refType(v.getRefType())
@@ -384,7 +410,7 @@ public class GovernanceServiceImpl implements GovernanceService {
                 .deduct(v.getDeduct())
                 .reason(v.getReason())
                 .operatorId(v.getOperatorId())
-                .operatorName(v.getOperatorId() == null ? "系统" : nameOf(v.getOperatorId()))
+                .operatorName(v.getOperatorId() == null ? "系统" : nameOf(userMap, v.getOperatorId()))
                 .status(v.getStatus())
                 .createTime(v.getCreateTime())
                 .build();
@@ -468,13 +494,17 @@ public class GovernanceServiceImpl implements GovernanceService {
         }
     }
 
-    private String nameOf(Long uid) {
-        UserEntity u = uid == null ? null : userMapper.selectById(uid);
+    private String nameOf(Map<Long, UserEntity> userMap, Long uid) {
+        UserEntity u = uid == null ? null : userMap.get(uid);
+        return realName(u);
+    }
+
+    private String realName(UserEntity u) {
         return u == null || u.getRealName() == null ? "" : u.getRealName();
     }
 
-    private String subjectNameOf(Long sid) {
-        SubjectEntity s = sid == null ? null : subjectMapper.selectById(sid);
+    private String subjectNameOf(Map<Long, SubjectEntity> subjectMap, Long sid) {
+        SubjectEntity s = sid == null ? null : subjectMap.get(sid);
         return s == null ? "" : s.getName();
     }
 
@@ -485,14 +515,47 @@ public class GovernanceServiceImpl implements GovernanceService {
         return list.isEmpty() || list.get(0).getPrice() == null ? BigDecimal.ZERO : list.get(0).getPrice();
     }
 
+    private List<ComplaintVO> toVOs(List<ComplaintEntity> list) {
+        if (list == null || list.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> orderIds = list.stream()
+                .map(ComplaintEntity::getOrderId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, AppointmentEntity> orderMap = BatchLoader.load(
+                orderIds, appointmentMapper::selectBatchIds, AppointmentEntity::getId);
+        List<Long> userIds = list.stream()
+                .flatMap(c -> Stream.of(c.getComplainantId(), c.getTutorId()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, UserEntity> userMap = BatchLoader.load(
+                userIds, userMapper::selectBatchIds, UserEntity::getId);
+        return list.stream()
+                .map(c -> buildComplaintVO(c,
+                        c.getOrderId() == null ? null : orderMap.get(c.getOrderId()),
+                        c.getComplainantId() == null ? null : userMap.get(c.getComplainantId()),
+                        c.getTutorId() == null ? null : userMap.get(c.getTutorId())))
+                .collect(Collectors.toList());
+    }
+
     private ComplaintVO toVO(ComplaintEntity c) {
         AppointmentEntity a = c.getOrderId() == null ? null : appointmentMapper.selectById(c.getOrderId());
+        UserEntity complainant = c.getComplainantId() == null ? null : userMapper.selectById(c.getComplainantId());
+        UserEntity tutor = c.getTutorId() == null ? null : userMapper.selectById(c.getTutorId());
+        return buildComplaintVO(c, a, complainant, tutor);
+    }
+
+    private ComplaintVO buildComplaintVO(ComplaintEntity c, AppointmentEntity a,
+                                         UserEntity complainant, UserEntity tutor) {
         return ComplaintVO.builder()
                 .id(c.getId())
                 .complainantId(c.getComplainantId())
-                .complainantName(MaskUtil.maskName(nameOf(c.getComplainantId())))
+                .complainantName(MaskUtil.maskName(realName(complainant)))
                 .tutorId(c.getTutorId())
-                .tutorName(nameOf(c.getTutorId()))
+                .tutorName(realName(tutor))
                 .orderId(c.getOrderId())
                 .orderNo(a == null ? null : a.getOrderNo())
                 .type(c.getType())
