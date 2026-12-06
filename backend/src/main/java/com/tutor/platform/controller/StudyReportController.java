@@ -75,6 +75,17 @@ public class StudyReportController {
     public ApiResponse<StudyReportEntity> getReport(@PathVariable Long orderId) {
         StudyReportEntity report = reportMapper.selectOne(
                 new LambdaQueryWrapper<StudyReportEntity>().eq(StudyReportEntity::getOrderId, orderId));
+        // 未写报告是正常场景，前端会显示“暂无报告”，不能抛 404
+        if (report == null) {
+            return ApiResponse.ok(null);
+        }
+        AppointmentEntity order = appointmentMapper.selectById(orderId);
+        if (order == null) {
+            throw new BizException(404, "订单不存在");
+        }
+        if (!order.getStudentId().equals(UserContext.getUid())) {
+            throw new BizException(403, "无权查看该学习报告");
+        }
         return ApiResponse.ok(report);
     }
 }

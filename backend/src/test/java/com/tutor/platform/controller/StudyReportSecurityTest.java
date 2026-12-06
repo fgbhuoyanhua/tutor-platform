@@ -1,0 +1,152 @@
+package com.tutor.platform.controller;
+
+import com.tutor.platform.common.ApiResponse;
+import com.tutor.platform.common.BizException;
+import com.tutor.platform.common.UserContext;
+import com.tutor.platform.entity.AppointmentEntity;
+import com.tutor.platform.entity.StudyReportEntity;
+import com.tutor.platform.mapper.AppointmentMapper;
+import com.tutor.platform.mapper.StudyReportMapper;
+import com.tutor.platform.security.RoleInterceptor;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.method.HandlerMethod;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/**
+ * 学习报告读取权限测试：学生只能查看自己订单的报告。
+ *
+ * <p>核心回归是「学生 A 读取学生 B 的订单报告必须 403」；同时锁住
+ * 「未写报告返回 200 + null」这一原有正常流程，避免改成 404 破坏前端。
+ */
+@ExtendWith(MockitoExtension.class)
+class StudyReportSecurityTest {
+
+    private static final Long REPORT_ORDER_ID = 1L;
+    private static final Long STUDENT_A_ID = 4L;
+    private static final Long STUDENT_B_ID = 15L;
+
+    @Mock
+    private StudyReportMapper reportMapper;
+
+    @Mock
+    private AppointmentMapper appointmentMapper;
+
+    @InjectMocks
+    private StudyReportController controller;
+
+    @BeforeEach
+    void setUp() {
+        UserContext.set(STUDENT_A_ID, UserContext.ROLE_STUDENT);
+    }
+
+    @AfterEach
+    void tearDown() {
+        UserContext.clear();
+    }
+
+    @Test
+    @DisplayName("学生查看自己订单的报告：200 且返回报告内容")
+    void ownOrderReturnsReport() {
+        StudyReportEntity report = report("函数与导数");
+        AppointmentEntity order = order(REPORT_ORDER_ID, STUDENT_A_ID);
+        when(reportMapper.selectOne(any())).thenReturn(report);
+        when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(order);
+
+        ApiResponse<StudyReportEntity> response = controller.getReport(REPORT_ORDER_ID);
+
+        assertEquals(200, response.getCode());
+        assertSame(report, response.getData());
+        assertEquals("函数与导数", response.getData().getContent());
+    }
+
+    @Test
+    @DisplayName("学生查看别人订单的报告：403，不能泄露报告内容")
+    void otherStudentOrderIsRejected() {
+        StudyReportEntity report = report("别人的学习报告");
+        AppointmentEntity order = order(REPORT_ORDER_ID, STUDENT_B_ID);
+        when(reportMapper.selectOne(any())).thenReturn(report);
+        when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(order);
+
+        BizException ex = assertThrows(BizException.class,
+                () -> controller.getReport(REPORT_ORDER_ID));
+
+        assertEquals(403, ex.getCode());
+        assertEquals("无权查看该学习报告", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("自己订单还没写报告：200 + data=null，保持“暂无报告”流程")
+    void missingReportReturnsNullData() {
+        when(reportMapper.selectOne(any())).thenReturn(null);
+
+        ApiResponse<StudyReportEntity> response = controller.getReport(REPORT_ORDER_ID);
+
+        assertEquals(200, response.getCode());
+        assertNull(response.getData());
+        verifyNoInteractions(appointmentMapper);
+    }
+
+    @Test
+    @DisplayName("报告存在但订单已被删除：404 订单不存在")
+    void missingOrderReturns404() {
+        StudyReportEntity report = report("孤儿报告");
+        when(reportMapper.selectOne(any())).thenReturn(report);
+        when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(null);
+
+        BizException ex = assertThrows(BizException.class,
+                () -> controller.getReport(REPORT_ORDER_ID));
+
+        assertEquals(404, ex.getCode());
+        assertEquals("订单不存在", ex.getMessage());
+        verify(appointmentMapper).selectById(REPORT_ORDER_ID);
+    }
+
+    @Test
+    @DisplayName("老师角色访问学生报告接口：@RequireRole 拦截为 403")
+    void tutorRoleIsRejected() throws Exception {
+        UserContext.set(2L, UserContext.ROLE_TUTOR);
+        HandlerMethod handler = new HandlerMethod(
+                controller, StudyReportController.class.getMethod("getReport", Long.class));
+
+        BizException ex = assertThrows(BizException.class,
+                () -> new RoleInterceptor().preHandle(null, null, handler));
+
+        assertEquals(403, ex.getCode());
+        assertEquals("无权限访问", ex.getMessage());
+        verify(reportMapper, never()).selectOne(any());
+        verifyNoInteractions(appointmentMapper);
+    }
+
+    private StudyReportEntity report(String content) {
+        StudyReportEntity report = new StudyReportEntity();
+        report.setOrderId(REPORT_ORDER_ID);
+        report.setTeacherId(2L);
+        report.setStudentId(STUDENT_A_ID);
+        report.setContent(content);
+        return report;
+    }
+
+    private AppointmentEntity order(Long orderId, Long studentId) {
+        AppointmentEntity order = new AppointmentEntity();
+        order.setId(orderId);
+        order.setStudentId(studentId);
+        order.setTutorId(2L);
+        return order;
+    }
+}
