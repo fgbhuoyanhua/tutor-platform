@@ -13,4 +13,10 @@ public interface UserService {
 
     /** 修改密码：校验原密码后更新 */
     void updatePassword(Long uid, PasswordUpdateDTO dto);
+
+    /**
+     * 管理员重置指定用户密码：生成一次性 8 位临时密码并返回。
+     * 不能重置自己的密码；目标用户被禁用也允许重置。
+     */
+    String resetPasswordByAdmin(Long userId, Long adminId);
 }

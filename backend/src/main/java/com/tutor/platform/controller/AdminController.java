@@ -21,6 +21,7 @@ import com.tutor.platform.security.AdminLog;
 import com.tutor.platform.security.RequireRole;
 import com.tutor.platform.service.OrderService;
 import com.tutor.platform.service.TutorService;
+import com.tutor.platform.service.UserService;
 import com.tutor.platform.vo.AdminUserVO;
 import com.tutor.platform.vo.OrderVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -43,6 +44,7 @@ public class AdminController {
 
     private final TutorService tutorService;
     private final OrderService orderService;
+    private final UserService userService;
     private final UserMapper userMapper;
     private final TutorMapper tutorMapper;
     private final AppointmentMapper appointmentMapper;
@@ -194,6 +196,15 @@ public class AdminController {
         u.setStatus(status);
         userMapper.updateById(u);
         return ApiResponse.ok();
+    }
+
+    @Operation(summary = "用户管理：重置密码（返回一次性临时密码）")
+    @PutMapping("/users/{userId}/reset-password")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "重置密码", targetType = "user", target = "#userId",
+            detail = "'管理员重置为临时密码'")
+    public ApiResponse<String> resetUserPassword(@PathVariable Long userId) {
+        return ApiResponse.ok(userService.resetPasswordByAdmin(userId, UserContext.getUid()));
     }
 
     @Operation(summary = "管理员操作日志")

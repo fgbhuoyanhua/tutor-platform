@@ -40,6 +40,11 @@ export function changeUserStatus(id: number, status: number): Promise<void> {
   return put<void>(`/admin/users/${id}/status`, undefined, { status });
 }
 
+/** 用户管理：管理员重置密码，返回一次性临时密码 */
+export function resetUserPassword(id: number): Promise<string> {
+  return put<string>(`/admin/users/${id}/reset-password`);
+}
+
 /** 用户列表（管理员） */
 export function pageUsers(params: { page?: number; size?: number } = {}): Promise<
   PageResult<UserEntity>

@@ -21,8 +21,17 @@
         <el-table-column label="注册时间" width="160">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="110" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
+            <el-button
+              link
+              type="warning"
+              size="small"
+              :disabled="row.id === userStore.user?.userId"
+              @click="resetPwd(row)"
+            >
+              重置密码
+            </el-button>
             <el-button
               v-if="row.role !== ROLE_ADMIN"
               link
@@ -32,7 +41,6 @@
             >
               {{ row.status === 1 ? '禁用' : '启用' }}
             </el-button>
-            <span v-else class="noop">—</span>
           </template>
         </el-table-column>
       </el-table>
@@ -56,12 +64,15 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   pageUsers,
   changeUserStatus,
+  resetUserPassword,
   ROLE_ADMIN,
   ROLE_LABELS,
   formatDateTime,
   type UserEntity,
 } from '@tutor-platform/frontend-common';
+import { useUserStore } from '@/stores/user';
 
+const userStore = useUserStore();
 const loading = ref(false);
 const list = ref<UserEntity[]>([]);
 const total = ref(0);
@@ -108,14 +119,30 @@ async function toggle(row: UserEntity) {
     ElMessage.error((e as Error).message);
   }
 }
+
+async function resetPwd(row: UserEntity) {
+  try {
+    await ElMessageBox.confirm(
+      `确认重置用户「${row.username}」的密码？重置后旧密码立即失效。`,
+      '重置密码',
+      { type: 'warning', confirmButtonText: '确认重置' }
+    );
+    const tempPassword = await resetUserPassword(row.id);
+    await ElMessageBox.alert(
+      `临时密码：${tempPassword}（请立即转告用户，此密码仅显示一次）`,
+      '重置成功',
+      { type: 'success', confirmButtonText: '我已记录' }
+    );
+  } catch (e) {
+    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    ElMessage.error((e as Error).message);
+  }
+}
 </script>
 
 <style scoped>
 .pager {
   margin-top: 12px;
   justify-content: flex-end;
-}
-.noop {
-  color: #c0c4cc;
 }
 </style>
