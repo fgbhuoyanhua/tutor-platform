@@ -41,6 +41,21 @@ export function updateTutor(id: number, data: TutorDTO): Promise<void> {
   return put<void>(`/tutors/${id}`, data);
 }
 
+/** 当前老师自己的家教信息（不筛状态，下架后仍能读） */
+export function getMyTutor(): Promise<TutorVO | null> {
+  return get<TutorVO | null>('/tutors/mine');
+}
+
+/** 老师主动下架 */
+export function offlineTutor(id: number): Promise<void> {
+  return put<void>(`/tutors/${id}/offline`);
+}
+
+/** 老师重新上架 */
+export function onlineTutor(id: number): Promise<void> {
+  return put<void>(`/tutors/${id}/online`);
+}
+
 /** 老师近6个月收入趋势 */
 export function getIncomeTrend(): Promise<IncomeVO[]> {
   return get<IncomeVO[]>('/tutors/income/trend');

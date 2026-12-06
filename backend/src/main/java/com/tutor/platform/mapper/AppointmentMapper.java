@@ -28,6 +28,14 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
                        @Param("operatorId") Long operatorId);
 
     /**
+     * 查询老师当前进行中的订单数：0待确认 / 1已预约 / 2授课中。
+     * 用于老师主动下架前的拦截，注意 tutor_id 存的是老师 user.id。
+     */
+    @Select("SELECT COUNT(*) FROM appointment " +
+            "WHERE tutor_id = #{tutorId} AND status IN (0, 1, 2)")
+    long countOngoingByTutor(@Param("tutorId") Long tutorId);
+
+    /**
      * 查询同一老师同一日期同一时间段的未结束订单数（用于时段冲突校验）
      */
     @Select("SELECT COUNT(*) FROM appointment " +

@@ -240,6 +240,46 @@ public class TutorServiceImpl implements TutorService {
     }
 
     @Override
+    public void offline(Long userId, Long tutorId) {
+        TutorEntity t = requireOwnedTutor(userId, tutorId);
+        if (t.getStatus() == null || t.getStatus() != 1) {
+            throw new BizException(400, "当前状态不可下架");
+        }
+        long ongoing = appointmentMapper.countOngoingByTutor(t.getUserId());
+        if (ongoing > 0) {
+            throw new BizException(400, "你还有 " + ongoing + " 个进行中的订单，请处理完再下架");
+        }
+        t.setStatus(2);
+        tutorMapper.updateById(t);
+        cacheEvictor.evictTutorList();
+    }
+
+    @Override
+    public void online(Long userId, Long tutorId) {
+        TutorEntity t = requireOwnedTutor(userId, tutorId);
+        Integer status = t.getStatus();
+        if (status != null && status == 2) {
+            t.setStatus(1);
+            tutorMapper.updateById(t);
+            cacheEvictor.evictTutorList();
+            return;
+        }
+        if (status != null && status == 0) {
+            throw new BizException(400, "资料已变更，请等待管理员重新审核");
+        }
+        throw new BizException(400, "当前状态不可上架");
+    }
+
+    /** 下架/上架共用的归属校验：不存在也按无权处理，避免泄露他人记录状态 */
+    private TutorEntity requireOwnedTutor(Long userId, Long tutorId) {
+        TutorEntity t = tutorMapper.selectById(tutorId);
+        if (t == null || !t.getUserId().equals(userId)) {
+            throw new BizException(403, "无权操作该家教信息");
+        }
+        return t;
+    }
+
+    @Override
     public List<TutorVO> recommend(Long subjectId, BigDecimal priceMax, int limit) {
         LambdaQueryWrapper<TutorEntity> qw = new LambdaQueryWrapper<>();
         qw.eq(TutorEntity::getStatus, 1)

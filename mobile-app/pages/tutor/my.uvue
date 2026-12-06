@@ -19,6 +19,9 @@
         </view>
         <text v-if="status != 1" class="warn-text">资料修改后需要管理员重新审核，审核通过前不会出现在学生端列表。</text>
         <text v-else class="tip">修改并保存后，资料会重新进入待审核状态。</text>
+        <button v-if="actionText() != ''" class="btn-secondary" :disabled="statusSaving" @click="confirmToggle">
+          {{ actionText() }}
+        </button>
       </view>
 
       <view class="card">
@@ -69,6 +72,7 @@ export default {
     return {
       loading: true,
       saving: false,
+      statusSaving: false,
       tutorId: 0,
       status: 0,
       subjectId: 0,
@@ -178,6 +182,56 @@ export default {
     },
     goCert() {
       uni.navigateTo({ url: '/pages/tutor/cert' })
+    },
+    actionText(): string {
+      if (this.status == 1) return '下架'
+      if (this.status == 2) return '重新上架'
+      return ''
+    },
+    confirmToggle() {
+      const isOffline = this.status == 1
+      uni.showModal({
+        title: isOffline ? '确认下架' : '重新上架',
+        content: isOffline
+          ? '下架后学生端将看不到你的家教信息，确定下架？'
+          : '重新上架后学生端会恢复展示，确定上架？',
+        success: (res) => {
+          if (!res.confirm) return
+          if (isOffline) {
+            this.doOffline()
+          } else if (this.status == 2) {
+            this.doOnline()
+          }
+        }
+      })
+    },
+    async doOffline() {
+      this.statusSaving = true
+      try {
+        const m = new Map<string, any>()
+        await put('/tutors/' + this.tutorId + '/offline', m)
+        uni.showToast({ title: '已下架，学生端不再展示', icon: 'none', duration: 3000 })
+        await this.load()
+      } catch (e) {
+        const err = e as Error
+        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+      } finally {
+        this.statusSaving = false
+      }
+    },
+    async doOnline() {
+      this.statusSaving = true
+      try {
+        const m = new Map<string, any>()
+        await put('/tutors/' + this.tutorId + '/online', m)
+        uni.showToast({ title: '已重新上架', icon: 'none', duration: 3000 })
+        await this.load()
+      } catch (e) {
+        const err = e as Error
+        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+      } finally {
+        this.statusSaving = false
+      }
     }
   }
 }
@@ -320,6 +374,17 @@ export default {
   height: 88rpx;
   line-height: 88rpx;
   font-size: 30rpx;
+  flex-shrink: 0;
+}
+.btn-secondary {
+  margin-top: 20rpx;
+  background: #ffffff;
+  color: #4f6ef7;
+  border: 1px solid #4f6ef7;
+  border-radius: 12rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 28rpx;
   flex-shrink: 0;
 }
 </style>

@@ -33,6 +33,12 @@ public interface TutorService {
     /** 管理员审核：0待审核 → 1通过 / 3驳回 */
     void audit(Long id, boolean pass, String reason);
 
+    /** 老师主动下架：仅已上架可下架，有进行中订单时拒绝 */
+    void offline(Long userId, Long tutorId);
+
+    /** 老师重新上架：仅已下架可上架；下架后改过资料(status=0)需重新审核 */
+    void online(Long userId, Long tutorId);
+
     /** 智能推荐（旧口径）：按科目+价格+评分推荐老师 */
     List<TutorVO> recommend(Long subjectId, BigDecimal priceMax, int limit);
 

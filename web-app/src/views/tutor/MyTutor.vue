@@ -83,9 +83,27 @@
             <el-tag :type="statusTag(row.status)" size="small">{{ tutorStatusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
+        <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+            <el-button
+              v-if="row.status === 1"
+              link
+              type="danger"
+              size="small"
+              @click="toggleOnline(row)"
+            >
+              下架
+            </el-button>
+            <el-button
+              v-else-if="row.status === 2"
+              link
+              type="success"
+              size="small"
+              @click="toggleOnline(row)"
+            >
+              重新上架
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -119,11 +137,13 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
 import {
-  pageTutors,
+  getMyTutor,
   publishTutor,
   updateTutor,
+  offlineTutor,
+  onlineTutor,
   listSubjects,
   tutorStatusLabel,
   formatPrice,
@@ -136,9 +156,7 @@ import {
   type TutorCertVO,
   type SubjectEntity,
 } from '@tutor-platform/frontend-common';
-import { useUserStore } from '@/stores/user';
 
-const userStore = useUserStore();
 const loading = ref(false);
 const list = ref<TutorVO[]>([]);
 const subjects = ref<SubjectEntity[]>([]);
@@ -271,13 +289,36 @@ onMounted(async () => {
 async function load() {
   loading.value = true;
   try {
-    const res = await pageTutors({ page: 1, size: 100 });
-    // 只看自己的
-    list.value = res.records.filter((t) => t.userId === userStore.user?.userId);
+    const mine = await getMyTutor();
+    list.value = mine ? [mine] : [];
   } catch (e) {
     ElMessage.error((e as Error).message);
   } finally {
     loading.value = false;
+  }
+}
+
+async function toggleOnline(row: TutorVO) {
+  const isOffline = row.status === 1;
+  try {
+    await ElMessageBox.confirm(
+      isOffline
+        ? '下架后学生端将看不到你的家教信息，确认下架？'
+        : '重新上架后学生端会恢复展示，确认上架？',
+      isOffline ? '下架家教信息' : '重新上架',
+      { type: 'warning', confirmButtonText: isOffline ? '确认下架' : '确认上架' }
+    );
+    if (isOffline) {
+      await offlineTutor(row.id);
+      ElMessage.success('已下架，学生端不再展示');
+    } else {
+      await onlineTutor(row.id);
+      ElMessage.success('已重新上架');
+    }
+    await load();
+  } catch (e) {
+    if (e === 'cancel' || e === 'close' || (e as Error)?.name === 'CanceledError') return;
+    ElMessage.error((e as Error).message);
   }
 }
 

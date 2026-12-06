@@ -120,4 +120,20 @@ public class TutorController {
         tutorService.update(UserContext.getUid(), tutor);
         return ApiResponse.ok();
     }
+
+    @Operation(summary = "老师主动下架家教信息（有进行中订单时拒绝）")
+    @PutMapping("/{id}/offline")
+    @RequireRole({UserContext.ROLE_TUTOR})
+    public ApiResponse<Void> offline(@PathVariable Long id) {
+        tutorService.offline(UserContext.getUid(), id);
+        return ApiResponse.ok();
+    }
+
+    @Operation(summary = "老师重新上架家教信息（下架后改过资料需重新审核）")
+    @PutMapping("/{id}/online")
+    @RequireRole({UserContext.ROLE_TUTOR})
+    public ApiResponse<Void> online(@PathVariable Long id) {
+        tutorService.online(UserContext.getUid(), id);
+        return ApiResponse.ok();
+    }
 }
