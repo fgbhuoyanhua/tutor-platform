@@ -10,5 +10,7 @@ export * from './api/subject';
 export * from './api/message';
 export * from './api/evaluation';
 export * from './api/favorite';
+export * from './api/user';
 export * from './utils/token';
 export * from './utils/format';
+export * from './utils/avatar';

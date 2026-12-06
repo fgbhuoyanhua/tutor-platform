@@ -110,7 +110,7 @@
 
     <view v-for="(t: UTSJSONObject, i: number) in list" :key="i" class="card tutor-card" @click="goDetail(t)">
       <view class="tutor-head">
-        <image v-if="t['avatar'] != null && t['avatar'] != ''" class="avatar" :src="t['avatar']" mode="aspectFill" />
+        <image v-if="t['avatar'] != null && t['avatar'] != ''" class="avatar" :src="avatarUrl(t['avatar'] as string)" mode="aspectFill" />
         <text v-else class="avatar avatar-text">{{ (t['tutorName'] as string).substring(0, 1) }}</text>
         <view class="tutor-meta">
           <text class="tutor-name">{{ t['tutorName'] }}</text>
@@ -142,6 +142,7 @@ import { listSubjects } from '../../api/subject'
 import { listFavorites } from '../../api/favorite'
 import { pageOrders } from '../../api/order'
 import { getToken, getUser } from '../../utils/storage'
+import { avatarSrc } from '../../utils/request'
 
 export default {
   data() {
@@ -200,6 +201,9 @@ export default {
     this.load()
   },
   methods: {
+    avatarUrl(path: string): string {
+      return avatarSrc(path)
+    },
     certTag(t: UTSJSONObject): string {
       const cs = t['certStatus']
       return cs != null && (cs as number) == 2 ? '已认证' : ''

@@ -1,11 +1,14 @@
 <template>
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
     <view class="card user-card">
-      <view v-if="hasAvatar" class="avatar" :src="user!['avatar']" mode="aspectFill" />
-      <text v-else class="avatar avatar-text">{{ avatarChar }}</text>
+      <view class="avatar-box" @click="chooseAvatar">
+        <image v-if="hasAvatar" class="avatar" :src="avatarUrl" mode="aspectFill" />
+        <text v-else class="avatar avatar-text">{{ avatarChar }}</text>
+      </view>
       <view class="user-meta">
         <text class="user-name">{{ user != null ? ((user!['realName'] != null && user!['realName'] != '') ? user!['realName'] : user!['username']) : '' }}</text>
         <text class="user-role">{{ roleLabel }}</text>
+        <text class="avatar-hint">点击头像可更换</text>
       </view>
     </view>
 
@@ -53,7 +56,8 @@
 
 <script lang="uts">
 import { getUser, setUser, clearToken } from '../../utils/storage'
-import { updateProfile, updatePassword } from '../../api/user'
+import { updateProfile, uploadAvatar } from '../../api/user'
+import { avatarSrc } from '../../utils/request'
 import { ROLE_LABELS_FN } from '../../constants'
 
 export default {
@@ -67,6 +71,12 @@ export default {
   computed: {
     hasAvatar(): boolean {
       return this.user != null && this.user!['avatar'] != null && this.user!['avatar'] != ''
+    },
+    avatarUrl(): string {
+      if (this.user == null) return ''
+      const p = this.user!['avatar'] as string | null
+      if (p == null || p == '') return ''
+      return avatarSrc(p)
     },
     avatarChar(): string {
       if (this.user == null) return '?'
@@ -90,6 +100,35 @@ export default {
     this.realName = (u != null && u['realName'] != null) ? (u['realName'] as string) : ''
   },
   methods: {
+    chooseAvatar() {
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+        success: (res) => {
+          const paths = res.tempFilePaths as string[]
+          if (paths.length == 0) return
+          this.doUploadAvatar(paths[0])
+        }
+      })
+    },
+    async doUploadAvatar(filePath: string) {
+      uni.showLoading({ title: '上传中' })
+      try {
+        const r = await uploadAvatar(filePath)
+        const url = r['data'] as string
+        if (url != null && url != '' && this.user != null) {
+          this.user!.set('avatar', url)
+          // 立即刷新本地登录态，返回列表页/重新进入本页都能直接看到新头像
+          setUser(this.user!)
+        }
+        uni.hideLoading()
+        uni.showToast({ title: '头像已更新', icon: 'success' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ title: '上传失败，请重试', icon: 'none' })
+      }
+    },
     goFavorites() {
       uni.navigateTo({ url: '/pages/favorite/list' })
     },
@@ -172,6 +211,11 @@ export default {
   background: #eef2ff;
   flex-shrink: 0;
 }
+.avatar-box {
+  width: 96rpx;
+  height: 96rpx;
+  flex-shrink: 0;
+}
 .avatar-text {
   text-align: center;
   line-height: 96rpx;
@@ -190,6 +234,11 @@ export default {
 .user-role {
   font-size: 24rpx;
   color: #9ca3af;
+  margin-top: 6rpx;
+}
+.avatar-hint {
+  font-size: 22rpx;
+  color: #b0b7c3;
   margin-top: 6rpx;
 }
 .menu-item {

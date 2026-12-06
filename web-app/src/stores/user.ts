@@ -53,6 +53,13 @@ export const useUserStore = defineStore('user', () => {
     clearToken();
   }
 
+  /** 头像上传成功后就地更新登录态并持久化，无需重新登录 */
+  function setAvatar(avatar: string): void {
+    if (!user.value) return;
+    user.value = { ...user.value, avatar };
+    setUserJSON(JSON.stringify(user.value));
+  }
+
   return {
     token,
     user,
@@ -64,5 +71,6 @@ export const useUserStore = defineStore('user', () => {
     login,
     register,
     logout,
+    setAvatar,
   };
 });

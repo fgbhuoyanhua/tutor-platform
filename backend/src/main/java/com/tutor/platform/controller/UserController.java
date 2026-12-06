@@ -9,10 +9,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 用户接口：个人资料维护、修改密码（登录后所有角色可用）
+ * 用户接口：个人资料维护、修改密码、头像上传读取（登录后所有角色可用）
  */
 @Tag(name = "用户")
 @RestController
@@ -34,5 +39,22 @@ public class UserController {
     public ApiResponse<Void> updatePassword(@Valid @RequestBody PasswordUpdateDTO dto) {
         userService.updatePassword(UserContext.getUid(), dto);
         return ApiResponse.ok();
+    }
+
+    @Operation(summary = "上传头像（≤2MB，仅 jpg/jpeg/png）")
+    @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
+        return ApiResponse.ok(userService.uploadAvatar(UserContext.getUid(), file));
+    }
+
+    @Operation(summary = "读取头像（登录后可读他人头像，图片 URL 支持 token 查询参数）")
+    @GetMapping("/avatar/{ownerUserId}/{fileName}")
+    public ResponseEntity<Resource> avatar(@PathVariable Long ownerUserId, @PathVariable String fileName) {
+        Resource resource = userService.loadAvatar(ownerUserId, fileName);
+        MediaType type = fileName.toLowerCase().endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
+        return ResponseEntity.ok()
+                .contentType(type)
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
+                .body(resource);
     }
 }

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <el-card class="header-card" shadow="never">
       <div class="page-head">
@@ -20,7 +20,7 @@
             <StarFilled />
           </el-icon>
           <div class="tutor-head" @click="openDetail(t)">
-            <el-avatar :size="48" :src="t.avatar || undefined">
+            <el-avatar :size="48" :src="avatarUrl(t.avatar) || undefined">
               {{ (t.tutorName || '?')[0] }}
             </el-avatar>
             <div class="tutor-meta">
@@ -80,7 +80,7 @@
     <el-drawer v-model="detailVisible" :title="`${detailTutor?.tutorName ?? ''} · 老师详情`" size="420px">
       <div v-if="detailTutor" class="detail-wrap">
         <div class="detail-head">
-          <el-avatar :size="56" :src="detailTutor.avatar || undefined">
+          <el-avatar :size="56" :src="avatarUrl(detailTutor.avatar) || undefined">
             {{ (detailTutor.tutorName || '?')[0] }}
           </el-avatar>
           <div>
@@ -118,6 +118,7 @@ import {
   createOrder,
   formatPrice,
   TIME_SLOTS,
+  avatarUrl,
   type TutorVO,
 } from '@tutor-platform/frontend-common';
 

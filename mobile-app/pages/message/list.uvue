@@ -21,7 +21,7 @@
         class="conv-item"
         @click="goChat(c)"
       >
-        <view v-if="c['otherAvatar'] != null && c['otherAvatar'] != ''" class="avatar" :src="c['otherAvatar']" mode="aspectFill" />
+        <image v-if="c['otherAvatar'] != null && c['otherAvatar'] != ''" class="avatar" :src="avatarUrl(c['otherAvatar'] as string)" mode="aspectFill" />
         <text v-else class="avatar avatar-text">{{ (c['otherName'] as string).substring(0, 1) }}</text>
         <view class="conv-meta">
           <view class="conv-top">
@@ -38,6 +38,7 @@
 
 <script lang="uts">
 import { listMessages, listConversations, markOneRead, deleteRead } from '../../api/message'
+import { avatarSrc } from '../../utils/request'
 
 export default {
   data() {
@@ -50,6 +51,9 @@ export default {
     this.load()
   },
   methods: {
+    avatarUrl(path: string): string {
+      return avatarSrc(path)
+    },
     unreadOf(c: UTSJSONObject): number {
       const v = c['unreadCount']
       return v == null ? 0 : (v as number)

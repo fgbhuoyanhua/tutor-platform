@@ -119,12 +119,18 @@
           </el-popover>
           <el-dropdown @command="onCommand">
             <span class="user-info">
-              <el-icon><UserFilled /></el-icon>
+              <el-avatar :size="32" :src="avatarUrl(userStore.user?.avatar)" class="user-avatar">
+                <el-icon><UserFilled /></el-icon>
+              </el-avatar>
               {{ userStore.user?.realName || userStore.user?.username }}
               <el-tag size="small" :type="roleTagType" class="role-tag">{{ roleLabel }}</el-tag>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item command="avatar">
+                  <el-icon><Picture /></el-icon>
+                  修改头像
+                </el-dropdown-item>
                 <el-dropdown-item command="password">
                   <el-icon><Lock /></el-icon>
                   修改密码
@@ -133,6 +139,13 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
+          <input
+            ref="avatarInput"
+            type="file"
+            accept="image/jpeg,image/png"
+            style="display: none"
+            @change="onAvatarPicked"
+          />
         </div>
       </el-header>
       <el-main class="main">
@@ -164,7 +177,9 @@ import {
   CircleClose,
   Lock,
   AlarmClock,
+  Picture,
 } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
 import {
   ROLE_LABELS,
   listMessages,
@@ -172,6 +187,8 @@ import {
   markAllRead,
   messageTypeLabel,
   formatDateTime,
+  uploadAvatar,
+  avatarUrl,
   type MessageEntity,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
@@ -189,6 +206,8 @@ const roleTagType = computed(() =>
 const unread = ref(0);
 const notices = ref<MessageEntity[]>([]);
 const notifyVisible = ref(false);
+const avatarInput = ref<HTMLInputElement | null>(null);
+const avatarUploading = ref(false);
 let timer: ReturnType<typeof setInterval> | null = null;
 
 async function refreshUnread() {
@@ -233,6 +252,36 @@ function onCommand(cmd: string) {
     router.push('/login');
   } else if (cmd === 'password') {
     router.push('/me/password');
+  } else if (cmd === 'avatar') {
+    avatarInput.value?.click();
+  }
+}
+
+async function onAvatarPicked(e: Event) {
+  if (avatarUploading.value) return;
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    ElMessage.error('仅支持 JPG、PNG 格式的头像');
+    input.value = '';
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    ElMessage.error('头像不能超过 2MB');
+    input.value = '';
+    return;
+  }
+  avatarUploading.value = true;
+  try {
+    const url = await uploadAvatar(file);
+    userStore.setAvatar(url);
+    ElMessage.success('头像已更新');
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '头像上传失败');
+  } finally {
+    avatarUploading.value = false;
+    input.value = '';
   }
 }
 </script>
@@ -351,6 +400,11 @@ function onCommand(cmd: string) {
 }
 .user-info:hover {
   background: #f5f7fa;
+}
+.user-avatar {
+  flex-shrink: 0;
+  background: #e8eefc;
+  color: #4f6ef7;
 }
 .role-tag {
   margin-left: 4px;

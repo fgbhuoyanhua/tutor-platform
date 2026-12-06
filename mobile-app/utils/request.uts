@@ -128,3 +128,70 @@ export function put(url: string, data: UTSJSONObject | Map<string, any>): Promis
 export function del(url: string): Promise<UTSJSONObject> {
   return request('DELETE', url, null)
 }
+
+/** 后端站点根地址（去掉 /api 后缀），用于拼接后端返回的相对图片路径 */
+export function getBaseUrl(): string {
+  return BASE_URL
+}
+
+/** 头像相对路径（/api/users/avatar/...）→ 可加载 URL；图片标签带不了请求头，用 token 查询参数 */
+export function avatarSrc(path: string): string {
+  if (path == null || path == '') return ''
+  if (path.substring(0, 4) == 'http') return path
+  const token = getToken()
+  if (token == '') return path
+  const origin = BASE_URL.substring(0, BASE_URL.length - 4)
+  const sep = path.indexOf('?') >= 0 ? '&' : '?'
+  return origin + path + sep + 'token=' + encodeURIComponent(token)
+}
+
+/** 上传文件（multipart，字段名 name），返回后端 ApiResponse.data 对象；失败 reject 带后端 message */
+export function uploadFile(url: string, filePath: string, name: string): Promise<UTSJSONObject> {
+  return new Promise<UTSJSONObject>((resolve, reject) => {
+    const header = new UTSJSONObject()
+    const token = getToken()
+    if (token != '') {
+      header.set('Authorization', 'Bearer ' + token)
+    }
+    uni.uploadFile({
+      url: BASE_URL + url,
+      filePath: filePath,
+      name: name,
+      header: header,
+      timeout: 30000,
+      success: (res) => {
+        const raw = res.data
+        if (raw == null || raw == '') {
+          reject(new Error('响应为空'))
+          return
+        }
+        let body: UTSJSONObject | null = null
+        try {
+          body = JSON.parse(raw as string) as UTSJSONObject | null
+        } catch (e) {
+          reject(new Error('JSON解析失败'))
+          return
+        }
+        if (body == null) {
+          reject(new Error('响应格式错误'))
+          return
+        }
+        const code = body['code'] as number
+        if (code == 200) {
+          const dAny: any | null = body['data']
+          const w = new UTSJSONObject()
+          if (dAny != null) {
+            w.set('data', dAny as any)
+          }
+          resolve(w)
+        } else {
+          const msg = body['message'] as string
+          reject(new Error(msg))
+        }
+      },
+      fail: (err) => {
+        reject(new Error('网络异常: ' + err.errMsg))
+      }
+    })
+  })
+}

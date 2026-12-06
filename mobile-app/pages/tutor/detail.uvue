@@ -6,7 +6,7 @@
       <!-- 老师信息卡 -->
       <view class="card">
         <view class="head">
-          <image v-if="tutor!['avatar'] != null && tutor!['avatar'] != ''" class="avatar" :src="tutor!['avatar']" mode="aspectFill" />
+          <image v-if="tutor!['avatar'] != null && tutor!['avatar'] != ''" class="avatar" :src="avatarUrl(tutor!['avatar'] as string)" mode="aspectFill" />
           <text v-else class="avatar avatar-text">{{ (tutor!['tutorName'] as string).substring(0, 1) }}</text>
           <view class="meta">
             <view class="name-row">
@@ -63,6 +63,7 @@ import { getTutor } from '../../api/tutor'
 import { tutorEvaluations } from '../../api/evaluation'
 import { addFavorite, removeFavorite, listFavorites } from '../../api/favorite'
 import { getToken } from '../../utils/storage'
+import { avatarSrc } from '../../utils/request'
 
 export default {
   data() {
@@ -87,6 +88,9 @@ export default {
     }
   },
   methods: {
+    avatarUrl(path: string): string {
+      return avatarSrc(path)
+    },
     certTag(t: UTSJSONObject): string {
       const cs = t['certStatus']
       return cs != null && (cs as number) == 2 ? '已认证' : ''

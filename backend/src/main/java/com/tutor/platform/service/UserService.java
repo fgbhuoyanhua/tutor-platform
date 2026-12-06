@@ -2,9 +2,11 @@ package com.tutor.platform.service;
 
 import com.tutor.platform.dto.PasswordUpdateDTO;
 import com.tutor.platform.dto.ProfileUpdateDTO;
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 用户服务：个人资料维护、密码修改
+ * 用户服务：个人资料维护、密码修改、头像上传读取
  */
 public interface UserService {
 
@@ -19,4 +21,10 @@ public interface UserService {
      * 不能重置自己的密码；目标用户被禁用也允许重置。
      */
     String resetPasswordByAdmin(Long userId, Long adminId);
+
+    /** 上传头像（≤2MB，仅 jpg/jpeg/png），返回相对访问路径，并删除旧头像文件 */
+    String uploadAvatar(Long uid, MultipartFile file);
+
+    /** 读取头像文件（登录后可读他人头像），文件名与目录双重校验防穿越 */
+    Resource loadAvatar(Long ownerUserId, String fileName);
 }

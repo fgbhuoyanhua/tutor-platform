@@ -2,7 +2,7 @@
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
     <view v-for="(t: UTSJSONObject, i: number) in list" :key="i" class="card tutor-card" @click="goDetail(t)">
       <view class="head">
-        <image v-if="t['avatar'] != null && t['avatar'] != ''" class="avatar" :src="t['avatar']" mode="aspectFill" />
+        <image v-if="t['avatar'] != null && t['avatar'] != ''" class="avatar" :src="avatarUrl(t['avatar'] as string)" mode="aspectFill" />
         <text v-else class="avatar avatar-text">{{ (t['tutorName'] as string).substring(0, 1) }}</text>
         <view class="meta">
           <text class="name">{{ t['tutorName'] }}</text>
@@ -24,6 +24,7 @@
 
 <script lang="uts">
 import { listFavorites, removeFavorite } from '../../api/favorite'
+import { avatarSrc } from '../../utils/request'
 
 export default {
   data() {
@@ -36,6 +37,9 @@ export default {
     this.load()
   },
   methods: {
+    avatarUrl(path: string): string {
+      return avatarSrc(path)
+    },
     async load() {
       this.loading = true
       try {

@@ -39,6 +39,16 @@ public class JwtInterceptor implements HandlerInterceptor {
             return true;
         }
         String auth = request.getHeader("Authorization");
+        // 头像用 <img src> 直接加载，浏览器/小程序无法带 Authorization 头；
+        // 仅对头像读取接口允许 ?token=，仍然要求 JWT 有效，避免把头像做成完全公开。
+        if ((auth == null || !auth.startsWith("Bearer "))
+                && HttpMethod.GET.matches(request.getMethod())
+                && uri.startsWith("/api/users/avatar/")) {
+            String queryToken = request.getParameter("token");
+            if (queryToken != null && !queryToken.isEmpty()) {
+                auth = "Bearer " + queryToken;
+            }
+        }
         if (auth == null || !auth.startsWith("Bearer ")) {
             throw new BizException(401, "未登录或登录已过期");
         }

@@ -2,7 +2,7 @@
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
     <view v-if="tutor != null" class="card">
       <view class="detail-head">
-        <image v-if="tutor!['avatar'] != null && tutor!['avatar'] != ''" class="avatar" :src="tutor!['avatar']" mode="aspectFill" />
+        <image v-if="tutor!['avatar'] != null && tutor!['avatar'] != ''" class="avatar" :src="avatarUrl(tutor!['avatar'] as string)" mode="aspectFill" />
         <text v-else class="avatar avatar-text">{{ (tutor!['tutorName'] as string).substring(0, 1) }}</text>
         <view class="meta">
           <text class="name">{{ tutor!['tutorName'] }}</text>
@@ -45,6 +45,7 @@
 import { getTutor } from '../../api/tutor'
 import { createOrder } from '../../api/order'
 import { TIME_SLOTS } from '../../constants'
+import { avatarSrc } from '../../utils/request'
 
 export default {
   data() {
@@ -72,6 +73,9 @@ export default {
     }
   },
   methods: {
+    avatarUrl(path: string): string {
+      return avatarSrc(path)
+    },
     async loadTutor() {
       try {
         this.tutor = await getTutor(this.tutorId)
