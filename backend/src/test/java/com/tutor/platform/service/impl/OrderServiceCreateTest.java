@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -114,6 +115,38 @@ class OrderServiceCreateTest {
         BizException e = assertThrows(BizException.class, () -> orderService.create(10L, dto()));
         assertEquals("该时段已被预约，请选择其他时段", e.getMessage());
         verify(appointmentMapper, never()).insert(any(AppointmentEntity.class));
+    }
+
+    @Test
+    @DisplayName("学生自身时段冲突：同一时段已有其他课程则拒绝")
+    void rejectWhenStudentSlotConflict() {
+        AppointmentCreateDTO d = dto();
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, 1));
+        when(appointmentMapper.countConflict(anyLong(), any(), anyString())).thenReturn(0L);
+        when(appointmentMapper.countStudentConflict(
+                eq(10L), eq(d.getAppointDate()), eq(d.getTimeSlot()), isNull())).thenReturn(1L);
+
+        BizException e = assertThrows(BizException.class, () -> orderService.create(10L, d));
+
+        assertEquals("你在这个时段已有其他课程，请选择其他时间", e.getMessage());
+        assertEquals(400, e.getCode());
+        verify(appointmentMapper, never()).insert(any(AppointmentEntity.class));
+    }
+
+    @Test
+    @DisplayName("学生自身时段空闲：不同时段允许下单")
+    void allowWhenStudentSlotFree() {
+        AppointmentCreateDTO d = dto();
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, 1));
+        when(appointmentMapper.countConflict(anyLong(), any(), anyString())).thenReturn(0L);
+        when(appointmentMapper.countStudentConflict(
+                eq(10L), eq(d.getAppointDate()), eq(d.getTimeSlot()), isNull())).thenReturn(0L);
+
+        orderService.create(10L, d);
+
+        verify(appointmentMapper).countStudentConflict(
+                eq(10L), eq(d.getAppointDate()), eq(d.getTimeSlot()), isNull());
+        verify(appointmentMapper).insert(any(AppointmentEntity.class));
     }
 
     @Test

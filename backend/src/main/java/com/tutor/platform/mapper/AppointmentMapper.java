@@ -38,6 +38,24 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
                        @Param("timeSlot") String timeSlot);
 
     /**
+     * 查询同一学生同一日期同一时间段的有效订单数（学生自身课表冲突校验）。
+     * 有效状态与 active_flag 口径一致：0 待确认 / 1 已预约 / 2 授课中；
+     * 已取消(4)、已完成(3)、已拒绝(5) 不占用学生时段。
+     *
+     * @param excludeId 调课时传当前订单 id，避免学生被自己的原订单拦下；下单时传 null
+     */
+    @Select("<script>" +
+            "SELECT COUNT(*) FROM appointment " +
+            "WHERE student_id = #{studentId} AND appoint_date = #{date} AND time_slot = #{timeSlot} " +
+            "AND status IN (0, 1, 2) " +
+            "<if test='excludeId != null'>AND id != #{excludeId}</if>" +
+            "</script>")
+    long countStudentConflict(@Param("studentId") Long studentId,
+                              @Param("date") java.time.LocalDate date,
+                              @Param("timeSlot") String timeSlot,
+                              @Param("excludeId") Long excludeId);
+
+    /**
      * 批量统计各老师(user.id)的已完成订单数（授课经验，供列表展示）
      */
     @Select("<script>" +

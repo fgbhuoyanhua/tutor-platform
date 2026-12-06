@@ -265,6 +265,25 @@ class OrderServiceRescheduleTest {
     }
 
     @Test
+    @DisplayName("老师同意调课：学生目标时段已有其他课程 → 拒绝且不改订单、不发消息")
+    void acceptRejectsStudentSlotConflict() {
+        AppointmentEntity o = order(1);
+        RescheduleEntity r = pending();
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectOne(any())).thenReturn(r);
+        when(appointmentMapper.countConflict(TUTOR_ID, r.getNewDate(), r.getNewSlot())).thenReturn(0L);
+        when(appointmentMapper.countStudentConflict(
+                STUDENT_ID, r.getNewDate(), r.getNewSlot(), ORDER_ID)).thenReturn(1L);
+
+        assertBiz("你在这个时段已有其他课程，请选择其他时间",
+                () -> orderService.rescheduleAccept(ORDER_ID, TUTOR_ID));
+
+        verify(appointmentMapper, never()).updateById(any(AppointmentEntity.class));
+        verify(rescheduleMapper, never()).updateById(any(RescheduleEntity.class));
+        verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
     @DisplayName("老师同意调课：正常同意 → 改订单时间、申请置1、发消息、清看板缓存")
     void acceptSuccessUpdatesOrderAndNotifiesStudent() {
         AppointmentEntity o = order(1);
@@ -272,12 +291,16 @@ class OrderServiceRescheduleTest {
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
         when(rescheduleMapper.selectOne(any())).thenReturn(r);
         when(appointmentMapper.countConflict(TUTOR_ID, r.getNewDate(), r.getNewSlot())).thenReturn(0L);
+        when(appointmentMapper.countStudentConflict(
+                STUDENT_ID, r.getNewDate(), r.getNewSlot(), ORDER_ID)).thenReturn(0L);
 
         orderService.rescheduleAccept(ORDER_ID, TUTOR_ID);
 
         assertEquals(r.getNewDate(), o.getAppointDate());
         assertEquals(r.getNewSlot(), o.getTimeSlot());
         assertEquals(1, r.getStatus());
+        verify(appointmentMapper).countStudentConflict(
+                STUDENT_ID, r.getNewDate(), r.getNewSlot(), ORDER_ID);
         verify(appointmentMapper).updateById(o);
         verify(rescheduleMapper).updateById(r);
         verify(messageService).send(

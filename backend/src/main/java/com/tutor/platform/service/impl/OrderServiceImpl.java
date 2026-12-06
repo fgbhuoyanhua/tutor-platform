@@ -53,6 +53,9 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
+    /** 下单与调课共用同一文案，保证学生/老师两条入口看到的口径一致 */
+    private static final String STUDENT_SLOT_CONFLICT_MSG = "你在这个时段已有其他课程，请选择其他时间";
+
     private final AppointmentMapper appointmentMapper;
     private final TutorMapper tutorMapper;
     private final UserMapper userMapper;
@@ -83,6 +86,10 @@ public class OrderServiceImpl implements OrderService {
         // 时段冲突校验：同一老师同一日期同一时间段仅允许一个有效预约
         if (appointmentMapper.countConflict(tutor.getUserId(), dto.getAppointDate(), dto.getTimeSlot()) > 0) {
             throw new BizException("该时段已被预约，请选择其他时段");
+        }
+        // 学生自身课表校验：同一学生同一时段只能有一门课（取消/已完成/已拒绝不占用）
+        if (appointmentMapper.countStudentConflict(studentId, dto.getAppointDate(), dto.getTimeSlot(), null) > 0) {
+            throw new BizException(STUDENT_SLOT_CONFLICT_MSG);
         }
         AppointmentEntity order = new AppointmentEntity();
         order.setOrderNo(genOrderNo());
@@ -454,6 +461,11 @@ public class OrderServiceImpl implements OrderService {
         // 新时段冲突校验
         if (appointmentMapper.countConflict(tutorId, r.getNewDate(), r.getNewSlot()) > 0) {
             throw new BizException("新时段已被其他预约占用，请与学生协商其他时间");
+        }
+        // 学生自身课表校验：排除当前订单，避免被自己的原订单拦下；取消/已完成/已拒绝不占用
+        if (appointmentMapper.countStudentConflict(
+                order.getStudentId(), r.getNewDate(), r.getNewSlot(), orderId) > 0) {
+            throw new BizException(STUDENT_SLOT_CONFLICT_MSG);
         }
         // 更新订单时间
         order.setAppointDate(r.getNewDate());
