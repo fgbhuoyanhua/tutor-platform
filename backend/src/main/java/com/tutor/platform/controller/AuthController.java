@@ -1,12 +1,14 @@
 package com.tutor.platform.controller;
 
 import com.tutor.platform.common.ApiResponse;
+import com.tutor.platform.common.RateLimitService;
 import com.tutor.platform.dto.LoginDTO;
 import com.tutor.platform.dto.RegisterDTO;
 import com.tutor.platform.service.AuthService;
 import com.tutor.platform.vo.LoginVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final RateLimitService rateLimitService;
 
     @Operation(summary = "发送短信验证码")
     @GetMapping("/code")
@@ -38,7 +41,9 @@ public class AuthController {
 
     @Operation(summary = "登录，返回JWT与角色信息")
     @PostMapping("/login")
-    public ApiResponse<LoginVO> login(@Valid @RequestBody LoginDTO dto) {
+    public ApiResponse<LoginVO> login(@Valid @RequestBody LoginDTO dto,
+                                      HttpServletRequest request) {
+        rateLimitService.checkLogin(dto.getUsername(), request);
         return ApiResponse.ok(authService.login(dto));
     }
 }

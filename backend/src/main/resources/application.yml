@@ -71,6 +71,18 @@ app:
   upload:
     # 证明材料存储根目录，生产用 UPLOAD_DIR 覆盖
     dir: ${UPLOAD_DIR:E:/毕业设计/project/uploads}
+  # 写接口限流：limit 为窗口内允许次数，window 单位为秒；Redis 不可用时降级放行
+  rate-limit:
+    order:
+      limit: 20
+      window: 60
+    message:
+      limit: 30
+      window: 60
+    login:
+      ip-limit: 20
+      username-limit: 20
+      window: 60
 
 # 老师超时未确认：分级提醒 → 管理员介入 → 自动关闭
 # 测试时可用命令行参数覆盖为秒级，例如 --order.timeout.t1=10s --order.timeout.scan-interval-ms=2000

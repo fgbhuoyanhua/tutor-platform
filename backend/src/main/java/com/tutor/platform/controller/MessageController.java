@@ -1,6 +1,7 @@
 package com.tutor.platform.controller;
 
 import com.tutor.platform.common.ApiResponse;
+import com.tutor.platform.common.RateLimitService;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.dto.SendMessageDTO;
 import com.tutor.platform.entity.MessageEntity;
@@ -8,6 +9,7 @@ import com.tutor.platform.service.MessageService;
 import com.tutor.platform.vo.ConversationVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -24,10 +26,13 @@ import java.util.List;
 public class MessageController {
 
     private final MessageService messageService;
+    private final RateLimitService rateLimitService;
 
     @Operation(summary = "学生/老师互发私信")
     @PostMapping
-    public ApiResponse<Void> send(@Valid @RequestBody SendMessageDTO dto) {
+    public ApiResponse<Void> send(@Valid @RequestBody SendMessageDTO dto,
+                                  HttpServletRequest request) {
+        rateLimitService.checkMessage(UserContext.getUid(), request);
         if (dto.getToId().equals(UserContext.getUid())) {
             return ApiResponse.fail("不能给自己发消息");
         }

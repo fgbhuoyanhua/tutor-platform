@@ -3,6 +3,7 @@ package com.tutor.platform.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.tutor.platform.common.ApiResponse;
 import com.tutor.platform.common.PageResult;
+import com.tutor.platform.common.RateLimitService;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.dto.AppointmentCreateDTO;
 import com.tutor.platform.dto.RescheduleDTO;
@@ -11,6 +12,7 @@ import com.tutor.platform.service.OrderService;
 import com.tutor.platform.vo.OrderVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 public class OrderController {
 
     private final OrderService orderService;
+    private final RateLimitService rateLimitService;
 
     @Operation(summary = "我的订单列表（按角色：学生看发的，老师看收到的）")
     @GetMapping
@@ -37,7 +40,9 @@ public class OrderController {
     @Operation(summary = "学生提交预约")
     @PostMapping
     @RequireRole({UserContext.ROLE_STUDENT})
-    public ApiResponse<Long> create(@Valid @RequestBody AppointmentCreateDTO dto) {
+    public ApiResponse<Long> create(@Valid @RequestBody AppointmentCreateDTO dto,
+                                    HttpServletRequest request) {
+        rateLimitService.checkOrder(UserContext.getUid(), request);
         return ApiResponse.ok(orderService.create(UserContext.getUid(), dto));
     }
 
