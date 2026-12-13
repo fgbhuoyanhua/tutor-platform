@@ -1,0 +1,296 @@
+﻿[INFO] Scanning for projects...
+[INFO] 
+[INFO] ------------------< com.tutor:tutor-platform-backend >------------------
+[INFO] Building tutor-platform-backend 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- jacoco:0.8.11:prepare-agent (prepare-agent) @ tutor-platform-backend ---
+[INFO] argLine set to -javaagent:C:\\Users\\33846\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.11\\org.jacoco.agent-0.8.11-runtime.jar=destfile=C:\\Users\\33846\\jacoco-tutor-platform.exec,excludes=com/tutor/platform/config/**:com/tutor/platform/entity/**:com/tutor/platform/dto/**:com/tutor/platform/vo/**:com/tutor/platform/**/*Application.class
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ tutor-platform-backend ---
+[INFO] Copying 3 resources from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ tutor-platform-backend ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 116 source files with javac [debug release 17] to target\classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ tutor-platform-backend ---
+[INFO] skip non existing resourceDirectory E:\��ҵ���\project\backend\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ tutor-platform-backend ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 28 source files with javac [debug release 17] to target\test-classes
+[INFO] /E:/��ҵ���/project/backend/src/test/java/com/tutor/platform/common/RateLimitServiceTest.java: ĳЩ�����ļ�ʹ����δ�����򲻰�ȫ�Ĳ�����
+[INFO] /E:/��ҵ���/project/backend/src/test/java/com/tutor/platform/common/RateLimitServiceTest.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣
+[INFO] 
+[INFO] --- surefire:3.1.2:test (default-test) @ tutor-platform-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.tutor.platform.common.BatchLoaderTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.345 s -- in com.tutor.platform.common.BatchLoaderTest
+[INFO] Running com.tutor.platform.common.CreditRulesTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.359 s -- in com.tutor.platform.common.CreditRulesTest
+[INFO] Running com.tutor.platform.common.FailLimiterTest
+mvn.cmd : Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstra
+p classpath has been appended
+所在位置 行:1 字符: 462
++ ... | Out-Null; & 'E:\毕业设计\project\.tools\apache-maven-3.9.16\bin\mvn.cmd ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Java HotSpot(TM...s been appended:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.300 s -- in com.tutor.platform.common.FailLimiterTest
+[INFO] Running com.tutor.platform.common.GlobalExceptionHandlerTest
+22:31:42.487 [main] INFO org.hibernate.validator.internal.util.Version -- HV000001: Hibernate Validator 8.0.1.Final
+22:31:45.185 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:45.185 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:45.203 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 13 ms
+22:31:45.889 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:45.889 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:45.890 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+22:31:46.124 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:46.125 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:46.125 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+22:31:46.169 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:46.169 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:46.169 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+22:31:46.203 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:46.203 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:46.203 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+22:31:46.526 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:46.526 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:46.526 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+22:31:46.557 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:46.557 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:46.557 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+22:31:46.666 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:46.666 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:46.674 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 8 ms
+22:31:46.686 [main] WARN com.tutor.platform.common.GlobalExceptionHandler -- Ψһ����ͻ��uk_slot_active
+22:31:47.265 [main] INFO org.springframework.mock.web.MockServletContext -- Initializing Spring TestDispatcherServlet ''
+22:31:47.266 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Initializing Servlet ''
+22:31:47.266 [main] INFO org.springframework.test.web.servlet.TestDispatcherServlet -- Completed initialization in 0 ms
+22:31:47.740 [main] ERROR com.tutor.platform.common.GlobalExceptionHandler -- ϵͳ�쳣
+java.lang.IllegalStateException: boom
+	at com.tutor.platform.common.GlobalExceptionHandlerTest.unexpectedExceptionHasTraceId(GlobalExceptionHandlerTest.java:118)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:568)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:728)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:156)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:147)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:103)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:93)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:92)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:86)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$7(TestMethodTestDescriptor.java:218)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:214)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:139)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:69)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:151)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:141)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:139)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:95)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:155)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:141)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:139)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:95)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:155)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:141)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:139)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:95)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:198)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:169)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:93)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:141)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:57)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.apache.maven.surefire.junitplatform.LazyLauncher.execute(LazyLauncher.java:56)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:184)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:148)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:122)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+[INFO] Tests run: 38, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.107 s -- in com.tutor.platform.common.GlobalExceptionHandlerTest
+[INFO] Running com.tutor.platform.common.MaskUtilTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.tutor.platform.common.MaskUtilTest
+[INFO] Running com.tutor.platform.common.PageParamTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.tutor.platform.common.PageParamTest
+[INFO] Running com.tutor.platform.common.RateLimitServiceTest
+22:31:48.192 [main] WARN com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-DEGRADED] scene=order key=rate:order:u:7 Redis �����ã��������� error=redis down
+22:31:48.246 [main] ERROR com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-BROKEN] scene=order key=rate:order:u:7 ����ֵ=null Lua �ű�δ���ؼ�������������
+22:31:48.314 [main] WARN com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-DEGRADED] scene=order key=rate:order:u:7 Redis �����ã��������� error=redis system
+22:31:48.370 [main] WARN com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-DEGRADED] scene=login:ip key=rate:login:ip:10.0.0.9 Redis �����ã��������� error=ip dimension down
+22:31:48.371 [main] WARN com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-DEGRADED] scene=login:ip key=rate:login:ip:10.0.0.9 Redis �����ã��������� error=ip dimension down
+22:31:48.372 [main] WARN com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-DEGRADED] scene=login:ip key=rate:login:ip:10.0.0.9 Redis �����ã��������� error=ip dimension down
+22:31:48.381 [main] WARN com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-DEGRADED] scene=order key=rate:order:u:7 Redis �����ã��������� error=redis down
+22:31:48.401 [main] WARN com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-DEGRADED] scene=message key=rate:message:u:7 Redis �����ã��������� error=redis timeout
+22:31:48.407 [main] ERROR com.tutor.platform.common.RateLimitService -- [RATE-LIMIT-BROKEN] scene=order key=rate:order:u:7 ����ֵ=null Lua �ű�δ���ؼ�������������
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.527 s -- in com.tutor.platform.common.RateLimitServiceTest
+[INFO] Running com.tutor.platform.config.SwaggerProfileIsolationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-13 22:31:51.293 INFO  [main] [] c.t.p.config.SwaggerProfileIsolationTest - Starting SwaggerProfileIsolationTest using Java 17.0.18 with PID 41072 (started by 33846 in E:\��ҵ���\project\backend)
+2026-12-13 22:31:51.302 INFO  [main] [] c.t.p.config.SwaggerProfileIsolationTest - The following 1 profile is active: "prod"
+2026-12-13 22:31:52.150 INFO  [main] [] c.t.p.config.SwaggerProfileIsolationTest - Started SwaggerProfileIsolationTest in 2.784 seconds (process running for 23.215)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.860 s -- in com.tutor.platform.config.SwaggerProfileIsolationTest
+[INFO] Running com.tutor.platform.controller.AuthLoginRateLimitOrderTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.418 s -- in com.tutor.platform.controller.AuthLoginRateLimitOrderTest
+[INFO] Running com.tutor.platform.controller.StudyReportSecurityTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.393 s -- in com.tutor.platform.controller.StudyReportSecurityTest
+[INFO] Running com.tutor.platform.domain.OrderDomainTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in com.tutor.platform.domain.OrderDomainTest
+[INFO] Running com.tutor.platform.mapper.AppointmentMapperStudentConflictTest
+2026-12-13 22:31:53.171 INFO  [main] [] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.tutor.platform.mapper.AppointmentMapperStudentConflictTest]: AppointmentMapperStudentConflictTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13 22:31:53.336 INFO  [main] [] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.tutor.platform.TutorPlatformApplication for test class com.tutor.platform.mapper.AppointmentMapperStudentConflictTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-13 22:31:53.415 INFO  [main] [] c.t.p.m.AppointmentMapperStudentConflictTest - Starting AppointmentMapperStudentConflictTest using Java 17.0.18 with PID 41072 (started by 33846 in E:\��ҵ���\project\backend)
+2026-12-13 22:31:53.415 INFO  [main] [] c.t.p.m.AppointmentMapperStudentConflictTest - The following 1 profile is active: "dev"
+2026-12-13 22:31:55.733 INFO  [main] [] o.s.d.r.c.RepositoryConfigurationDelegate - Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-13 22:31:55.748 INFO  [main] [] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-13 22:31:55.897 INFO  [main] [] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 51 ms. Found 0 Redis repository interfaces.
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.6 
+2026-12-13 22:32:03.893 INFO  [main] [] c.t.p.m.AppointmentMapperStudentConflictTest - Started AppointmentMapperStudentConflictTest in 10.55 seconds (process running for 34.957)
+2026-12-13 22:32:04.399 INFO  [main] [] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-12-13 22:32:05.119 INFO  [main] [] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@974937
+2026-12-13 22:32:05.126 INFO  [main] [] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-12-13 22:32:05.300 WARN  [main] [] c.t.platform.config.StartupSecurityCheck - [�����Լ�] ��ǰʹ��Ĭ�� JWT ��Կ�����޿���/��ʾ������������������ͨ�� JWT_SECRET ������������
+2026-12-13 22:32:05.301 INFO  [main] [] c.t.platform.config.StartupSecurityCheck - [�����Լ�] ��ǰ���� profile=[dev]��sms-mock=true
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.43 s -- in com.tutor.platform.mapper.AppointmentMapperStudentConflictTest
+[INFO] Running com.tutor.platform.security.RoleInterceptorTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.tutor.platform.security.RoleInterceptorTest
+[INFO] Running com.tutor.platform.service.impl.AdminResetPasswordTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.896 s -- in com.tutor.platform.service.impl.AdminResetPasswordTest
+[INFO] Running com.tutor.platform.service.impl.EvaluationServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.356 s -- in com.tutor.platform.service.impl.EvaluationServiceTest
+[INFO] Running com.tutor.platform.service.impl.GovernanceServiceTest
+2026-12-13 22:32:07.168 INFO  [main] [] c.t.p.service.impl.GovernanceServiceImpl - [���÷�] userId=2 100 -> 85��delta=-15��
+2026-12-13 22:32:07.209 INFO  [main] [] c.t.p.service.impl.GovernanceServiceImpl - [���÷�] userId=2 5 -> 0��delta=-10��
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.400 s -- in com.tutor.platform.service.impl.GovernanceServiceTest
+[INFO] Running com.tutor.platform.service.impl.MessageServiceTest
+2026-12-13 22:32:07.271 INFO  [main] [] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.tutor.platform.service.impl.MessageServiceTest]: MessageServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13 22:32:07.307 INFO  [main] [] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.tutor.platform.TutorPlatformApplication for test class com.tutor.platform.service.impl.MessageServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.412 s -- in com.tutor.platform.service.impl.MessageServiceTest
+[INFO] Running com.tutor.platform.service.impl.OrderServiceCreateTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.230 s -- in com.tutor.platform.service.impl.OrderServiceCreateTest
+[INFO] Running com.tutor.platform.service.impl.OrderServiceFinishTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.087 s -- in com.tutor.platform.service.impl.OrderServiceFinishTest
+[INFO] Running com.tutor.platform.service.impl.OrderServiceRescheduleTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.118 s -- in com.tutor.platform.service.impl.OrderServiceRescheduleTest
+[INFO] Running com.tutor.platform.service.impl.OrderTimeoutServiceTest
+2026-12-13 22:32:08.133 INFO  [main] [] c.t.p.s.impl.OrderTimeoutServiceImpl - [������ʱ] �Զ��ر� orderId=88 orderNo=T20261205000001��T4��
+2026-12-13 22:32:08.134 INFO  [main] [] c.t.p.s.impl.OrderTimeoutServiceImpl - [������ʱ] ɨ����� scanned=1 T1=0 T2=0 T3=0 canceled=1 failed=0
+2026-12-13 22:32:08.149 INFO  [main] [] c.t.p.s.impl.OrderTimeoutServiceImpl - [������ʱ] ɨ����� scanned=1 T1=1 T2=0 T3=0 canceled=0 failed=0
+2026-12-13 22:32:08.152 INFO  [main] [] c.t.p.s.impl.OrderTimeoutServiceImpl - [������ʱ] ɨ����� scanned=1 T1=0 T2=1 T3=0 canceled=0 failed=0
+2026-12-13 22:32:08.158 INFO  [main] [] c.t.p.s.impl.OrderTimeoutServiceImpl - [������ʱ] ��������� orderId=88 orderNo=T20261205000001��T3��
+2026-12-13 22:32:08.159 INFO  [main] [] c.t.p.s.impl.OrderTimeoutServiceImpl - [������ʱ] ɨ����� scanned=1 T1=0 T2=0 T3=1 canceled=0 failed=0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.tutor.platform.service.impl.OrderTimeoutServiceTest
+[INFO] Running com.tutor.platform.service.impl.OrderTimeoutSlotReleaseTest
+2026-12-13 22:32:08.167 INFO  [main] [] o.s.t.c.s.AnnotationConfigContextLoaderUtils - Could not detect default configuration classes for test class [com.tutor.platform.service.impl.OrderTimeoutSlotReleaseTest]: OrderTimeoutSlotReleaseTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13 22:32:08.169 INFO  [main] [] o.s.b.t.c.SpringBootTestContextBootstrapper - Found @SpringBootConfiguration com.tutor.platform.TutorPlatformApplication for test class com.tutor.platform.service.impl.OrderTimeoutSlotReleaseTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-13 22:32:08.220 INFO  [main] [] c.t.p.s.impl.OrderTimeoutSlotReleaseTest - Starting OrderTimeoutSlotReleaseTest using Java 17.0.18 with PID 41072 (started by 33846 in E:\��ҵ���\project\backend)
+2026-12-13 22:32:08.220 INFO  [main] [] c.t.p.s.impl.OrderTimeoutSlotReleaseTest - The following 1 profile is active: "dev"
+2026-12-13 22:32:08.772 INFO  [main] [] o.s.d.r.c.RepositoryConfigurationDelegate - Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-13 22:32:08.772 INFO  [main] [] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-13 22:32:08.787 INFO  [main] [] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 14 ms. Found 0 Redis repository interfaces.
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.6 
+2026-12-13 22:32:10.021 INFO  [main] [] c.t.p.s.impl.OrderTimeoutSlotReleaseTest - Started OrderTimeoutSlotReleaseTest in 1.848 seconds (process running for 41.086)
+2026-12-13 22:32:10.024 INFO  [main] [] com.zaxxer.hikari.HikariDataSource - HikariPool-2 - Starting...
+2026-12-13 22:32:10.032 INFO  [main] [] com.zaxxer.hikari.pool.HikariPool - HikariPool-2 - Added connection com.mysql.cj.jdbc.ConnectionImpl@4ffc921e
+2026-12-13 22:32:10.033 INFO  [main] [] com.zaxxer.hikari.HikariDataSource - HikariPool-2 - Start completed.
+2026-12-13 22:32:10.062 WARN  [main] [] c.t.platform.config.StartupSecurityCheck - [�����Լ�] ��ǰʹ��Ĭ�� JWT ��Կ�����޿���/��ʾ������������������ͨ�� JWT_SECRET ������������
+2026-12-13 22:32:10.062 INFO  [main] [] c.t.platform.config.StartupSecurityCheck - [�����Լ�] ��ǰ���� profile=[dev]��sms-mock=true
+2026-12-13 22:32:10.152 INFO  [main] [] c.t.p.s.impl.OrderTimeoutServiceImpl - [������ʱ] �Զ��ر� orderId=1265 orderNo=IT-T4-A-19971952637800��T4��
+2026-12-13 22:32:10.153 INFO  [main] [] c.t.p.s.impl.OrderTimeoutServiceImpl - [������ʱ] ɨ����� scanned=1 T1=0 T2=0 T3=0 canceled=1 failed=0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.004 s -- in com.tutor.platform.service.impl.OrderTimeoutSlotReleaseTest
+[INFO] Running com.tutor.platform.service.impl.TutorCertServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.144 s -- in com.tutor.platform.service.impl.TutorCertServiceTest
+[INFO] Running com.tutor.platform.service.impl.TutorServiceOnlineOfflineTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.067 s -- in com.tutor.platform.service.impl.TutorServiceOnlineOfflineTest
+[INFO] Running com.tutor.platform.service.impl.TutorServicePublishTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.tutor.platform.service.impl.TutorServicePublishTest
+[INFO] Running com.tutor.platform.service.impl.UserAvatarTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.130 s -- in com.tutor.platform.service.impl.UserAvatarTest
+[INFO] Running com.tutor.platform.service.impl.UserServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.901 s -- in com.tutor.platform.service.impl.UserServiceTest
+[INFO] Running com.tutor.platform.vo.CacheSerializationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.133 s -- in com.tutor.platform.vo.CacheSerializationTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 212, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  01:03 min
+[INFO] Finished at: 2026-12-13T22:32:13+08:00
+[INFO] ------------------------------------------------------------------------

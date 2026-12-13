@@ -39,6 +39,12 @@ application-local.yml
 # 可复用的回归测试脚本要提交（换电脑后能直接跑）
 !.tools/*.py
 !.tools/*.ps1
+# 自检用的真实样本要提交，否则换电脑后 self-test 退化
+!.tools/fixtures/
+!.tools/fixtures/*
+# 脚本验证台账不提交：它记录的是本机"最后一次通过自检"的状态，
+# 提交后换机器会误判为"已验证"，失去报警意义
+.tools/script-ledger.json
 # 但临时/调试/一次性脚本不提交
 .tools/_tmp*
 .tools/_dbg*

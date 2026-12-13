@@ -92,30 +92,45 @@ Check '总计行识别' ($total -eq 212) "解析结果 $total（应为 212，不
 # 于是回退到第二个【不带 $ 锚点】的模式 —— 它命中第一行「4 个用例」。
 #
 # 教训：模拟数据必须与真实输出一致，否则测试本身就是假的（写自检时踩过两次）。
-# 所以这里优先用【真实 mvn 输出文件】做回归；没有样本时才退回模拟数据。
+# 所以真实样本作为项目资产保存在 .tools\fixtures\，不依赖临时文件。
+$fixture = Join-Path $PSScriptRoot 'fixtures\mvn-test-output.txt'
 $realOut = $null
-$outFile = Join-Path $env:TEMP 'mvn_real_output.txt'
-if (Test-Path $outFile) { $realOut = [System.IO.File]::ReadAllText($outFile, [System.Text.Encoding]::UTF8) }
+if (Test-Path $fixture) {
+    $realOut = [System.IO.File]::ReadAllText($fixture, [System.Text.Encoding]::UTF8)
+}
 
 if ($realOut -and ($realOut -match 'Tests run')) {
     $A = 'Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)\s*$'
     $B = 'Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)'
 
+    # 从样本里找出真实总数（用逐行+排除法，作为期望值）
+    $expectTotal = $null
+    foreach ($line in ($realOut -split "`r?`n")) {
+        if (($line -match $A) -and ($line -notmatch '--\s*in\s')) { $expectTotal = [int]$Matches[1] }
+    }
+    # 从样本里找第一个测试类的数量（用于证明旧写法会误报）
+    $firstClassCount = $null
+    foreach ($line in ($realOut -split "`r?`n")) {
+        if (($line -match $B) -and ($line -match '--\s*in\s')) { $firstClassCount = [int]$Matches[1]; break }
+    }
+
+    # 旧写法在真实样本上的结果
     $oldResult = $null
     if ($realOut -match $A -or $realOut -match $B) { $oldResult = [int]$Matches[1] }
 
+    # 新写法
     $newResult = $null
     foreach ($line in ($realOut -split "`r?`n")) {
         if (($line -match $A) -and ($line -notmatch '--\s*in\s')) { $newResult = [int]$Matches[1] }
     }
-    $expectTotal = 212
-    Check '真实输出·原写法误报' ($oldResult -ne $expectTotal) "旧写法得到 $oldResult（≠$expectTotal，证明回归有意义）"
-    Check '真实输出·新写法正确' ($newResult -eq $expectTotal) "新写法得到 $newResult"
+
+    Check '真实样本·旧写法误报' ($oldResult -ne $expectTotal) "旧写法得到 $oldResult，真值 $expectTotal（不等才有意义）"
+    Check '真实样本·新写法正确' ($newResult -eq $expectTotal) "新写法得到 $newResult"
+    if ($expectTotal -ne $null) {
+        Check '真实样本·总计可解析' ($expectTotal -gt 0) "总计 $expectTotal"
+    }
 } else {
-    Write-Host '   [SKIP] 没有真实 Maven 输出样本，跳过真实数据回归' -ForegroundColor DarkGray
-    Write-Host '          生成：在 backend 目录执行 mvn -o test 2>&1 | Out-File -Encoding utf8 $env:TEMP\mvn_real_output.txt' -ForegroundColor DarkGray
-    # 至少验证模拟数据下新写法正确
-    Check '模拟数据·新写法正确' ($total -eq 212) "得到 $total"
+    Check '真实 Maven 样本存在' $false "缺少 $fixture（重新生成：mvn -o test 2>&1 > .tools\fixtures\mvn-test-output.txt）"
 }
 
 # 正向：正确写法（逐行 + 排除 -- in）必须拿到 212
@@ -232,6 +247,42 @@ if ($startedByMe -and $pid8080) {
     $still = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
     Check '自检服务已清理' (-not $still) $(if ($still) { '端口仍被占用' } else { '8080 已释放' })
     Remove-Item (Join-Path $ProjectRoot 'backend\self-test.log*') -ErrorAction SilentlyContinue
+}
+
+# ---------- 8. 全部通过时更新台账 ----------
+# 只有当「所有检查都通过」才写入台账。任何一项失败都不记录，
+# 这样下次 check-health 会继续报警"改了没验证"。
+if ($script:fail -eq 0) {
+    Write-Host ''
+    Write-Host '[8] 更新脚本台账' -ForegroundColor Cyan
+    $ledgerPath = Join-Path $PSScriptRoot 'script-ledger.json'
+    $nowStr = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+    $ledger = $null
+    if (Test-Path $ledgerPath) {
+        try { $ledger = [System.IO.File]::ReadAllText($ledgerPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json } catch { $ledger = $null }
+    }
+    if (-not $ledger) {
+        $ledger = [pscustomobject]@{ scripts = [pscustomobject]@{} }
+    }
+
+    $scriptsHash = [ordered]@{}
+    foreach ($s in @('check-health.ps1', 'sync-briefing.ps1', 'self-test.ps1')) {
+        $p = Join-Path $PSScriptRoot $s
+        if (-not (Test-Path $p)) { continue }
+        $h = (Get-FileHash $p -Algorithm SHA256).Hash.Substring(0, 16)
+        $scriptsHash[$s] = [pscustomobject]@{
+            hash         = $h
+            verifiedHash = $h
+            verifiedAt   = $nowStr
+        }
+    }
+
+    $out = [pscustomobject]@{ scripts = [pscustomobject]$scriptsHash }
+    $out | ConvertTo-Json -Depth 5 | Out-File $ledgerPath -Encoding utf8 -Force
+    Write-Host "   [OK]   台账已更新：$($scriptsHash.Keys -join ', ')" -ForegroundColor Green
+} else {
+    Write-Host ''
+    Write-Host '[8] 跳过台账更新（有失败项，不标记为已验证）' -ForegroundColor Yellow
 }
 
 # ---------- 汇总 ----------

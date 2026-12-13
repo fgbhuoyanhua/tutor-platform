@@ -72,6 +72,32 @@ $remoteHash = ($remote -split ' ')[0]
 Write-Result 'HEAD 已记录' $true "$headHash"
 Write-Result '远端同步' ($headHash -eq $remoteHash) ("HEAD=$headHash origin=$remoteHash")
 if ($dirty) { Write-Warn '工作区' ($dirty -replace "`n", '; ') } else { Write-Result '工作区干净' $true '' }
+
+# ---------- 1.5 脚本台账：检查有没有"改了脚本但没跑自检" ----------
+$ledgerPath = Join-Path $PSScriptRoot 'script-ledger.json'
+if (Test-Path $ledgerPath) {
+    try {
+        $ledger = [System.IO.File]::ReadAllText($ledgerPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        $unverified = @()
+        foreach ($name in @('check-health.ps1', 'sync-briefing.ps1', 'self-test.ps1')) {
+            $p = Join-Path $PSScriptRoot $name
+            if (-not (Test-Path $p)) { continue }
+            $curHash = (Get-FileHash $p -Algorithm SHA256).Hash.Substring(0, 16)
+            $prop = $ledger.scripts.PSObject.Properties[$name]
+            $verified = if ($prop -and $prop.Value) { $prop.Value.verifiedHash } else { '' }
+            if ($curHash -ne $verified) { $unverified += $name }
+        }
+        if ($unverified.Count -gt 0) {
+            Write-Warn '脚本未验证' ("$($unverified -join ', ') 改过但没跑 self-test.ps1")
+        } else {
+            Write-Result '脚本均已验证' $true '台账一致'
+        }
+    } catch {
+        Write-Warn '脚本台账' "读取失败：$($_.Exception.Message)"
+    }
+} else {
+    Write-Warn '脚本台账' 'script-ledger.json 不存在，跑一次 self-test.ps1 生成'
+}
 Pop-Location
 
 # ---------- 2. 服务可达性 ----------
