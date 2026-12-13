@@ -5,6 +5,7 @@ import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -34,10 +35,19 @@ public class GlobalExceptionHandler {
         }
     }
 
+    /** 5xx 才带 traceId；4xx 保持 null，由 ApiResponse 的 NON_NULL 自动省略 */
+    private static ApiResponse<Void> failWithTrace(int code, String message) {
+        ApiResponse<Void> response = ApiResponse.fail(code, message);
+        if (code >= 500) {
+            response.setTraceId(MDC.get(TraceIdFilter.MDC_KEY));
+        }
+        return response;
+    }
+
     @ExceptionHandler(BizException.class)
     public ApiResponse<Void> handleBiz(BizException e, HttpServletResponse response) {
         applyStatus(response, e.getCode());
-        return ApiResponse.fail(e.getCode(), e.getMessage());
+        return failWithTrace(e.getCode(), e.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -126,6 +136,6 @@ public class GlobalExceptionHandler {
     public ApiResponse<Void> handleOther(Exception e, HttpServletResponse response) {
         log.error("系统异常", e);
         applyStatus(response, 500);
-        return ApiResponse.fail(500, "系统繁忙，请稍后再试");
+        return failWithTrace(500, "系统繁忙，请稍后再试");
     }
 }

@@ -1,9 +1,10 @@
 package com.tutor.platform.common;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 /**
- * 统一返回结构 {code, message, data}
+ * 统一返回结构 {code, message, data[, traceId]}
  */
 @Data
 public class ApiResponse<T> {
@@ -11,6 +12,10 @@ public class ApiResponse<T> {
     private int code;
     private String message;
     private T data;
+
+    /** 仅 5xx 响应填充；null 时不序列化，保持成功/4xx 响应结构不变 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String traceId;
 
     public static <T> ApiResponse<T> ok(T data) {
         ApiResponse<T> r = new ApiResponse<>();
