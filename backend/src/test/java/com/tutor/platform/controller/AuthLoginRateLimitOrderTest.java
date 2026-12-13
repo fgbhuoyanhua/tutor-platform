@@ -13,10 +13,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -26,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -53,11 +56,12 @@ class AuthLoginRateLimitOrderTest {
 
         counters = new HashMap<>();
         when(redisTemplate.opsForValue()).thenReturn(ops);
-        when(ops.setIfAbsent(anyString(), anyString(), anyLong(), any(TimeUnit.class)))
-                .thenAnswer(invocation -> {
-                    counters.putIfAbsent(invocation.getArgument(0, String.class), 0L);
-                    return true;
-                });
+        // 限流走 Lua 脚本：这里按脚本语义模拟 INCR，返回自增后的计数
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any())).thenAnswer(invocation -> {
+            List<?> keys = invocation.getArgument(1, List.class);
+            String key = String.valueOf(keys.get(0));
+            return counters.merge(key, 1L, Long::sum);
+        });
         when(ops.increment(anyString())).thenAnswer(invocation ->
                 counters.merge(invocation.getArgument(0, String.class), 1L, Long::sum));
         when(ops.get(anyString())).thenAnswer(invocation -> {

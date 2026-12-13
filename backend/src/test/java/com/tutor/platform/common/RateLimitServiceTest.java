@@ -6,22 +6,31 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -37,9 +46,6 @@ class RateLimitServiceTest {
     private StringRedisTemplate redisTemplate;
 
     @Mock
-    private ValueOperations<String, String> ops;
-
-    @Mock
     private HttpServletRequest request;
 
     private RateLimitService service;
@@ -50,28 +56,26 @@ class RateLimitServiceTest {
     }
 
     @Test
-    @DisplayName("下单超过阈值：429，key 按 userId 绑定且带 TTL")
+    @DisplayName("下单超过阈值：429，key 按 userId 绑定且带窗口秒数")
     void orderOverLimitRejectsWith429() {
-        when(redisTemplate.opsForValue()).thenReturn(ops);
-        when(ops.setIfAbsent(anyString(), eq("0"), eq(60L), eq(TimeUnit.SECONDS))).thenReturn(true);
-        when(ops.increment(anyString())).thenReturn(21L);
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any())).thenReturn(21L);
 
         BizException ex = assertThrows(BizException.class,
                 () -> service.checkOrder(7L, request));
 
         assertEquals(429, ex.getCode());
         assertEquals("请求过于频繁，请稍后再试", ex.getMessage());
-        verify(ops).setIfAbsent(eq("rate:order:u:7"), eq("0"), eq(60L), eq(TimeUnit.SECONDS));
+        verify(redisTemplate).execute(anyRedisScript(), eq(List.of("rate:order:u:7")), eq("60"));
     }
 
     @Test
     @DisplayName("下单限流按 userId 隔离：A 超限不影响 B，两个 key 不同")
     void orderLimitIsIsolatedByUser() {
         Map<String, Long> counters = new HashMap<>();
-        when(redisTemplate.opsForValue()).thenReturn(ops);
-        when(ops.setIfAbsent(anyString(), eq("0"), eq(60L), eq(TimeUnit.SECONDS))).thenReturn(true);
-        when(ops.increment(anyString())).thenAnswer(invocation ->
-                counters.merge(invocation.getArgument(0, String.class), 1L, Long::sum));
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any())).thenAnswer(invocation -> {
+            List<String> keys = invocation.getArgument(1);
+            return counters.merge(keys.get(0), 1L, Long::sum);
+        });
 
         // 用户 A 打满 20 次，第 21 次触发 429
         for (int i = 0; i < 20; i++) {
@@ -85,14 +89,14 @@ class RateLimitServiceTest {
         assertEquals(21L, counters.get("rate:order:u:101"));
         assertEquals(1L, counters.get("rate:order:u:202"));
 
-        verify(ops, times(21)).setIfAbsent(eq("rate:order:u:101"), eq("0"), eq(60L), eq(TimeUnit.SECONDS));
-        verify(ops, times(1)).setIfAbsent(eq("rate:order:u:202"), eq("0"), eq(60L), eq(TimeUnit.SECONDS));
+        verify(redisTemplate, times(21)).execute(anyRedisScript(), eq(List.of("rate:order:u:101")), eq("60"));
+        verify(redisTemplate, times(1)).execute(anyRedisScript(), eq(List.of("rate:order:u:202")), eq("60"));
     }
 
     @Test
     @DisplayName("Redis 连接失败：不抛业务异常，降级放行")
     void redisConnectionFailureFallsOpen() {
-        when(redisTemplate.opsForValue())
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any()))
                 .thenThrow(new RedisConnectionFailureException("redis down"));
 
         assertDoesNotThrow(() -> service.checkOrder(7L, request));
@@ -102,7 +106,7 @@ class RateLimitServiceTest {
     @DisplayName("Redis 其他异常（RedisSystemException）：同样降级放行")
     void redisSystemExceptionFallsOpen() {
         // Spring Data Redis 3.5 没有 RedisException 基类；RedisSystemException 是实际存在的其他 Redis 异常。
-        when(redisTemplate.opsForValue())
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any()))
                 .thenThrow(new RedisSystemException("redis system", new RuntimeException("boom")));
 
         assertDoesNotThrow(() -> service.checkOrder(7L, request));
@@ -112,7 +116,8 @@ class RateLimitServiceTest {
     @DisplayName("Redis 超时：不抛业务异常，降级放行")
     void redisTimeoutFallsOpen() {
         // Spring Data Redis 3.5 没有 RedisTimeoutException，使用 QueryTimeoutException 模拟超时。
-        when(redisTemplate.opsForValue()).thenThrow(new QueryTimeoutException("redis timeout"));
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any()))
+                .thenThrow(new QueryTimeoutException("redis timeout"));
 
         assertDoesNotThrow(() -> service.checkMessage(7L, request));
     }
@@ -120,32 +125,110 @@ class RateLimitServiceTest {
     @Test
     @DisplayName("登录用户名维度超限：429，key 按用户名绑定")
     void loginUsernameOverLimitRejects() {
-        when(redisTemplate.opsForValue()).thenReturn(ops);
         when(request.getRemoteAddr()).thenReturn("10.0.0.1");
-        when(ops.setIfAbsent(anyString(), eq("0"), eq(60L), eq(TimeUnit.SECONDS))).thenReturn(true);
-        when(ops.increment(anyString())).thenAnswer(invocation ->
-                invocation.getArgument(0, String.class).contains(":user:") ? 21L : 1L);
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any())).thenAnswer(invocation -> {
+            List<String> keys = invocation.getArgument(1);
+            return keys.get(0).contains(":user:") ? 21L : 1L;
+        });
 
         BizException ex = assertThrows(BizException.class,
                 () -> service.checkLogin("student01", request));
 
         assertEquals(429, ex.getCode());
-        verify(ops).setIfAbsent(eq("rate:login:user:student01"), eq("0"), eq(60L), eq(TimeUnit.SECONDS));
+        verify(redisTemplate).execute(anyRedisScript(), eq(List.of("rate:login:user:student01")), eq("60"));
     }
 
     @Test
     @DisplayName("登录 IP 维度超限：429，key 按 IP 绑定")
     void loginIpOverLimitRejects() {
-        when(redisTemplate.opsForValue()).thenReturn(ops);
         when(request.getRemoteAddr()).thenReturn("10.0.0.2");
-        when(ops.setIfAbsent(anyString(), eq("0"), eq(60L), eq(TimeUnit.SECONDS))).thenReturn(true);
-        when(ops.increment(anyString())).thenAnswer(invocation ->
-                invocation.getArgument(0, String.class).contains(":ip:") ? 21L : 1L);
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any())).thenAnswer(invocation -> {
+            List<String> keys = invocation.getArgument(1);
+            return keys.get(0).contains(":ip:") ? 21L : 1L;
+        });
 
         BizException ex = assertThrows(BizException.class,
                 () -> service.checkLogin("student01", request));
 
         assertEquals(429, ex.getCode());
-        verify(ops).setIfAbsent(eq("rate:login:ip:10.0.0.2"), eq("0"), eq(60L), eq(TimeUnit.SECONDS));
+        verify(redisTemplate).execute(anyRedisScript(), eq(List.of("rate:login:ip:10.0.0.2")), eq("60"));
+    }
+
+    @Test
+    @DisplayName("并发首次创建不漏计：30 个并发请求最终计数 30，第 21 次起 429")
+    void concurrentFirstCreateDoesNotLoseCount() throws InterruptedException {
+        AtomicLong counter = new AtomicLong();
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any()))
+                .thenAnswer(invocation -> counter.incrementAndGet());
+
+        int total = 30;
+        ExecutorService pool = Executors.newFixedThreadPool(total);
+        CountDownLatch ready = new CountDownLatch(total);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(total);
+        AtomicInteger allowed = new AtomicInteger();
+        AtomicInteger limited = new AtomicInteger();
+        AtomicInteger unexpected = new AtomicInteger();
+
+        for (int i = 0; i < total; i++) {
+            pool.execute(() -> {
+                ready.countDown();
+                try {
+                    start.await();
+                    service.checkOrder(101L, request);
+                    allowed.incrementAndGet();
+                } catch (BizException ex) {
+                    if (ex.getCode() == 429) {
+                        limited.incrementAndGet();
+                    } else {
+                        unexpected.incrementAndGet();
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    done.countDown();
+                }
+            });
+        }
+
+        assertTrue(ready.await(5, TimeUnit.SECONDS));
+        start.countDown();
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        pool.shutdownNow();
+
+        assertEquals(30L, counter.get(), "30 次并发请求都应被计数，首次创建竞态不能漏计");
+        assertEquals(20, allowed.get(), "阈值 20 以内的请求应全部放行");
+        assertEquals(10, limited.get(), "第 21 至 30 次应全部返回 429");
+        assertEquals(0, unexpected.get(), "不应出现其他业务异常");
+    }
+
+    @Test
+    @DisplayName("限流脚本返回 null：不抛业务异常，降级放行")
+    void nullScriptResultFallsOpen() {
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any())).thenReturn(null);
+
+        assertDoesNotThrow(() -> service.checkOrder(7L, request));
+    }
+
+    @Test
+    @DisplayName("脚本只在首次计数时设 TTL，并携带窗口秒数作为 ARGV")
+    void scriptSetsTtlOnlyOnFirstCount() {
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any())).thenReturn(1L);
+
+        service.checkOrder(7L, request);
+
+        ArgumentCaptor<RedisScript<Long>> scriptCaptor = ArgumentCaptor.forClass(RedisScript.class);
+        verify(redisTemplate).execute(scriptCaptor.capture(), eq(List.of("rate:order:u:7")), eq("60"));
+
+        String lua = scriptCaptor.getValue().getScriptAsString();
+        assertTrue(lua.contains("redis.call('INCR', KEYS[1])"), "脚本必须用 INCR 原子自增");
+        assertTrue(lua.contains("if current == 1 then"), "TTL 只能在首次计数时设置");
+        assertTrue(lua.contains("redis.call('EXPIRE', KEYS[1], ARGV[1])"), "TTL 秒数由 ARGV 传入");
+    }
+
+    /** 统一匹配任意限流脚本，避免每个用例重复写泛型强转。 */
+    @SuppressWarnings("unchecked")
+    private static RedisScript<Long> anyRedisScript() {
+        return any(RedisScript.class);
     }
 }
