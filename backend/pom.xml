@@ -131,6 +131,66 @@
                     </excludes>
                 </configuration>
             </plugin>
+            <!--
+                Surefire 显式声明：把 jacoco 的 argLine 真正传给 fork 出的测试 JVM。
+                不显式写这一项时，某些环境下 argLine 属性不会被 surefire 采用，
+                表现是 jacoco.exec 不生成、报告报 "missing execution data file"。
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.1.2</version>
+                <configuration>
+                    <!-- 用 @{argLine} 延迟求值：jacoco prepare-agent 在同一生命周期内注入该属性，
+                         直接写 ${argLine} 会因求值时机过早而得到空值 -->
+                    <argLine>@{argLine} -Dfile.encoding=UTF-8</argLine>
+                </configuration>
+            </plugin>
+            <!--
+                JaCoCo 测试覆盖率：为论文「系统测试」章提供可量化指标。
+                用法：mvn -o verify
+                报告：target/site/jacoco/index.html
+                排除配置类/实体/DTO/VO 等无逻辑类，避免覆盖率虚高。
+            -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.11</version>
+                <configuration>
+                    <!--
+                        destFile 必须用纯 ASCII 路径。
+                        本机项目路径是 E:\毕业设计\...（含中文），jacoco agent 在 Windows 下
+                        往含中文的路径写 exec 文件会静默失败，表现是 "missing execution data file"。
+                        所以写到用户目录下的纯英文路径，再让 report 从那里读。
+                    -->
+                    <destFile>${user.home}/jacoco-tutor-platform.exec</destFile>
+                    <dataFile>${user.home}/jacoco-tutor-platform.exec</dataFile>
+                    <excludes>
+                        <exclude>com/tutor/platform/config/**</exclude>
+                        <exclude>com/tutor/platform/entity/**</exclude>
+                        <exclude>com/tutor/platform/dto/**</exclude>
+                        <exclude>com/tutor/platform/vo/**</exclude>
+                        <exclude>com/tutor/platform/**/*Application.class</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <!-- 绑到 verify 而非 test：test 阶段 surefire 还没写出 jacoco.exec，
+                             绑 test 会报 "missing execution data file"。用 mvn -o verify 生成报告。 -->
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 </project>
