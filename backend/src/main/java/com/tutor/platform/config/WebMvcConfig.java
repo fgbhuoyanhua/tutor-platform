@@ -35,15 +35,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
         return registration;
     }
 
-    /** 无需登录即可访问的路径 */
+    /** 无需登录即可访问的路径（仅对 /api/** 拦截器生效，文档路径不在此列） */
     private static final String[] PUBLIC_PATHS = {
             "/api/auth/login",
             "/api/auth/register",
             "/api/auth/code",
             "/api/subjects/**",
-            "/doc.html",
-            "/swagger-ui/**",
-            "/v3/api-docs/**",
             "/error"
     };
 

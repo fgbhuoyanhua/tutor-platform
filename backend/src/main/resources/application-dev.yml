@@ -15,3 +15,9 @@ spring:
 app:
   # 演示模式：不依赖 Redis 短信验证码，验证码固定为 123456（生产环境必须设为 false）
   sms-mock: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

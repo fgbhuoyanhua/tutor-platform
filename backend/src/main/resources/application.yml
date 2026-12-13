@@ -45,8 +45,11 @@ management:
 springdoc:
   api-docs:
     path: /v3/api-docs
+    # 默认关闭，仅 application-dev.yml 显式开启；prod 及其他 profile 不暴露文档
+    enabled: false
   swagger-ui:
     path: /swagger-ui.html
+    enabled: false
 
 # 日志级别：默认 INFO，生产可用 LOG_LEVEL 覆盖
 logging:
