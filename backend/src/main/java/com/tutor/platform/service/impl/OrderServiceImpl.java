@@ -180,13 +180,35 @@ public class OrderServiceImpl implements OrderService {
     }
 
     /**
-     * 统一流转：Domain 状态机校验合法流转 → 条件更新防并发 → 影响行数为0则拒绝
+     * 订单归属校验：按调用方声明的 operatorType 去比对订单真实字段，而不是相信 operatorId 的“说法”。
+     * 学生只能匹配 studentId，老师只能匹配 tutorId；订单不存在返回 404，不匹配返回 403。
      */
-    private void transition(Long orderId, Long operatorId, int operatorType, String action, int expectStatus) {
+    private AppointmentEntity requireOwnedOrder(Long orderId, Long operatorId, int operatorType) {
         AppointmentEntity order = appointmentMapper.selectById(orderId);
         if (order == null) {
-            throw new BizException("订单不存在");
+            throw new BizException(404, "订单不存在");
         }
+        boolean student = operatorType == OrderDomain.OP_STUDENT
+                && Objects.equals(operatorId, order.getStudentId());
+        boolean tutor = operatorType == OrderDomain.OP_TUTOR
+                && Objects.equals(operatorId, order.getTutorId());
+        if (!student && !tutor) {
+            throw new BizException(403, "无权操作该订单");
+        }
+        return order;
+    }
+
+    /**
+     * 统一流转：先做归属校验 → Domain 状态机校验合法流转 → 条件更新防并发。
+     *
+     * <p><strong>operatorType 必须由受信任的调用方按真实身份传入，且必须与实际调用方身份一致；
+     * 本方法不负责从 token/角色推导身份。Controller 层不得把用户可控的身份值传给本方法。</strong>
+     *
+     * <p>顺序固定为：selectById → null 404 → 按 operatorType 比对 tutorId/studentId → 403 →
+     * OrderDomain.next 状态机 → updateStatusIf 条件更新。先归属后状态，避免错误文案泄露订单状态。
+     */
+    void transition(Long orderId, Long operatorId, int operatorType, String action, int expectStatus) {
+        AppointmentEntity order = requireOwnedOrder(orderId, operatorId, operatorType);
         // 状态机校验：非法流转直接抛异常
         OrderDomain.next(order.getStatus(), operatorType, action);
         int rows = appointmentMapper.updateStatusIf(orderId, order.getStatus(), expectStatus, operatorId);

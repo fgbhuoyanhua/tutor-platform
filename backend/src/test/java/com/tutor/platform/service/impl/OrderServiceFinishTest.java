@@ -15,11 +15,15 @@ import com.tutor.platform.service.MessageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -97,5 +101,37 @@ class OrderServiceFinishTest {
 
         orderService.confirm(9L, 2L);
         verify(governanceService, never()).onOrderFinished(anyLong());
+    }
+
+    @Test
+    @DisplayName("非归属老师接单：403，且不进入状态机、不更新订单")
+    void nonOwnerTutorCannotConfirm() {
+        when(appointmentMapper.selectById(9L)).thenReturn(order(OrderDomain.PENDING));
+
+        try (MockedStatic<OrderDomain> domain = Mockito.mockStatic(OrderDomain.class)) {
+            BizException ex = assertThrows(BizException.class, () -> orderService.confirm(9L, 3L));
+
+            assertEquals(403, ex.getCode());
+            assertEquals("无权操作该订单", ex.getMessage());
+            domain.verify(() -> OrderDomain.next(anyInt(), anyInt(), anyString()), never());
+            verify(appointmentMapper, never()).updateStatusIf(anyLong(), anyInt(), anyInt(), anyLong());
+        }
+    }
+
+    @Test
+    @DisplayName("transition 传入学生 id 却声称老师身份：按订单真实字段判 403，不进入状态机")
+    void transitionRejectsSpoofedOperatorType() {
+        when(appointmentMapper.selectById(9L)).thenReturn(order(OrderDomain.PENDING));
+
+        try (MockedStatic<OrderDomain> domain = Mockito.mockStatic(OrderDomain.class)) {
+            BizException ex = assertThrows(BizException.class,
+                    () -> orderService.transition(9L, 10L, OrderDomain.OP_TUTOR, "confirm",
+                            OrderDomain.CONFIRMED));
+
+            assertEquals(403, ex.getCode());
+            assertEquals("无权操作该订单", ex.getMessage());
+            domain.verify(() -> OrderDomain.next(anyInt(), anyInt(), anyString()), never());
+            verify(appointmentMapper, never()).updateStatusIf(anyLong(), anyInt(), anyInt(), anyLong());
+        }
     }
 }

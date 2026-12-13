@@ -76,11 +76,9 @@ class StudyReportSecurityTest {
     }
 
     @Test
-    @DisplayName("学生查看别人订单的报告：403，不能泄露报告内容")
+    @DisplayName("学生查看别人订单的报告：403，不能泄露报告内容，也不查报告")
     void otherStudentOrderIsRejected() {
-        StudyReportEntity report = report("别人的学习报告");
         AppointmentEntity order = order(REPORT_ORDER_ID, STUDENT_B_ID);
-        when(reportMapper.selectOne(any())).thenReturn(report);
         when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(order);
 
         BizException ex = assertThrows(BizException.class,
@@ -88,25 +86,40 @@ class StudyReportSecurityTest {
 
         assertEquals(403, ex.getCode());
         assertEquals("无权查看该学习报告", ex.getMessage());
+        verify(reportMapper, never()).selectOne(any());
+    }
+
+    @Test
+    @DisplayName("学生查看别人订单且没有报告：仍 403，不能用 200+null 探测报告是否存在")
+    void otherStudentOrderWithoutReportIsRejected() {
+        AppointmentEntity order = order(REPORT_ORDER_ID, STUDENT_B_ID);
+        when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(order);
+
+        BizException ex = assertThrows(BizException.class,
+                () -> controller.getReport(REPORT_ORDER_ID));
+
+        assertEquals(403, ex.getCode());
+        assertEquals("无权查看该学习报告", ex.getMessage());
+        verify(reportMapper, never()).selectOne(any());
     }
 
     @Test
     @DisplayName("自己订单还没写报告：200 + data=null，保持“暂无报告”流程")
     void missingReportReturnsNullData() {
+        AppointmentEntity order = order(REPORT_ORDER_ID, STUDENT_A_ID);
+        when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(order);
         when(reportMapper.selectOne(any())).thenReturn(null);
 
         ApiResponse<StudyReportEntity> response = controller.getReport(REPORT_ORDER_ID);
 
         assertEquals(200, response.getCode());
         assertNull(response.getData());
-        verifyNoInteractions(appointmentMapper);
+        verify(appointmentMapper).selectById(REPORT_ORDER_ID);
     }
 
     @Test
-    @DisplayName("报告存在但订单已被删除：404 订单不存在")
+    @DisplayName("订单不存在：404，且不查报告")
     void missingOrderReturns404() {
-        StudyReportEntity report = report("孤儿报告");
-        when(reportMapper.selectOne(any())).thenReturn(report);
         when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(null);
 
         BizException ex = assertThrows(BizException.class,
@@ -115,6 +128,7 @@ class StudyReportSecurityTest {
         assertEquals(404, ex.getCode());
         assertEquals("订单不存在", ex.getMessage());
         verify(appointmentMapper).selectById(REPORT_ORDER_ID);
+        verify(reportMapper, never()).selectOne(any());
     }
 
     @Test
