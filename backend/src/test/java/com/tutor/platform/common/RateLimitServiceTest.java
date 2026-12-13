@@ -10,9 +10,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -20,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -61,10 +65,45 @@ class RateLimitServiceTest {
     }
 
     @Test
+    @DisplayName("下单限流按 userId 隔离：A 超限不影响 B，两个 key 不同")
+    void orderLimitIsIsolatedByUser() {
+        Map<String, Long> counters = new HashMap<>();
+        when(redisTemplate.opsForValue()).thenReturn(ops);
+        when(ops.setIfAbsent(anyString(), eq("0"), eq(60L), eq(TimeUnit.SECONDS))).thenReturn(true);
+        when(ops.increment(anyString())).thenAnswer(invocation ->
+                counters.merge(invocation.getArgument(0, String.class), 1L, Long::sum));
+
+        // 用户 A 打满 20 次，第 21 次触发 429
+        for (int i = 0; i < 20; i++) {
+            assertDoesNotThrow(() -> service.checkOrder(101L, request));
+        }
+        BizException ex = assertThrows(BizException.class, () -> service.checkOrder(101L, request));
+        assertEquals(429, ex.getCode());
+
+        // 用户 B 不受 A 的计数影响，仍然放行
+        assertDoesNotThrow(() -> service.checkOrder(202L, request));
+        assertEquals(21L, counters.get("rate:order:u:101"));
+        assertEquals(1L, counters.get("rate:order:u:202"));
+
+        verify(ops, times(21)).setIfAbsent(eq("rate:order:u:101"), eq("0"), eq(60L), eq(TimeUnit.SECONDS));
+        verify(ops, times(1)).setIfAbsent(eq("rate:order:u:202"), eq("0"), eq(60L), eq(TimeUnit.SECONDS));
+    }
+
+    @Test
     @DisplayName("Redis 连接失败：不抛业务异常，降级放行")
     void redisConnectionFailureFallsOpen() {
         when(redisTemplate.opsForValue())
                 .thenThrow(new RedisConnectionFailureException("redis down"));
+
+        assertDoesNotThrow(() -> service.checkOrder(7L, request));
+    }
+
+    @Test
+    @DisplayName("Redis 其他异常（RedisSystemException）：同样降级放行")
+    void redisSystemExceptionFallsOpen() {
+        // Spring Data Redis 3.5 没有 RedisException 基类；RedisSystemException 是实际存在的其他 Redis 异常。
+        when(redisTemplate.opsForValue())
+                .thenThrow(new RedisSystemException("redis system", new RuntimeException("boom")));
 
         assertDoesNotThrow(() -> service.checkOrder(7L, request));
     }
