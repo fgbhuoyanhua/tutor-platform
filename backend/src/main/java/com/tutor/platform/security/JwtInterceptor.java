@@ -8,7 +8,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 
 /**
  * JWT 拦截器：统一解析 Authorization 头，写入用户上下文；放行登录/注册/验证码等公开接口
@@ -22,6 +24,11 @@ public class JwtInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if (HttpMethod.OPTIONS.matches(request.getMethod())) {
+            return true;
+        }
+        // 路径匹配不到任何 Controller，也不是静态资源：交给 Spring 走 404，
+        // 不能在这里抛 401，否则"资源不存在"会被前端误判成"登录失效"而跳登录页。
+        if (missesAllHandlers(handler)) {
             return true;
         }
         // 公开查询接口：家教列表/详情、老师历史评价，无需登录
@@ -55,6 +62,20 @@ public class JwtInterceptor implements HandlerInterceptor {
         Claims claims = jwtUtil.parseToken(auth.substring(7));
         UserContext.set(claims.get("uid", Long.class), claims.get("role", Integer.class));
         return true;
+    }
+
+    /**
+     * 判断当前请求是否没有匹配到任何接口。
+     *
+     * <p>Spring 找不到 handler 时会交给 {@code ResourceHttpRequestHandler} 处理，再由
+     * {@code NoResourceFoundException} 统一转 404。这类请求必须先放行，
+     * 否则拦截器会先抛 401，把 404 吃掉。
+     */
+    private boolean missesAllHandlers(Object handler) {
+        if (handler instanceof HandlerMethod) {
+            return false;
+        }
+        return handler instanceof ResourceHttpRequestHandler;
     }
 
     @Override

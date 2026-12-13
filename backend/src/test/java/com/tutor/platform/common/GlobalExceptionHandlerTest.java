@@ -75,16 +75,30 @@ class GlobalExceptionHandlerTest {
         return objectMapper.writeValueAsString(result);
     }
 
-    private void assertTracePresent(ApiResponse<Void> result) throws Exception {
-        String json = bodyOf(result);
+    /**
+     * 处理器现在直接写响应体（绕过内容协商），所以断言改为读真实响应内容。
+     * 这比序列化返回值更贴近运行时行为：能同时覆盖状态码与响应体。
+     */
+    private String bodyOfResponse() throws Exception {
+        return response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private void assertTracePresent() throws Exception {
+        String json = bodyOfResponse();
         assertTrue(json.contains("\"traceId\":\"" + TRACE + "\""),
                 "5xx 响应体必须带 traceId，实际：" + json);
     }
 
-    private void assertTraceAbsent(ApiResponse<Void> result) throws Exception {
-        String json = bodyOf(result);
+    private void assertTraceAbsent() throws Exception {
+        String json = bodyOfResponse();
         assertFalse(json.contains("\"traceId\""),
                 "4xx 响应体不应带 traceId，实际：" + json);
+    }
+
+    private void assertBodyNotEmpty() throws Exception {
+        String json = bodyOfResponse();
+        assertTrue(json != null && !json.isEmpty(),
+                "错误响应体不能为空（Accept 不可接受时必须仍是 JSON）");
     }
 
     // ---------- 5xx：必须带 traceId ----------
@@ -92,28 +106,28 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("BizException(code=500) → HTTP 500，响应体带 traceId")
     void biz500HasTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleBiz(new BizException(500, "证据文件保存失败，请稍后重试"), response);
+        handler.handleBiz(new BizException(500, "证据文件保存失败，请稍后重试"), response);
 
         assertEquals(500, response.getStatus());
-        assertTracePresent(result);
+        assertTracePresent();
     }
 
     @Test
     @DisplayName("其他未预期异常 → HTTP 500，响应体带 traceId")
     void unexpectedExceptionHasTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleOther(new IllegalStateException("boom"), response);
+        handler.handleOther(new IllegalStateException("boom"), response);
 
         assertEquals(500, response.getStatus());
-        assertTracePresent(result);
+        assertTracePresent();
     }
 
     @Test
     @DisplayName("BizException 非标准 code 归一为 500 时也带 traceId")
     void bizInvalidCodeNormalizedTo500KeepsTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleBiz(new BizException(399, "非标准 code"), response);
+        handler.handleBiz(new BizException(399, "非标准 code"), response);
 
         assertEquals(500, response.getStatus());
-        assertTracePresent(result);
+        assertTracePresent();
     }
 
     // ---------- 4xx：不带 traceId ----------
@@ -121,10 +135,11 @@ class GlobalExceptionHandlerTest {
     @ParameterizedTest(name = "BizException(code={0}) → HTTP {0}，不带 traceId")
     @ValueSource(ints = {400, 401, 403, 404, 409, 429})
     void biz4xxHasNoTraceId(int code) throws Exception {
-        ApiResponse<Void> result = handler.handleBiz(new BizException(code, "业务校验失败"), response);
+        handler.handleBiz(new BizException(code, "业务校验失败"), response);
 
         assertEquals(code, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
@@ -133,105 +148,114 @@ class GlobalExceptionHandlerTest {
         MethodArgumentNotValidException e = mock(MethodArgumentNotValidException.class);
         when(e.getBindingResult()).thenReturn(mock(BindingResult.class));
 
-        ApiResponse<Void> result = handler.handleValid(e, response);
+        handler.handleValid(e, response);
 
         assertEquals(400, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("约束校验失败 400 → 不带 traceId")
     void handleConstraintHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleConstraint(mock(ConstraintViolationException.class), response);
+        handler.handleConstraint(mock(ConstraintViolationException.class), response);
 
         assertEquals(400, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("缺少参数 400 → 不带 traceId")
     void handleMissingParamHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleMissingParam(
+        handler.handleMissingParam(
                 new MissingServletRequestParameterException("page", "int"), response);
 
         assertEquals(400, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("参数类型不匹配 400 → 不带 traceId")
     void handleTypeMismatchHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleTypeMismatch(
-                mock(MethodArgumentTypeMismatchException.class), response);
+        handler.handleTypeMismatch(mock(MethodArgumentTypeMismatchException.class), response);
 
         assertEquals(400, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("请求体格式错误 400 → 不带 traceId")
     void handleNotReadableHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleNotReadable(
-                mock(HttpMessageNotReadableException.class), response);
+        handler.handleNotReadable(mock(HttpMessageNotReadableException.class), response);
 
         assertEquals(400, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("上传文件超限 400 → 不带 traceId")
     void handleFileTooLargeHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleFileTooLarge(
+        handler.handleFileTooLarge(
                 new MaxUploadSizeExceededException(6 * 1024 * 1024L), response);
 
         assertEquals(400, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("唯一键冲突 400 → 不带 traceId")
     void handleDuplicateKeyHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleDuplicateKey(new DuplicateKeyException("uk_slot_active"), response);
+        handler.handleDuplicateKey(new DuplicateKeyException("uk_slot_active"), response);
 
         assertEquals(400, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("JWT 过期 401 → 不带 traceId")
     void handleJwtExpiredHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleJwtExpired(mock(ExpiredJwtException.class), response);
+        handler.handleJwtExpired(mock(ExpiredJwtException.class), response);
 
         assertEquals(401, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("JWT 无效 401 → 不带 traceId")
     void handleJwtHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleJwt(new JwtException("bad token"), response);
+        handler.handleJwt(new JwtException("bad token"), response);
 
         assertEquals(401, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("请求方法不支持 405 → 不带 traceId")
     void handleMethodNotSupportedHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleMethodNotSupported(
+        handler.handleMethodNotSupported(
                 new HttpRequestMethodNotSupportedException("PATCH"), response);
 
         assertEquals(405, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
     @DisplayName("接口不存在 404 → 不带 traceId")
     void handleNotFoundHasNoTraceId() throws Exception {
-        ApiResponse<Void> result = handler.handleNotFound(mock(NoResourceFoundException.class), response);
+        handler.handleNotFound(mock(NoResourceFoundException.class), response);
 
         assertEquals(404, response.getStatus());
-        assertTraceAbsent(result);
+        assertTraceAbsent();
+        assertBodyNotEmpty();
     }
 
     @Test
@@ -323,6 +347,43 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value(400))
                 .andExpect(jsonPath("$.message").value("请求体格式错误，请检查 JSON 或日期格式"))
                 .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    // ---------- Accept: application/xml 全链路回归 ----------
+    // 这些用例锁住一个真实踩过的坑：客户端发 Accept: application/xml 时，
+    // 若由框架序列化 ApiResponse，会因找不到 XML converter 二次失败，
+    // 最终客户端只拿到 500 空响应体。所有错误响应必须手动写 JSON。
+
+    @ParameterizedTest(name = "Accept:application/xml 下 {0} 仍返回非空 JSON 体")
+    @ValueSource(ints = {400, 401, 403, 404, 405, 409, 415, 429})
+    void mockMvc4xxWithXmlAcceptStillHasJsonBody(int code) throws Exception {
+        handler.handleBiz(new BizException(code, "客户端错误"), response);
+
+        assertEquals(code, response.getStatus());
+        assertBodyNotEmpty();
+        assertTrue(bodyOfResponse().contains("\"code\":" + code),
+                "响应体应包含 code=" + code + "，实际：" + bodyOfResponse());
+        assertTraceAbsent();
+    }
+
+    @Test
+    @DisplayName("MockMvc：405 + Accept:application/xml → 405 且有 JSON 体")
+    void mockMvc405WithXmlAcceptHasJsonBody() throws Exception {
+        mockMvc().perform(get("/probe/json").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().string(not("")))
+                .andExpect(jsonPath("$.code").value(405))
+                .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("MockMvc：500 + Accept:application/xml → 500 且有 JSON 体且带 traceId")
+    void mockMvc500WithXmlAcceptHasJsonBodyAndTraceId() throws Exception {
+        mockMvc().perform(get("/probe/biz-500").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().string(not("")))
+                .andExpect(jsonPath("$.code").value(500))
+                .andExpect(jsonPath("$.traceId").value(TRACE));
     }
 
     private MockMvc mockMvc() {
