@@ -38,7 +38,10 @@ public class GlobalExceptionHandler {
     /** 5xx 才带 traceId；4xx 保持 null，由 ApiResponse 的 NON_NULL 自动省略 */
     private static ApiResponse<Void> failWithTrace(int code, String message) {
         ApiResponse<Void> response = ApiResponse.fail(code, message);
-        if (code >= 500) {
+        // 以最终写出的 HTTP 状态为准：code 不在 400-599 时 applyStatus 会归一为 500，
+        // 这种响应同样是 5xx，必须带 traceId，不能只看原始 code。
+        int status = code >= 400 && code <= 599 ? code : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+        if (status >= 500) {
             response.setTraceId(MDC.get(TraceIdFilter.MDC_KEY));
         }
         return response;
