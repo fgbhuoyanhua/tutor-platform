@@ -12,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -21,17 +22,25 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.Map;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -256,6 +265,40 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.traceId").doesNotExist());
     }
 
+    @Test
+    @DisplayName("MockMvc：Content-Type 不支持 → 415，响应体不带 traceId")
+    void mockMvc415OmitsTraceId() throws Exception {
+        mockMvc().perform(post("/probe/json")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("plain text"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value(415))
+                .andExpect(jsonPath("$.message").value("不支持的请求内容类型"))
+                .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("MockMvc：Accept 无法满足 → 406，响应体不带 traceId")
+    void mockMvc406OmitsTraceId() throws Exception {
+        mockMvc().perform(get("/probe/json-only").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(jsonPath("$.code").value(406))
+                .andExpect(jsonPath("$.message").value("无法提供客户端请求的响应格式"))
+                .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("MockMvc：非法 JSON 请求体 → 400，响应体不带 traceId")
+    void mockMvc400MalformedJsonOmitsTraceId() throws Exception {
+        mockMvc().perform(post("/probe/json")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{bad json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value("请求体格式错误，请检查 JSON 或日期格式"))
+                .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
     private MockMvc mockMvc() {
         return MockMvcBuilders.standaloneSetup(new ProbeController())
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -274,6 +317,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/probe/biz-400")
         public void biz400() {
             throw new BizException(400, "bad request");
+        }
+
+        @PostMapping(value = "/probe/json", consumes = MediaType.APPLICATION_JSON_VALUE)
+        public Map<String, String> json(@RequestBody Map<String, String> body) {
+            return body;
+        }
+
+        @GetMapping(value = "/probe/json-only", produces = MediaType.APPLICATION_JSON_VALUE)
+        public Map<String, String> jsonOnly() {
+            return Map.of("ok", "1");
         }
     }
 }

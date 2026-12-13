@@ -11,6 +11,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -86,6 +88,26 @@ public class GlobalExceptionHandler {
                                                HttpServletResponse response) {
         applyStatus(response, 400);
         return ApiResponse.fail(400, "请求体格式错误，请检查 JSON 或日期格式");
+    }
+
+    /** 请求 Content-Type 不被接口支持（如把 text/plain 打到 JSON 接口）→ 415，客户端错误不带 traceId */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ApiResponse<Void> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e,
+                                                         HttpServletResponse response) {
+        log.debug("请求内容类型不支持：{}", e.getMessage());
+        response.setContentType(org.springframework.http.MediaType.APPLICATION_JSON_VALUE);
+        applyStatus(response, 415);
+        return ApiResponse.fail(415, "不支持的请求内容类型");
+    }
+
+    /** Accept 指定的响应格式无法提供 → 406，客户端错误不带 traceId */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ApiResponse<Void> handleMediaTypeNotAcceptable(HttpMediaTypeNotAcceptableException e,
+                                                         HttpServletResponse response) {
+        log.debug("无法提供客户端要求的响应格式：{}", e.getMessage());
+        response.setContentType(org.springframework.http.MediaType.APPLICATION_JSON_VALUE);
+        applyStatus(response, 406);
+        return ApiResponse.fail(406, "无法提供客户端请求的响应格式");
     }
 
     /** 上传文件超过 multipart 上限：给明确提示，而不是落到通用 500 */
