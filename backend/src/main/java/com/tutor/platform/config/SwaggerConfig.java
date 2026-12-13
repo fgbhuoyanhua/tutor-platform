@@ -17,7 +17,7 @@ public class SwaggerConfig {
     public OpenAPI tutorOpenAPI() {
         return new OpenAPI().info(new Info()
                 .title("大学生家教服务预约平台 API")
-                .description("移动端(uni-app x)与Web端共用同一套接口，角色字段区分权限")
+                .description("移动端(uni-app x)与 Web 端共用同一套接口，角色字段区分权限")
                 .version("1.0.0"));
     }
 }

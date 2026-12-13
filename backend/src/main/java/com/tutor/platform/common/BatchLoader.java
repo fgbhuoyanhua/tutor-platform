@@ -32,6 +32,8 @@ public final class BatchLoader {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
+        // 注意：MyBatis-Plus selectBatchIds 受 IN 条数上限约束（默认 1000），
+        // 本项目单页量级远低于该值；若将来批量查全表需按 1000 分批。
         List<ID> distinctIds = ids.stream()
                 .filter(Objects::nonNull)
                 .distinct()
