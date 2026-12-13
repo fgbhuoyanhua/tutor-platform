@@ -278,10 +278,36 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("MockMvc：Accept 无法满足 → 406，响应体不带 traceId")
+    @DisplayName("MockMvc：415 + Accept 也错配为 XML → 415，仍返回 JSON 体")
+    void mockMvc415WithXmlAcceptReturnsJsonBody() throws Exception {
+        mockMvc().perform(post("/probe/json")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .accept(MediaType.APPLICATION_XML)
+                        .content("plain text"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(content().string(not("")))
+                .andExpect(jsonPath("$.code").value(415))
+                .andExpect(jsonPath("$.message").value("不支持的请求内容类型"))
+                .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("MockMvc：Accept 无法满足 → 406，响应体非空且不带 traceId")
     void mockMvc406OmitsTraceId() throws Exception {
         mockMvc().perform(get("/probe/json-only").accept(MediaType.APPLICATION_XML))
                 .andExpect(status().isNotAcceptable())
+                .andExpect(content().string(not("")))
+                .andExpect(jsonPath("$.code").value(406))
+                .andExpect(jsonPath("$.message").value("无法提供客户端请求的响应格式"))
+                .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("MockMvc：Accept 为 image/png → 406，仍返回 JSON 体且不带 traceId")
+    void mockMvc406WithImagePngReturnsJsonBody() throws Exception {
+        mockMvc().perform(get("/probe/json-only").accept(MediaType.IMAGE_PNG))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().string(not("")))
                 .andExpect(jsonPath("$.code").value(406))
                 .andExpect(jsonPath("$.message").value("无法提供客户端请求的响应格式"))
                 .andExpect(jsonPath("$.traceId").doesNotExist());
