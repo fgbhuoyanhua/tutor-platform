@@ -23,6 +23,7 @@ import java.util.Collections;
 public class RateLimitService {
 
     private static final String DEGRADED_PREFIX = "[RATE-LIMIT-DEGRADED]";
+    private static final String BROKEN_PREFIX = "[RATE-LIMIT-BROKEN]";
     private static final String TOO_FREQUENT_MESSAGE = "请求过于频繁，请稍后再试";
 
     /**
@@ -70,7 +71,7 @@ public class RateLimitService {
 
     /**
      * 固定窗口计数：单条 Lua 脚本完成 INCR + 首次 EXPIRE，计数大于阈值时抛 429。
-     * Redis 异常或脚本返回空计数都只记录独立前缀日志并放行。
+     * Redis 基础设施异常按 DEGRADED 记录并放行；脚本返回 null 按 BROKEN 记录并放行。
      */
     private void check(String scene, String subject, RateLimitProperties.Rule rule) {
         if (rule == null || rule.getLimit() <= 0 || rule.getWindow() <= 0) {
@@ -83,13 +84,15 @@ public class RateLimitService {
             count = redisTemplate.execute(COUNT_WITH_TTL_SCRIPT, Collections.singletonList(key),
                     String.valueOf(rule.getWindow()));
         } catch (Exception e) {
-            // Redis 连接失败、超时等一律降级放行；独立前缀便于和缓存降级日志区分。
-            log.warn("{} Redis 不可用，降级放行 key={} error={}", DEGRADED_PREFIX, key, e.getMessage());
+            // Redis 连接失败、超时等基础设施故障一律降级放行；场景与 key 一起打印，便于定位是哪个维度。
+            log.warn("{} scene={} key={} Redis 不可用，降级放行 error={}",
+                    DEGRADED_PREFIX, scene, key, e.getMessage());
             return;
         }
         if (count == null) {
-            // 脚本结果为空同样不拦截业务，保持「限流故障不阻塞主流程」的降级语义。
-            log.warn("{} 限流脚本未返回计数，降级放行 key={}", DEGRADED_PREFIX, key);
+            // 脚本未返回计数说明脚本或序列化可能有问题，限流实际未生效，必须用 error 暴露出来。
+            log.error("{} scene={} key={} 返回值={} Lua 脚本未返回计数，降级放行",
+                    BROKEN_PREFIX, scene, key, count);
             return;
         }
         if (count > rule.getLimit()) {

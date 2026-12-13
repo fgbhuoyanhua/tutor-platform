@@ -1,7 +1,12 @@
 package com.tutor.platform.common;
 
 import com.tutor.platform.config.RateLimitProperties;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.http.HttpServletRequest;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.RedisSystemException;
@@ -27,6 +33,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,9 +57,24 @@ class RateLimitServiceTest {
 
     private RateLimitService service;
 
+    private Logger rateLimitLogger;
+
+    private ListAppender<ILoggingEvent> logAppender;
+
     @BeforeEach
     void setUp() {
         service = new RateLimitService(redisTemplate, new RateLimitProperties());
+        rateLimitLogger = (Logger) LoggerFactory.getLogger(RateLimitService.class);
+        logAppender = new ListAppender<>();
+        logAppender.start();
+        rateLimitLogger.addAppender(logAppender);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (rateLimitLogger != null && logAppender != null) {
+            rateLimitLogger.detachAppender(logAppender);
+        }
     }
 
     @Test
@@ -120,6 +142,75 @@ class RateLimitServiceTest {
                 .thenThrow(new QueryTimeoutException("redis timeout"));
 
         assertDoesNotThrow(() -> service.checkMessage(7L, request));
+    }
+
+    @Test
+    @DisplayName("Redis 连接失败：WARN + [RATE-LIMIT-DEGRADED]，带 scene 和 key，降级放行")
+    void redisConnectionFailureLogsDegradedWithScene() {
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any()))
+                .thenThrow(new RedisConnectionFailureException("redis down"));
+
+        assertDoesNotThrow(() -> service.checkOrder(7L, request));
+
+        assertEquals(1, logAppender.list.size(), "一次 Redis 故障应只产生一条降级日志");
+        ILoggingEvent event = logAppender.list.get(0);
+        assertEquals(Level.WARN, event.getLevel());
+        String message = event.getFormattedMessage();
+        assertTrue(message.contains("[RATE-LIMIT-DEGRADED]"), message);
+        assertTrue(message.contains("scene=order"), message);
+        assertTrue(message.contains("key=rate:order:u:7"), message);
+        assertTrue(message.contains("Redis 不可用，降级放行"), message);
+        assertTrue(message.contains("error=redis down"), message);
+    }
+
+    @Test
+    @DisplayName("Lua 脚本返回 null：ERROR + [RATE-LIMIT-BROKEN]，带 scene/key/返回值，降级放行")
+    void nullScriptResultLogsBrokenWithSceneAndKey() {
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any())).thenReturn(null);
+
+        assertDoesNotThrow(() -> service.checkOrder(7L, request));
+
+        assertEquals(1, logAppender.list.size(), "脚本返回 null 应只产生一条 BROKEN 日志");
+        ILoggingEvent event = logAppender.list.get(0);
+        assertEquals(Level.ERROR, event.getLevel());
+        String message = event.getFormattedMessage();
+        assertTrue(message.contains("[RATE-LIMIT-BROKEN]"), message);
+        assertTrue(message.contains("scene=order"), message);
+        assertTrue(message.contains("key=rate:order:u:7"), message);
+        assertTrue(message.contains("返回值=null"), message);
+        assertTrue(message.contains("Lua 脚本未返回计数，降级放行"), message);
+    }
+
+    @Test
+    @DisplayName("登录双维度：只有 IP 维度降级时只记录 login:ip，用户名维度仍正常计数")
+    void loginIpDegradedKeepsUsernameCounting() {
+        when(request.getRemoteAddr()).thenReturn("10.0.0.9");
+        AtomicLong usernameCounter = new AtomicLong();
+        when(redisTemplate.execute(anyRedisScript(), anyList(), any())).thenAnswer(invocation -> {
+            List<String> keys = invocation.getArgument(1);
+            if (keys.get(0).startsWith("rate:login:ip:")) {
+                throw new RedisConnectionFailureException("ip dimension down");
+            }
+            return usernameCounter.incrementAndGet();
+        });
+
+        for (int i = 0; i < 3; i++) {
+            assertDoesNotThrow(() -> service.checkLogin("student01", request));
+        }
+
+        assertEquals(3L, usernameCounter.get(), "IP 维度降级不应影响用户名维度计数");
+        verify(redisTemplate, times(3)).execute(anyRedisScript(), eq(List.of("rate:login:ip:10.0.0.9")), eq("60"));
+        verify(redisTemplate, times(3)).execute(anyRedisScript(), eq(List.of("rate:login:user:student01")), eq("60"));
+
+        assertEquals(3, logAppender.list.size(), "每次 IP 维度降级都应记录一条日志");
+        for (ILoggingEvent event : logAppender.list) {
+            assertEquals(Level.WARN, event.getLevel());
+            String message = event.getFormattedMessage();
+            assertTrue(message.contains("[RATE-LIMIT-DEGRADED]"), message);
+            assertTrue(message.contains("scene=login:ip"), message);
+            assertTrue(message.contains("key=rate:login:ip:10.0.0.9"), message);
+            assertFalse(message.contains("scene=login:user"), "用户名维度没有降级，不应出现在 DEGRADED 日志里");
+        }
     }
 
     @Test
