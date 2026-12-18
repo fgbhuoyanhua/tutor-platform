@@ -34,7 +34,17 @@ public class StudyReportController {
     @PostMapping
     @RequireRole({UserContext.ROLE_TUTOR})
     public ApiResponse<Void> submit(@RequestBody Map<String, String> body) {
-        Long orderId = Long.valueOf(body.get("orderId"));
+        // 显式做类型校验：orderId 非数字时给出 400，而不是让 NumberFormatException 落到通用 500
+        String rawOrderId = body.get("orderId");
+        if (rawOrderId == null || rawOrderId.trim().isEmpty()) {
+            throw new BizException(400, "订单ID不能为空");
+        }
+        Long orderId;
+        try {
+            orderId = Long.valueOf(rawOrderId.trim());
+        } catch (NumberFormatException e) {
+            throw new BizException(400, "订单ID格式不正确");
+        }
         String content = body.get("content");
         if (content == null || content.trim().isEmpty()) {
             throw new BizException(400, "报告内容不能为空");

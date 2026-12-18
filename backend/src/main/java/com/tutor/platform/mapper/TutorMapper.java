@@ -22,6 +22,39 @@ public interface TutorMapper extends BaseMapper<TutorEntity> {
     int updateRatingByUserId(@Param("userId") Long userId);
 
     /**
+     * 处罚强制下架：只把「已上架」的家教信息改为已下架，并打上处罚下架标记。
+     * 老师本来就主动下架（status=2，标记为 0）的不会被误标，解冻时也不会被误恢复上架。
+     *
+     * @return 受影响行数（0 表示当前没有上架中的信息）
+     */
+    @Update("UPDATE tutor SET status = 2, penalty_offline = 1 " +
+            "WHERE user_id = #{userId} AND status = 1")
+    int offlineForPenalty(@Param("userId") Long userId);
+
+    /**
+     * 解冻 / 解封 / 管理员启用后恢复上架：
+     * 只恢复「因处罚被强制下架」的信息（penalty_offline=1），老师主动下架的保持下架。
+     *
+     * @return 恢复行数
+     */
+    @Update("UPDATE tutor SET status = 1, penalty_offline = 0 " +
+            "WHERE user_id = #{userId} AND status = 2 AND penalty_offline = 1")
+    int restoreAfterPenalty(@Param("userId") Long userId);
+
+    /**
+     * 处罚等级 CAS 持久化：仅当「换月」或「当前等级低于目标等级」时才更新。
+     * 并发/重复调用 evaluate 时只有一次能更新成功，保证同一等级每月只处罚一次。
+     *
+     * @return 1=本次抢到执行权；0=已被其它线程执行过或等级不需要升级
+     */
+    @Update("UPDATE tutor SET penalty_period = #{period}, penalty_level = #{level} " +
+            "WHERE id = #{id} AND (penalty_period IS NULL OR penalty_period <> #{period} " +
+            "OR penalty_level IS NULL OR penalty_level < #{level})")
+    int casPenaltyLevel(@Param("id") Long id,
+                        @Param("period") String period,
+                        @Param("level") int level);
+
+    /**
      * 热门家教榜：只统计已上架老师（tutor.status=1），一次聚合查询完成，避免 N+1。
      *
      * <p>口径：appointment.tutor_id 存老师 user.id；favorite.tutor_id 存家教信息 tutor.id；

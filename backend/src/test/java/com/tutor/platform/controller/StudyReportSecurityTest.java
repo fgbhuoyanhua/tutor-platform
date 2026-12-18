@@ -18,6 +18,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.method.HandlerMethod;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -144,6 +147,33 @@ class StudyReportSecurityTest {
         assertEquals(403, ex.getCode());
         assertEquals("无权限访问", ex.getMessage());
         verify(reportMapper, never()).selectOne(any());
+        verifyNoInteractions(appointmentMapper);
+    }
+
+    @Test
+    @DisplayName("提交报告 orderId 非数字：400 参数错误，而不是 500")
+    void nonNumericOrderIdReturns400() {
+        Map<String, String> body = new HashMap<>();
+        body.put("orderId", "not-a-number");
+        body.put("content", "函数与导数");
+
+        BizException ex = assertThrows(BizException.class, () -> controller.submit(body));
+
+        assertEquals(400, ex.getCode());
+        assertEquals("订单ID格式不正确", ex.getMessage());
+        verifyNoInteractions(appointmentMapper);
+    }
+
+    @Test
+    @DisplayName("提交报告缺 orderId：400 参数错误，并明确提示")
+    void missingOrderIdReturns400() {
+        Map<String, String> body = new HashMap<>();
+        body.put("content", "函数与导数");
+
+        BizException ex = assertThrows(BizException.class, () -> controller.submit(body));
+
+        assertEquals(400, ex.getCode());
+        assertEquals("订单ID不能为空", ex.getMessage());
         verifyNoInteractions(appointmentMapper);
     }
 

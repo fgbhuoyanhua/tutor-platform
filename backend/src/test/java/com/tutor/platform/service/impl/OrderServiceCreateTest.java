@@ -5,6 +5,7 @@ import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.dto.AppointmentCreateDTO;
 import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.TutorEntity;
+import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.AppointmentMapper;
 import com.tutor.platform.mapper.RescheduleMapper;
 import com.tutor.platform.mapper.SubjectMapper;
@@ -64,6 +65,16 @@ class OrderServiceCreateTest {
                 messageService, rescheduleMapper,
                 mock(StringRedisTemplate.class), new ObjectMapper(),
                 mock(CacheEvictor.class), governanceService, mock(com.tutor.platform.service.WaitlistService.class));
+        // 默认老师账号正常：各用例只关心 tutor.status / 冲突等分支，
+        // 需要验证账号异常的用例再覆盖 userMapper.selectById 的返回值
+        when(userMapper.selectById(anyLong())).thenReturn(user(2L, 1));
+    }
+
+    private UserEntity user(long id, int status) {
+        UserEntity u = new UserEntity();
+        u.setId(id);
+        u.setStatus(status);
+        return u;
     }
 
     private TutorEntity tutor(long userId, int status) {
@@ -193,6 +204,31 @@ class OrderServiceCreateTest {
         when(appointmentMapper.countConflict(anyLong(), any(), anyString())).thenReturn(0L);
         orderService.create(10L, dto());
         verify(appointmentMapper).insert(any(AppointmentEntity.class));
+    }
+
+    @Test
+    @DisplayName("老师账号被冻结/禁用（user.status=0）：即使家教信息未下架也拒绝下单")
+    void rejectWhenTutorUserDisabled() {
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, 1));
+        when(userMapper.selectById(2L)).thenReturn(user(2L, 0));
+
+        BizException e = assertThrows(BizException.class, () -> orderService.create(10L, dto()));
+
+        assertEquals(400, e.getCode());
+        assertEquals("该老师账号当前不可用，暂不可预约", e.getMessage());
+        verify(appointmentMapper, never()).insert(any(AppointmentEntity.class));
+    }
+
+    @Test
+    @DisplayName("老师账号不存在：同样拒绝下单，避免把订单挂到无效账号")
+    void rejectWhenTutorUserMissing() {
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, 1));
+        when(userMapper.selectById(2L)).thenReturn(null);
+
+        BizException e = assertThrows(BizException.class, () -> orderService.create(10L, dto()));
+
+        assertEquals(400, e.getCode());
+        assertEquals("该老师账号当前不可用，暂不可预约", e.getMessage());
     }
 
     @Test

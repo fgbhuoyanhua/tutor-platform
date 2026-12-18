@@ -12,6 +12,7 @@ import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.GovernanceService;
 import com.tutor.platform.service.MessageService;
+import com.tutor.platform.service.WaitlistService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,8 +20,11 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import java.time.LocalDate;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -39,17 +43,19 @@ class OrderServiceFinishTest {
 
     private AppointmentMapper appointmentMapper;
     private GovernanceService governanceService;
+    private WaitlistService waitlistService;
     private OrderServiceImpl orderService;
 
     @BeforeEach
     void setUp() {
         appointmentMapper = mock(AppointmentMapper.class);
         governanceService = mock(GovernanceService.class);
+        waitlistService = mock(WaitlistService.class);
         orderService = new OrderServiceImpl(
                 appointmentMapper, mock(TutorMapper.class), mock(UserMapper.class), mock(SubjectMapper.class),
                 mock(MessageService.class), mock(RescheduleMapper.class),
                 mock(StringRedisTemplate.class), new ObjectMapper(),
-                mock(CacheEvictor.class), governanceService, mock(com.tutor.platform.service.WaitlistService.class));
+                mock(CacheEvictor.class), governanceService, waitlistService);
     }
 
     private AppointmentEntity order(int status) {
@@ -59,6 +65,8 @@ class OrderServiceFinishTest {
         a.setStudentId(10L);
         a.setTutorId(2L);
         a.setStatus(status);
+        a.setAppointDate(LocalDate.of(2026, 12, 20));
+        a.setTimeSlot("09:00-11:00");
         return a;
     }
 
@@ -91,6 +99,42 @@ class OrderServiceFinishTest {
 
         assertThrows(BizException.class, () -> orderService.finish(9L, 10L));
         verify(governanceService, never()).onOrderFinished(anyLong());
+    }
+
+    @Test
+    @DisplayName("确认完成不触发候补通知：课上完了，时段已是过去时")
+    void finishDoesNotNotifyWaitlist() {
+        when(appointmentMapper.selectById(9L)).thenReturn(order(OrderDomain.TEACHING));
+        when(appointmentMapper.updateStatusIf(eq(9L), eq(OrderDomain.TEACHING), eq(OrderDomain.FINISHED),
+                eq(10L))).thenReturn(1);
+
+        orderService.finish(9L, 10L);
+
+        verify(waitlistService, never()).onSlotReleased(anyLong(), any(), anyString());
+    }
+
+    @Test
+    @DisplayName("学生取消仍触发候补通知：时段真正释放")
+    void cancelStillNotifiesWaitlist() {
+        when(appointmentMapper.selectById(9L)).thenReturn(order(OrderDomain.PENDING));
+        when(appointmentMapper.updateStatusIf(eq(9L), eq(OrderDomain.PENDING), eq(OrderDomain.CANCELED),
+                eq(10L))).thenReturn(1);
+
+        orderService.cancel(9L, 10L);
+
+        verify(waitlistService).onSlotReleased(eq(2L), any(), anyString());
+    }
+
+    @Test
+    @DisplayName("老师拒绝仍触发候补通知：时段真正释放")
+    void rejectStillNotifiesWaitlist() {
+        when(appointmentMapper.selectById(9L)).thenReturn(order(OrderDomain.PENDING));
+        when(appointmentMapper.updateStatusIf(eq(9L), eq(OrderDomain.PENDING), eq(OrderDomain.REJECTED),
+                eq(2L))).thenReturn(1);
+
+        orderService.reject(9L, 2L);
+
+        verify(waitlistService).onSlotReleased(eq(2L), any(), anyString());
     }
 
     @Test

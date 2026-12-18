@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tutor.platform.common.ApiResponse;
+import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.config.PenaltyProperties;
 import com.tutor.platform.common.MaskUtil;
 import com.tutor.platform.common.PageParam;
@@ -21,6 +22,7 @@ import com.tutor.platform.mapper.TutorViolationMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.security.AdminLog;
 import com.tutor.platform.security.RequireRole;
+import com.tutor.platform.security.UserStatusCache;
 import com.tutor.platform.service.OrderService;
 import com.tutor.platform.service.TutorService;
 import com.tutor.platform.service.UserService;
@@ -54,6 +56,8 @@ public class AdminController {
     private final SubjectMapper subjectMapper;
     private final TutorViolationMapper tutorViolationMapper;
     private final PenaltyProperties penaltyProperties;
+    private final UserStatusCache userStatusCache;
+    private final CacheEvictor cacheEvictor;
 
     @Operation(summary = "全量订单监管（可按状态筛选）")
     @GetMapping("/orders")
@@ -250,10 +254,22 @@ public class AdminController {
         if (status == 1) {
             // 启用：状态置 1 并清空冻结截止时间
             userMapper.updateStatusAndFreeze(id, 1, null);
+            // 只恢复「因处罚被强制下架」的家教信息，老师主动下架的不动
+            int relisted = tutorMapper.restoreAfterPenalty(id);
+            if (relisted > 0) {
+                cacheEvictor.evictTutorList();
+            }
+            cacheEvictor.evictDashboard(id);
         } else {
-            // 禁用：只改 status，不写 freeze_until，避免被自动解冻任务误恢复
+            // 禁用：只改 status，不写 freeze_until，避免被自动解冻任务误恢复；
+            // 同时强制下架该老师的家教信息，防止禁用后仍出现在列表、还能被下单
             userMapper.updateStatusOnly(id, 0);
+            tutorMapper.offlineForPenalty(id);
+            cacheEvictor.evictTutorList();
+            cacheEvictor.evictDashboard(id);
         }
+        // 立即清状态缓存，旧 token 下一次请求就会被拒绝
+        userStatusCache.evict(id);
         return ApiResponse.ok();
     }
 

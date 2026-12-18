@@ -65,5 +65,14 @@ public class TutorEntity {
     /** 违规限制接单截止时间（为空或已过期表示未限制） */
     private LocalDateTime restrictUntil;
 
+    /** 最近一次处罚所属月份 yyyy-MM；与 penaltyLevel 一起保证同一处罚等级每月只执行一次 */
+    private String penaltyPeriod;
+
+    /** 当月已执行的最高处罚等级：0 无 / 1 限制接单 / 2 冻结 / 3 封禁 */
+    private Integer penaltyLevel;
+
+    /** 是否因冻结/封禁被强制下架：1=是。解冻/管理员启用时只恢复这类，老师主动下架的不动 */
+    private Integer penaltyOffline;
+
     private LocalDateTime createTime;
 }

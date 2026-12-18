@@ -94,6 +94,12 @@ public class OrderServiceImpl implements OrderService {
                     .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
             throw new BizException(400, "老师因违规被限制接单至 " + until + "，暂不可预约");
         }
+        // 老师账号本身被禁用 / 冻结 / 封禁时不可下单：
+        // 正常流程冻结会同步下架，这里是入口兜底，防止缓存或历史脏数据漏网
+        UserEntity tutorUser = userMapper.selectById(tutor.getUserId());
+        if (tutorUser == null || tutorUser.getStatus() == null || tutorUser.getStatus() != 1) {
+            throw new BizException(400, "该老师账号当前不可用，暂不可预约");
+        }
         // 时段冲突校验：同一老师同一日期同一时间段仅允许一个有效预约
         if (appointmentMapper.countConflict(tutor.getUserId(), dto.getAppointDate(), dto.getTimeSlot()) > 0) {
             throw new BizException("该时段已被预约，请选择其他时段");
@@ -260,8 +266,9 @@ public class OrderServiceImpl implements OrderService {
         }
         // 状态变更会改变老师看板的收入、完成数与状态分布，主动失效而不等过期
         cacheEvictor.evictDashboard(order.getTutorId());
-        // 取消 / 拒绝 / 完成都会释放时段：若候补队列有人在等且时段已空闲，通知队首
-        if ("cancel".equals(action) || "reject".equals(action) || "finish".equals(action)) {
+        // 取消 / 拒绝会释放时段：若候补队列有人在等且时段已空闲，通知队首。
+        // 完成（finish）不释放：课上完了，时段已是过去时，通知候补者没有意义
+        if ("cancel".equals(action) || "reject".equals(action)) {
             try {
                 waitlistService.onSlotReleased(order.getTutorId(), order.getAppointDate(), order.getTimeSlot());
             } catch (Exception e) {

@@ -1,6 +1,7 @@
 package com.tutor.platform.controller;
 
 import com.tutor.platform.common.ApiResponse;
+import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.RateLimitService;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.dto.SendMessageDTO;
@@ -34,7 +35,9 @@ public class MessageController {
                                   HttpServletRequest request) {
         rateLimitService.checkMessage(UserContext.getUid(), request);
         if (dto.getToId().equals(UserContext.getUid())) {
-            return ApiResponse.fail("不能给自己发消息");
+            // 业务错误必须走 BizException，由全局异常处理统一写 4xx + JSON；
+            // 直接 return ApiResponse.fail 会变成 HTTP 200 + body.code=500，HTTP 语义与 body 不一致
+            throw new BizException(400, "不能给自己发消息");
         }
         messageService.send(UserContext.getUid(), dto.getToId(), 4, dto.getContent().trim());
         return ApiResponse.ok();

@@ -20,6 +20,7 @@ import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 public class JwtInterceptor implements HandlerInterceptor {
 
     private final JwtUtil jwtUtil;
+    private final UserStatusCache userStatusCache;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -62,7 +63,18 @@ public class JwtInterceptor implements HandlerInterceptor {
             throw new BizException(401, "未登录或登录已过期");
         }
         Claims claims = jwtUtil.parseToken(auth.substring(7));
-        UserContext.set(claims.get("uid", Long.class), claims.get("role", Integer.class));
+        Long uid = claims.get("uid", Long.class);
+        // JWT 签发后本身不可撤销：必须每次确认账号当前仍然可用，
+        // 否则管理员禁用 / 违规冻结 / 永久封禁后，旧 token 还能继续用满 7 天。
+        // 状态走 60 秒 Redis 缓存，状态变更处会主动清缓存（见 UserStatusCache 注释）。
+        Integer status = userStatusCache.getStatus(uid);
+        if (status == null) {
+            throw new BizException(401, "账号不存在或登录状态无效，请重新登录");
+        }
+        if (status != 1) {
+            throw new BizException(403, "账号已被禁用或冻结，请联系管理员");
+        }
+        UserContext.set(uid, claims.get("role", Integer.class));
         return true;
     }
 
