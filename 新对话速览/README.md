@@ -312,4 +312,4 @@ powershell -ExecutionPolicy Bypass -File .tools\sync-briefing.ps1
 | 建档 | 2026-12-13 |
 | 源文件位置 | `docs\` |
 | 同步方式 | 手工复制（`01` 整份覆盖，`02`/`03` 按需同步） |
-| 上次同步 | 2026-12-18 16:20 |
+| 上次同步 | 2026-12-18 18:35 |
