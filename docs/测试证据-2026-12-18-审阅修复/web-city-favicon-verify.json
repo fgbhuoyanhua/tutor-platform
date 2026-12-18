@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2026-12-18T11:25:27.547Z",
+  "baseUrl": "http://127.0.0.1:5173",
+  "checks": [
+    {
+      "name": "GET /favicon.svg 返回 200",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "contentType": "image/svg+xml"
+      }
+    },
+    {
+      "name": "index.html 声明 favicon link",
+      "pass": true,
+      "detail": {
+        "href": "/favicon.svg"
+      }
+    },
+    {
+      "name": "老师账号登录成功",
+      "pass": true,
+      "detail": {
+        "url": "http://127.0.0.1:5173/home"
+      }
+    },
+    {
+      "name": "列表“所在城市”列显示苏州",
+      "pass": true,
+      "detail": {
+        "cityCell": "苏州"
+      }
+    },
+    {
+      "name": "编辑弹窗城市输入框回填苏州（DOM input.value）",
+      "pass": true,
+      "detail": {
+        "inputValue": "苏州"
+      }
+    },
+    {
+      "name": "编辑弹窗标题正确",
+      "pass": true,
+      "detail": {
+        "dialogTitle": "编辑家教信息"
+      }
+    },
+    {
+      "name": "页面加载无 favicon 请求失败",
+      "pass": true,
+      "detail": {
+        "faviconFailures": []
+      }
+    },
+    {
+      "name": "无浏览器控制台错误",
+      "pass": true,
+      "detail": {
+        "count": 0,
+        "badResponses": []
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "failedRequests": [],
+  "badResponses": [],
+  "screenshot": "docs/测试证据-2026-12-18-审阅修复/my-tutor-city.png",
+  "passed": 8,
+  "total": 8
+}

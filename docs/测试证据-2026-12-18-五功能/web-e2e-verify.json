@@ -1,0 +1,93 @@
+{
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "console_errors": [],
+  "page_errors": [],
+  "results": [
+    {
+      "name": "Web 管理端公告管理页打开",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:5173/admin/announcements 新增公告按钮=True"
+    },
+    {
+      "name": "Web 管理端新增公告草稿",
+      "ok": true,
+      "detail": "列表出现标题=True"
+    },
+    {
+      "name": "Web 管理端发布公告",
+      "ok": true,
+      "detail": "行文本=8 \t E2E验收公告-20261218 \t 这是一条 Web E2E 实测公告，验证创建、发布、学生端展示与删除。 \t 已发布 \t 2026-12-18 18:10 \t 编辑 下线 删除"
+    },
+    {
+      "name": "Web 学生首页公告卡片",
+      "ok": true,
+      "detail": "首页含系统公告=True 含标题=True"
+    },
+    {
+      "name": "Web 公告列表与详情弹窗",
+      "ok": true,
+      "detail": "详情弹窗文本=E2E验收公告-20261218 2026-12-18 18:10 这是一条 Web E2E 实测公告，验证创建、发布、学生端展示与删除。"
+    },
+    {
+      "name": "Web 家教列表城市筛选/候补入口渲染",
+      "ok": true,
+      "detail": "城市输入框=True 候补按钮数=2"
+    },
+    {
+      "name": "Web 城市筛选-苏州",
+      "ok": true,
+      "detail": "列表含两位老师=True 卡片数=2"
+    },
+    {
+      "name": "Web 城市筛选-北京无结果",
+      "ok": true,
+      "detail": "无老师=True 空态呈现=True"
+    },
+    {
+      "name": "Web 热门家教榜弹窗",
+      "ok": true,
+      "detail": "弹窗文本=热门家教榜 综合评分 完成订单数 收藏数 1 李老师  编程 评分 ★4.9 · 完成 0 单 · 收藏 0 · 信用 100 ¥150.00/小时 2 王老师  数学 苏州大学 评分 ★4.29 · 完成 7 单 · 收藏 0 · 信用 90 ¥120.00/小时"
+    },
+    {
+      "name": "Web 提交候补",
+      "ok": true,
+      "detail": "页面提示已加入候补=True 尾部文本=¥150.00/小时 ★ 4.9 预约 TA 时段已满？加入候补 王老师 数学 已认证 A 金牌老师 苏州 擅长初中/高中 苏州大学 · 软件工程  数学专业研究生，三年家教经验，擅长提分。  ¥120.00/小时 ★ 4.29 预约 TA 时段已满？加入候补 1 共 2 条  已加入候补队列，可在“我的候补”查看进度"
+    },
+    {
+      "name": "Web 我的候补列表",
+      "ok": true,
+      "detail": "页面文本=青蓝 · 家教平台 工作台 找家教 我的候补 我的收藏 我的课程表 投诉举报 我的订单 我的消息 系统公告 我的候补 29 张同学 学生 我的候补队列 去找家教 候补规则：仅当时段已被占用时可加入；老师拒绝 / 学生取消 / 超时关闭释放时段后，按排队顺序通知队首， 收到通知后请在 30 分钟内下单，逾期自动过期并顺延下一位。 老师 \t 科目 \t 候补日期 \t 时间段 \t 状态 \t 加入时间 \t "
+    },
+    {
+      "name": "Web 取消候补",
+      "ok": true,
+      "detail": "取消后页面含空态/提示=False"
+    },
+    {
+      "name": "Web 管理端用户列表处罚列",
+      "ok": true,
+      "detail": "含本月违规=True 含处罚=True"
+    },
+    {
+      "name": "Web 管理端删除公告",
+      "ok": true,
+      "detail": "列表已无该公告=True"
+    },
+    {
+      "name": "Web 老师端编辑弹窗城市回填",
+      "ok": true,
+      "detail": "列表城市列=苏州，编辑弹窗 input.value=苏州（Playwright DOM 断言）"
+    },
+    {
+      "name": "Web favicon 加载无 404",
+      "ok": true,
+      "detail": "GET /favicon.svg=200 image/svg+xml；页面无失效请求、无控制台错误"
+    }
+  ],
+  "console_errors_before": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "console_errors_note": "原 404 系旧版缺少 favicon；已新增 web-app/public/favicon.svg 并复测"
+}

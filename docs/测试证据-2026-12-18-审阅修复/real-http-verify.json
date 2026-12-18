@@ -1,0 +1,253 @@
+{
+  "generated_at": "2026-12-18 19:21:04",
+  "base_url": "http://127.0.0.1:8080",
+  "total": 44,
+  "passed": 44,
+  "failed": 0,
+  "baseline_before": {
+    "user": 4,
+    "appointment": 26,
+    "message": 152,
+    "admin_log": 40,
+    "tutor": 2,
+    "tutor_violation": 1,
+    "slot_waitlist": 0,
+    "announcement": 0,
+    "evaluation": 5,
+    "subject": 6
+  },
+  "baseline_after": {
+    "user": 4,
+    "appointment": 26,
+    "message": 152,
+    "admin_log": 40,
+    "tutor": 2,
+    "tutor_violation": 1,
+    "slot_waitlist": 0,
+    "announcement": 0,
+    "evaluation": 5,
+    "subject": 6
+  },
+  "results": [
+    {
+      "name": "三个演示账号登录",
+      "ok": true,
+      "detail": "tutor01/student01/admin 均拿到 token"
+    },
+    {
+      "name": "406 + Accept:application/xml 返回非空 JSON（原有 406 修复回归）",
+      "ok": true,
+      "detail": "HTTP 406 body={\"code\":406,\"message\":\"无法提供客户端请求的响应格式\",\"data\":null}"
+    },
+    {
+      "name": "415 + Accept:application/xml 返回非空 JSON（实测结论）",
+      "ok": true,
+      "detail": "HTTP 415 body={\"code\":415,\"message\":\"不支持的请求内容类型\",\"data\":null}"
+    },
+    {
+      "name": "管理员禁用 tutor01",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "禁用后旧 token 调受保护接口 → 403",
+      "ok": true,
+      "detail": "HTTP 403 body={\"code\":403,\"message\":\"账号已被禁用或冻结，请联系管理员\",\"data\":null}"
+    },
+    {
+      "name": "禁用后数据库状态",
+      "ok": true,
+      "detail": "user.status=0 tutor.status=2 penalty_offline=1"
+    },
+    {
+      "name": "管理员启用 tutor01",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "启用后旧 token 立即恢复 → 200",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":25,\"page\":1,\"size\":10,\"records\":[{\"id\":26,\"orderNo\":\"20261026232406539071\",\"studentId\":4,\"studentName\":\"张同学\",\"tutorId\":2,\"tutorName\":\"王老师\",\"subjectId\":2,\"subjectName\":\"数学\",\"appointDate\":\"2027-04-12\",\"timeSlot\":\"09:00-11:00\",\"totalPrice\":120.00,\"status\""
+    },
+    {
+      "name": "启用后家教信息恢复上架",
+      "ok": true,
+      "detail": "tutor.status=1 penalty_offline=0"
+    },
+    {
+      "name": "400 非法 JSON",
+      "ok": true,
+      "detail": "HTTP 400 body={\"code\":400,\"message\":\"请求体格式错误，请检查 JSON 或日期格式\",\"data\":null}"
+    },
+    {
+      "name": "401 未登录",
+      "ok": true,
+      "detail": "HTTP 401 body={\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null}"
+    },
+    {
+      "name": "403 学生访问管理员接口",
+      "ok": true,
+      "detail": "HTTP 403 body={\"code\":403,\"message\":\"无权限访问\",\"data\":null}"
+    },
+    {
+      "name": "404 资源不存在",
+      "ok": true,
+      "detail": "HTTP 404 body={\"code\":404,\"message\":\"接口不存在\",\"data\":null}"
+    },
+    {
+      "name": "500 通用异常带 traceId（既有 limit 下限未校验场景）",
+      "ok": true,
+      "detail": "HTTP 500 body={\"code\":500,\"message\":\"系统繁忙，请稍后再试\",\"data\":null,\"traceId\":\"8db695a0bd48461e8ff6cf5172dd0a1a\"}"
+    },
+    {
+      "name": "500 响应带 traceId",
+      "ok": true,
+      "detail": "traceId=8db695a0bd48461e8ff6cf5172dd0a1a"
+    },
+    {
+      "name": "第 4 次违规（从 2 跳到 4）记录成功",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "2→4 触发限制接单（等级 1）",
+      "ok": true,
+      "detail": "period=2026-12 level=1 restrict_until=2026-12-25 19:20:34 status=1"
+    },
+    {
+      "name": "限制接单期间老师仍在列表（status=1）",
+      "ok": true,
+      "detail": "列表老师 id=[2, 1]"
+    },
+    {
+      "name": "限制接单期间学生下单被拒 → 400",
+      "ok": true,
+      "detail": "HTTP 400 body={\"code\":400,\"message\":\"老师因违规被限制接单至 2026-12-25 19:20，暂不可预约\",\"data\":null}"
+    },
+    {
+      "name": "第 5 次违规记录成功",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "第 5 次违规 → 冻结 + 强制下架",
+      "ok": true,
+      "detail": "user.status=0 freeze_until=2026-12-25 19:20:34 tutor.status=2 level=2 offline=1"
+    },
+    {
+      "name": "冻结后旧 token → 403",
+      "ok": true,
+      "detail": "HTTP 403 body={\"code\":403,\"message\":\"账号已被禁用或冻结，请联系管理员\",\"data\":null}"
+    },
+    {
+      "name": "冻结后老师列表不含该老师",
+      "ok": true,
+      "detail": "列表老师 id=[2]"
+    },
+    {
+      "name": "冻结后学生下单被拒 → 400",
+      "ok": true,
+      "detail": "HTTP 400 body={\"code\":400,\"message\":\"家教信息不存在或未上架\",\"data\":null}"
+    },
+    {
+      "name": "第 6 次违规记录成功（同等级不重复处罚）",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "重复评估同一等级：冻结截止时间不变、处罚通知不重复",
+      "ok": true,
+      "detail": "freeze_until 2026-12-25 19:20:34→2026-12-25 19:20:34，冻结通知 1→1"
+    },
+    {
+      "name": "冻结到期自动解冻并恢复上架",
+      "ok": true,
+      "detail": "user.status=1 tutor=(1, 0)"
+    },
+    {
+      "name": "解冻后旧 token 恢复 → 200",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":26,\"page\":1,\"size\":10,\"records\":[{\"id\":1372,\"orderNo\":\"ITFIX20261218001\",\"studentId\":4,\"studentName\":\"张同学\",\"tutorId\":2,\"tutorName\":\"王老师\",\"subjectId\":2,\"subjectName\":\"数学\",\"appointDate\":\"2026-12-20\",\"timeSlot\":\"20:00-22:00\",\"totalPrice\":120.00,\"status\":0"
+    },
+    {
+      "name": "解冻后老师重新出现在列表",
+      "ok": true,
+      "detail": "列表老师 id=[2, 1]"
+    },
+    {
+      "name": "第 7 次违规记录成功",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "第 8 次违规记录成功",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "第 8 次违规 → 永久封禁 + 下架",
+      "ok": true,
+      "detail": "user.status=0 freeze_until=None tutor=2 level=3 offline=1"
+    },
+    {
+      "name": "封禁后旧 token → 403",
+      "ok": true,
+      "detail": "HTTP 403 body={\"code\":403,\"message\":\"账号已被禁用或冻结，请联系管理员\",\"data\":null}"
+    },
+    {
+      "name": "管理员手动启用被封禁账号",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "管理员启用后恢复登录与上架",
+      "ok": true,
+      "detail": "user.status=1 tutor.status=1 offline=0"
+    },
+    {
+      "name": "管理员启用后旧 token 恢复 → 200",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":26,\"page\":1,\"size\":10,\"records\":[{\"id\":1372,\"orderNo\":\"ITFIX20261218001\",\"studentId\":4,\"studentName\":\"张同学\",\"tutorId\":2,\"tutorName\":\"王老师\",\"subjectId\":2,\"subjectName\":\"数学\",\"appointDate\":\"2026-12-20\",\"timeSlot\":\"20:00-22:00\",\"totalPrice\":120.00,\"status\":0"
+    },
+    {
+      "name": "私信给自己 → HTTP 400 且 body.code=400",
+      "ok": true,
+      "detail": "HTTP 400 body={\"code\":400,\"message\":\"不能给自己发消息\",\"data\":null}"
+    },
+    {
+      "name": "学习报告非数字 orderId → 400",
+      "ok": true,
+      "detail": "HTTP 400 body={\"code\":400,\"message\":\"订单ID格式不正确\",\"data\":null}"
+    },
+    {
+      "name": "学生确认完成",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "finish 不触发候补通知（候补仍等待）",
+      "ok": true,
+      "detail": "waitlist.status=0"
+    },
+    {
+      "name": "学生取消订单",
+      "ok": true,
+      "detail": "HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "cancel 触发候补通知（候补已通知+站内消息）",
+      "ok": true,
+      "detail": "waitlist.status=1 通知消息数=2"
+    },
+    {
+      "name": "GET /api/tutors/mine 城市字段回填",
+      "ok": true,
+      "detail": "HTTP 200 city=苏州"
+    },
+    {
+      "name": "清理后回到数据基线",
+      "ok": true,
+      "detail": "before={'user': 4, 'appointment': 26, 'message': 152, 'admin_log': 40, 'tutor': 2, 'tutor_violation': 1, 'slot_waitlist': 0, 'announcement': 0, 'evaluation': 5, 'subject': 6} after={'user': 4, 'appointment': 26, 'message': 152, 'admin_log': 40, 'tutor': 2, 'tutor_violation': 1, 'slot_waitlist': 0, 'announcement': 0, 'evaluation': 5, 'subject': 6}"
+    }
+  ]
+}
