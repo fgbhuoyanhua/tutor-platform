@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-12-18T08:10:43.336Z",
+  "results": [
+    {
+      "name": "P1 登录 student01 进入首页并能看到老师卡片",
+      "ok": true,
+      "detail": "首页含「找家教」 | E:\\毕业设计\\project\\docs\\web-e2e-shots\\mp-e2e-20261218-01-p1-student-login-home.png"
+    },
+    {
+      "name": "P2 首页老师列表 ≥2 位且渲染科目/价格",
+      "ok": true,
+      "detail": "老师=李老师,王老师 科目=编程,数学 价格=¥150/小时,¥120/小时 | E:\\毕业设计\\project\\docs\\web-e2e-shots\\mp-e2e-20261218-02-p2-home-teacher-list.png"
+    },
+    {
+      "name": "P3 详情→立即预约→选日期时段→提交→我的订单出现待确认新单",
+      "ok": true,
+      "detail": "数学待确认老师王老师时间2026-12-21 08:00-10:00金额¥120取消预约 | E:\\毕业设计\\project\\docs\\web-e2e-shots\\mp-e2e-20261218-05-p3-order-submitted-pending.png | E:\\毕业设计\\project\\docs\\web-e2e-shots\\mp-e2e-20261218-03-p3a-tutor-detail.png | E:\\毕业设计\\project\\docs\\web-e2e-shots\\mp-e2e-20261218-04-p3b-order-create-filled.png"
+    },
+    {
+      "name": "P4 消息中心加载通知列表并出现「您有新的预约订单」通知",
+      "ok": true,
+      "detail": "通知数=20 最新一条=您有新的预约订单，订单号：20261218161025778827，预约时间：2026-12-21 08:00-10:00 | E:\\毕业设计\\project\\docs\\web-e2e-shots\\mp-e2e-20261218-06-p4-message-notify-new-order.png"
+    },
+    {
+      "name": "控制台无红色报错",
+      "ok": true,
+      "detail": "console.error 0 条"
+    }
+  ]
+}
