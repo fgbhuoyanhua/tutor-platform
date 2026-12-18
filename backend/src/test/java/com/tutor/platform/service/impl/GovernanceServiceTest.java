@@ -60,7 +60,8 @@ class GovernanceServiceTest {
         messageService = mock(MessageService.class);
         cacheEvictor = mock(CacheEvictor.class);
         service = new GovernanceServiceImpl(appointmentMapper, tutorMapper, userMapper, subjectMapper,
-                complaintMapper, violationMapper, messageService, cacheEvictor);
+                complaintMapper, violationMapper, messageService, cacheEvictor,
+                mock(com.tutor.platform.service.PenaltyService.class));
     }
 
     private TutorEntity tutor(int credit) {

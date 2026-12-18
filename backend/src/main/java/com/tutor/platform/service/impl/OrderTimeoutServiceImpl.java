@@ -13,6 +13,7 @@ import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.GovernanceService;
 import com.tutor.platform.service.MessageService;
 import com.tutor.platform.service.OrderTimeoutService;
+import com.tutor.platform.service.WaitlistService;
 import com.tutor.platform.vo.OrderVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +46,7 @@ public class OrderTimeoutServiceImpl implements OrderTimeoutService {
     private final GovernanceService governanceService;
     private final CacheEvictor cacheEvictor;
     private final OrderTimeoutProperties props;
+    private final WaitlistService waitlistService;
 
     /**
      * 定时入口：只负责调用可测试的 scanOnce，异常不外抛，避免调度线程被终止。
@@ -90,6 +92,11 @@ public class OrderTimeoutServiceImpl implements OrderTimeoutService {
                         safeSend(order.getTutorId(), "订单 " + order.getOrderNo()
                                 + " 因超时未确认已被系统自动关闭，该时段已释放");
                         cacheEvictor.evictDashboard(order.getTutorId());
+                        try {
+                            waitlistService.onSlotReleased(order.getTutorId(), order.getAppointDate(), order.getTimeSlot());
+                        } catch (Exception e) {
+                            log.warn("[候补队列] 超时关闭后释放时段通知失败: {}", e.getMessage());
+                        }
                         log.info("[订单超时] 自动关闭 orderId={} orderNo={}（T4）", order.getId(), order.getOrderNo());
                     }
                     continue;
@@ -223,6 +230,11 @@ public class OrderTimeoutServiceImpl implements OrderTimeoutService {
         safeSend(order.getTutorId(), "管理员已代取消订单 " + order.getOrderNo()
                 + "，理由：" + note);
         cacheEvictor.evictDashboard(order.getTutorId());
+        try {
+            waitlistService.onSlotReleased(order.getTutorId(), order.getAppointDate(), order.getTimeSlot());
+        } catch (Exception e) {
+            log.warn("[候补队列] 管理员代取消后释放时段通知失败: {}", e.getMessage());
+        }
         log.info("[订单超时] 管理员 {} 代取消 orderId={} reason={}", adminId, orderId, note);
     }
 

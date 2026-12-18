@@ -84,7 +84,8 @@ class OrderServiceRescheduleTest {
                 mock(StringRedisTemplate.class),
                 new ObjectMapper(),
                 cacheEvictor,
-                mock(GovernanceService.class));
+                mock(GovernanceService.class),
+                mock(com.tutor.platform.service.WaitlistService.class));
     }
 
     private AppointmentEntity order(int status) {

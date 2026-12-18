@@ -77,6 +77,10 @@ export interface TutorVO {
   recommendScore?: number;
   /** 推荐理由文案（仅推荐排序接口返回） */
   recommendReason?: string;
+  /** 所在城市（默认空字符串） */
+  city?: string;
+  /** 是否处于违规限制接单期 */
+  restricted?: boolean;
 }
 
 /** 老师资格认证记录（老师端"我的认证"与管理员待审列表共用） */
@@ -134,6 +138,8 @@ export interface TutorDTO {
   grade: string;
   price: number;
   introduce: string;
+  /** 所在城市（选填，最多 50 字） */
+  city?: string;
   rating?: number;
   status?: number;
 }
@@ -258,6 +264,14 @@ export interface UserEntity {
   role: number;
   status: number;
   createTime: string;
+  /** 本自然月有效违规次数（管理员用户列表返回） */
+  monthlyViolationCount?: number;
+  /** 违规限制接单截止时间 */
+  restrictUntil?: string | null;
+  /** 账号冻结截止时间 */
+  freezeUntil?: string | null;
+  /** 是否永久封禁 */
+  banned?: boolean;
 }
 
 /** 课时账单逐笔明细（订单快照） */
@@ -331,7 +345,7 @@ export interface TutorViolationVO {
   id: number;
   tutorId: number;
   tutorName: string;
-  /** 1投诉成立 2超时未确认 3频繁拒绝 */
+  /** 1投诉成立 2超时未确认 3频繁拒绝 4低分评价 */
   type: number;
   typeLabel: string;
   /** 关联单据类型：complaint / appointment */
@@ -345,6 +359,68 @@ export interface TutorViolationVO {
   /** 1有效 0已撤销 */
   status: number;
   createTime: string;
+}
+
+/** 热门家教榜条目 */
+export interface TutorRankingVO {
+  tutorId: number;
+  name: string;
+  subjectName: string | null;
+  price: number;
+  rating: number;
+  completedOrders: number;
+  favoriteCount: number;
+  creditScore: number;
+  school?: string | null;
+  certStatus?: number;
+  gradeLevel?: string | null;
+}
+
+/** 候补记录 */
+export interface WaitlistVO {
+  id: number;
+  /** 家教信息 tutor.id */
+  tutorId: number;
+  /** 老师 user.id */
+  tutorUserId: number;
+  tutorName: string | null;
+  subjectName: string | null;
+  appointDate: string;
+  timeSlot: string;
+  /** 0等待中 1已通知 2已转化 3已取消 4已过期 */
+  status: number;
+  statusLabel: string;
+  createTime: string;
+  notifiedAt?: string | null;
+  expireTime?: string | null;
+}
+
+/** 加入候补参数 */
+export interface WaitlistCreateDTO {
+  tutorId: number;
+  appointDate: string;
+  timeSlot: string;
+}
+
+/** 系统公告 */
+export interface AnnouncementEntity {
+  id: number;
+  title: string;
+  content: string;
+  /** 0草稿 1已发布 */
+  status: number;
+  /** 1置顶 */
+  pinned: number;
+  createBy?: number | null;
+  createTime: string;
+  updateTime?: string | null;
+}
+
+/** 新增/编辑公告参数 */
+export interface AnnouncementSaveDTO {
+  title: string;
+  content: string;
+  pinned?: number;
 }
 
 /** 管理员操作日志 */

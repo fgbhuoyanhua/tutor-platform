@@ -73,6 +73,12 @@ public class TutorVO {
     /** 违规累计次数 */
     private Integer violationCount;
 
+    /** 所在城市（默认空字符串） */
+    private String city;
+
+    /** 是否处于违规限制接单期（restrict_until > now） */
+    private Boolean restricted;
+
     /** 推荐分（按当前权重算出的 0~1 可解释分） */
     private Double recommendScore;
 

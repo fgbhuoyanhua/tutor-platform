@@ -61,7 +61,8 @@ class OrderTimeoutServiceTest {
                 messageService,
                 mock(GovernanceService.class),
                 cacheEvictor,
-                props);
+                props,
+                mock(com.tutor.platform.service.WaitlistService.class));
     }
 
     private AppointmentEntity order(int minutesAgo, int remindCount) {

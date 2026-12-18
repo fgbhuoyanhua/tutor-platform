@@ -38,9 +38,18 @@ public class TutorController {
                                                  @RequestParam(required = false) Long subjectId,
                                                  @RequestParam(required = false) BigDecimal priceMin,
                                                  @RequestParam(required = false) BigDecimal priceMax,
-                                                 @RequestParam(required = false) String keyword) {
-        IPage<TutorVO> p = tutorService.pageList(page, size, subjectId, priceMin, priceMax, keyword);
+                                                 @RequestParam(required = false) String keyword,
+                                                 @RequestParam(required = false) String city) {
+        IPage<TutorVO> p = tutorService.pageList(page, size, subjectId, priceMin, priceMax, keyword, city);
         return ApiResponse.ok(PageResult.of(p));
+    }
+
+    @Operation(summary = "热门家教榜（公开；sort=score/orders/favorites，limit 默认10上限50）")
+    @GetMapping("/ranking")
+    public ApiResponse<java.util.List<com.tutor.platform.vo.TutorRankingVO>> ranking(
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) String sort) {
+        return ApiResponse.ok(tutorService.ranking(limit, sort));
     }
 
     @Operation(summary = "老师收入统计（按月，仅已完成订单）")

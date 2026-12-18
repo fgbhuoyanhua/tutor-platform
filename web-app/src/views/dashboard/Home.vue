@@ -8,16 +8,37 @@
       </p>
     </el-card>
 
+    <el-card v-if="announcements.length > 0" class="notice-card" shadow="never">
+      <template #header>
+        <div class="notice-head">
+          <span class="notice-title">系统公告</span>
+          <el-button link type="primary" size="small" @click="$router.push('/announcements')">查看全部</el-button>
+        </div>
+      </template>
+      <div v-for="a in announcements" :key="a.id" class="notice-item" @click="$router.push('/announcements')">
+        <el-tag v-if="a.pinned === 1" size="small" type="danger" effect="dark">置顶</el-tag>
+        <span class="notice-name">{{ a.title }}</span>
+        <span class="notice-time">{{ formatDateTime(a.createTime) }}</span>
+      </div>
+    </el-card>
+
     <template v-if="userStore.isStudent">
       <el-row :gutter="16">
-        <el-col :span="12">
+        <el-col :span="8">
           <el-card class="quick-card" shadow="hover" @click="$router.push('/tutors')">
             <div class="quick-icon"><el-icon size="32"><Search /></el-icon></div>
             <div class="quick-title">找家教</div>
             <div class="quick-desc">浏览家教信息，在线预约上课时间</div>
           </el-card>
         </el-col>
-        <el-col :span="12">
+        <el-col :span="8">
+          <el-card class="quick-card" shadow="hover" @click="$router.push('/waitlist')">
+            <div class="quick-icon"><el-icon size="32"><AlarmClock /></el-icon></div>
+            <div class="quick-title">我的候补</div>
+            <div class="quick-desc">时段约满后可排队候补，释放即通知</div>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
           <el-card class="quick-card" shadow="hover" @click="$router.push('/student/calendar')">
             <div class="quick-icon"><el-icon size="32"><Calendar /></el-icon></div>
             <div class="quick-title">我的课程表</div>
@@ -146,14 +167,24 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { Search, List, User, Checked, UserFilled, Calendar, Money } from '@element-plus/icons-vue';
-import { getStats, pageOrders, ROLE_LABELS, type StatsVO, type OrderVO } from '@tutor-platform/frontend-common';
+import { Search, List, User, Checked, UserFilled, Calendar, Money, AlarmClock } from '@element-plus/icons-vue';
+import {
+  getStats,
+  pageOrders,
+  pageAnnouncements,
+  formatDateTime,
+  ROLE_LABELS,
+  type StatsVO,
+  type OrderVO,
+  type AnnouncementEntity,
+} from '@tutor-platform/frontend-common';
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/stores/user';
 
 const userStore = useUserStore();
 const stats = ref<Partial<StatsVO>>({});
 const allOrders = ref<OrderVO[]>([]);
+const announcements = ref<AnnouncementEntity[]>([]);
 
 const roleLabel = computed(() => ROLE_LABELS[userStore.role] ?? '访客');
 const roleTagType = computed(() =>
@@ -196,6 +227,10 @@ function lessonTagType(s: number): 'primary' | 'warning' | 'success' {
 }
 
 onMounted(async () => {
+  try {
+    const res = await pageAnnouncements({ page: 1, size: 5 });
+    announcements.value = res.records;
+  } catch { /* 公告加载失败不阻断工作台 */ }
   if (userStore.isAdmin) {
     try {
       stats.value = await getStats();
@@ -222,6 +257,36 @@ onMounted(async () => {
   margin-bottom: 16px;
   border: none;
   border-radius: 12px;
+}
+.notice-card {
+  margin-bottom: 16px;
+  border-radius: 12px;
+}
+.notice-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.notice-title {
+  font-weight: 600;
+}
+.notice-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.notice-item:hover .notice-name {
+  color: #409eff;
+}
+.notice-name {
+  flex: 1;
+  font-size: 14px;
+}
+.notice-time {
+  font-size: 12px;
+  color: #909399;
 }
 .welcome-card h2 {
   margin: 0 0 8px;

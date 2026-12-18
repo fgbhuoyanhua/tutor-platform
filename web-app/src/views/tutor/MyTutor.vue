@@ -73,7 +73,10 @@
 
       <el-table :data="list" v-loading="loading" stripe>
         <el-table-column prop="subjectName" label="科目" width="100" />
-        <el-table-column prop="grade" label="辅导学段" width="140" />
+        <el-table-column prop="grade" label="辅导学段" width="120" />
+        <el-table-column prop="city" label="所在城市" width="100">
+          <template #default="{ row }">{{ row.city || '—' }}</template>
+        </el-table-column>
         <el-table-column label="价格" width="110">
           <template #default="{ row }">{{ formatPrice(row.price) }}/小时</template>
         </el-table-column>
@@ -119,6 +122,9 @@
         </el-form-item>
         <el-form-item label="辅导学段" prop="grade">
           <el-input v-model="form.grade" placeholder="如：初中/高中、小学" />
+        </el-form-item>
+        <el-form-item label="所在城市" prop="city">
+          <el-input v-model="form.city" maxlength="50" placeholder="选填，如：苏州" />
         </el-form-item>
         <el-form-item label="时薪(元)" prop="price">
           <el-input-number v-model="form.price" :min="1" :max="2000" :precision="2" style="width: 100%" />
@@ -259,6 +265,7 @@ async function submitCertForm() {
 const form = reactive({
   subjectId: undefined as number | undefined,
   grade: '',
+  city: '',
   price: 100,
   introduce: '',
 });
@@ -327,11 +334,13 @@ function openEdit(row: TutorVO | null) {
   if (row) {
     form.subjectId = row.subjectId;
     form.grade = row.grade || '';
+    form.city = row.city || '';
     form.price = row.price;
     form.introduce = row.introduce || '';
   } else {
     form.subjectId = undefined;
     form.grade = '';
+    form.city = '';
     form.price = 100;
     form.introduce = '';
   }

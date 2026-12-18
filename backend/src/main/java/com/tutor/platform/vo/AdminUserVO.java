@@ -36,4 +36,16 @@ public class AdminUserVO {
     private Integer status;
 
     private LocalDateTime createTime;
+
+    /** 本自然月有效违规次数（非老师为 0） */
+    private Integer monthlyViolationCount;
+
+    /** 老师违规限制接单截止时间（无限制为 null） */
+    private LocalDateTime restrictUntil;
+
+    /** 账号冻结截止时间（非处罚冻结为 null） */
+    private LocalDateTime freezeUntil;
+
+    /** 是否已触发永久封禁（老师且 status=0、无冻结截止、累计违规达到封禁阈值） */
+    private Boolean banned;
 }

@@ -52,6 +52,7 @@ class EvaluationServiceTest {
     private UserMapper userMapper;
     private MessageService messageService;
     private CacheEvictor cacheEvictor;
+    private com.tutor.platform.service.GovernanceService governanceService;
     private EvaluationServiceImpl service;
 
     private static final Long STUDENT_ID = 10L;
@@ -73,8 +74,10 @@ class EvaluationServiceTest {
         userMapper = mock(UserMapper.class);
         messageService = mock(MessageService.class);
         cacheEvictor = mock(CacheEvictor.class);
+        governanceService = mock(com.tutor.platform.service.GovernanceService.class);
         service = new EvaluationServiceImpl(
-                appointmentMapper, evaluationMapper, tutorMapper, userMapper, messageService, cacheEvictor);
+                appointmentMapper, evaluationMapper, tutorMapper, userMapper, messageService, cacheEvictor,
+                governanceService);
     }
 
     private AppointmentEntity order(Long id, Long studentId, int status) {

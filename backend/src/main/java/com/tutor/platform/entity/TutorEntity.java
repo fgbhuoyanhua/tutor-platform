@@ -59,5 +59,11 @@ public class TutorEntity {
     /** 违规累计次数 */
     private Integer violationCount;
 
+    /** 所在城市（选填，默认空字符串） */
+    private String city;
+
+    /** 违规限制接单截止时间（为空或已过期表示未限制） */
+    private LocalDateTime restrictUntil;
+
     private LocalDateTime createTime;
 }

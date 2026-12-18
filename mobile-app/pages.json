@@ -19,6 +19,9 @@
     { "path": "pages/message/list", "style": { "navigationBarTitleText": "消息" } },
     { "path": "pages/message/chat", "style": { "navigationBarTitleText": "聊天" } },
     { "path": "pages/favorite/list", "style": { "navigationBarTitleText": "我的收藏" } },
+    { "path": "pages/waitlist/list", "style": { "navigationBarTitleText": "我的候补" } },
+    { "path": "pages/announcement/list", "style": { "navigationBarTitleText": "系统公告" } },
+    { "path": "pages/announcement/detail", "style": { "navigationBarTitleText": "公告详情" } },
     { "path": "pages/me/index", "style": { "navigationBarTitleText": "我的" } },
     { "path": "pages/me/password", "style": { "navigationBarTitleText": "修改密码" } }
   ],

@@ -16,6 +16,8 @@
             <view class="tags">
               <text class="tag tag-subject">{{ tutor!['subjectName'] }}</text>
               <text v-if="certTag(tutor) != ''" class="tag tag-cert">{{ certTag(tutor) }}</text>
+              <text v-if="cityTag(tutor) != ''" class="tag">{{ cityTag(tutor) }}</text>
+              <text v-if="restrictTag(tutor) != ''" class="tag tag-restrict">{{ restrictTag(tutor) }}</text>
               <text class="tag">{{ tutor!['grade'] }}</text>
             </view>
             <text v-if="schoolLine(tutor) != ''" class="school">{{ schoolLine(tutor) }}</text>
@@ -41,6 +43,24 @@
         <button class="btn btn-primary" @click="goBook">立即预约</button>
       </view>
 
+      <!-- 候补入口：仅学生可见 -->
+      <view v-if="role == 1" class="card">
+        <text class="section-title">时段约满了？加入候补</text>
+        <text class="wait-tip">仅当所选时段已被占用时可候补；时段释放后按排队顺序通知，收到通知后请在 30 分钟内下单。</text>
+        <picker mode="date" :start="today" :value="appointDate" @change="onDateChange">
+          <view class="picker-value">{{ appointDate == '' ? '请选择候补日期' : appointDate }}</view>
+        </picker>
+        <view class="slot-grid">
+          <text
+            v-for="(s: string, i: number) in slots"
+            :key="i"
+            :class="['slot-item', timeSlot == s ? 'active' : '']"
+            @click="timeSlot = s"
+          >{{ s }}</text>
+        </view>
+        <button class="btn btn-wait" :loading="waitSubmitting" @click="joinWait">加入候补</button>
+      </view>
+
       <!-- 评价列表 -->
       <view class="card">
         <text class="section-title">学生评价</text>
@@ -62,7 +82,9 @@
 import { getTutor } from '../../api/tutor'
 import { tutorEvaluations } from '../../api/evaluation'
 import { addFavorite, removeFavorite, listFavorites } from '../../api/favorite'
-import { getToken } from '../../utils/storage'
+import { joinWaitlist } from '../../api/waitlist'
+import { getToken, getUser } from '../../utils/storage'
+import { TIME_SLOTS } from '../../constants'
 import { avatarSrc } from '../../utils/request'
 
 export default {
@@ -72,12 +94,28 @@ export default {
       tutor: null as UTSJSONObject | null,
       evaluations: [] as UTSJSONObject[],
       isFav: false,
-      loading: true
+      loading: true,
+      role: 0,
+      appointDate: '',
+      timeSlot: '',
+      slots: TIME_SLOTS as string[],
+      waitSubmitting: false
+    }
+  },
+  computed: {
+    today(): string {
+      const d = new Date()
+      const y = d.getFullYear()
+      const m = d.getMonth() + 1
+      const day = d.getDate()
+      return y + '-' + (m < 10 ? '0' + m : '' + m) + '-' + (day < 10 ? '0' + day : '' + day)
     }
   },
   onLoad(query: OnLoadOptions) {
     const id = query['id']
     this.tutorId = parseInt(id != null ? id.toString() : '0')
+    const u = getUser()
+    this.role = u != null ? (u['role'] as number) : 0
     this.load()
   },
   onShow() {
@@ -94,6 +132,40 @@ export default {
     certTag(t: UTSJSONObject): string {
       const cs = t['certStatus']
       return cs != null && (cs as number) == 2 ? '已认证' : ''
+    },
+    cityTag(t: UTSJSONObject): string {
+      const c = t['city']
+      return c == null || c == '' ? '' : (c as string)
+    },
+    restrictTag(t: UTSJSONObject): string {
+      const r = t['restricted']
+      return r != null && (r as boolean) ? '限制接单中' : ''
+    },
+    onDateChange(e: UniPickerChangeEvent) {
+      this.appointDate = (e.detail.value as string)
+    },
+    async joinWait() {
+      if (this.appointDate == '') {
+        uni.showToast({ title: '请选择候补日期', icon: 'none' })
+        return
+      }
+      if (this.timeSlot == '') {
+        uni.showToast({ title: '请选择候补时段', icon: 'none' })
+        return
+      }
+      this.waitSubmitting = true
+      try {
+        await joinWaitlist(this.tutorId, this.appointDate, this.timeSlot)
+        uni.showToast({ title: '已加入候补队列', icon: 'success', duration: 2000 })
+        setTimeout(() => {
+          uni.navigateTo({ url: '/pages/waitlist/list' })
+        }, 500)
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加入候补失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.waitSubmitting = false
+      }
     },
     schoolLine(t: UTSJSONObject): string {
       const cs = t['certStatus']
@@ -170,6 +242,13 @@ export default {
     },
     goBook() {
       // 信用分低于 60（D 级受限）不可预约，与后端 CreditRules.isBookable、下单接口校验同一口径
+      if (this.tutor != null) {
+        const rs = this.tutor!['restricted']
+        if (rs != null && (rs as boolean)) {
+          uni.showToast({ title: '该老师因违规被限制接单中，暂不可预约', icon: 'none', duration: 5000 })
+          return
+        }
+      }
       let credit = 100
       if (this.tutor != null) {
         const cs = this.tutor!['creditScore']
@@ -363,5 +442,46 @@ background: #f5f7fa;
   color: #909399;
   padding: 40rpx 0;
   font-size: 26rpx;
+}
+.tag-restrict {
+  color: #f56c6c;
+  background: #fef0f0;
+}
+.wait-tip {
+  font-size: 24rpx;
+  color: #909399;
+  margin-bottom: 16rpx;
+  display: block;
+}
+.picker-value {
+  background: #f0f2f5;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  font-size: 28rpx;
+  color: #303133;
+  margin-bottom: 16rpx;
+}
+.slot-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-bottom: 16rpx;
+}
+.slot-item {
+  padding: 14rpx 22rpx;
+  border-radius: 12rpx;
+  background: #f0f2f5;
+  color: #606266;
+  font-size: 26rpx;
+  margin-right: 14rpx;
+  margin-bottom: 14rpx;
+}
+.slot-item.active {
+  background: #4f6ef7;
+  color: #ffffff;
+}
+.btn-wait {
+  background: #e6a23c;
+  color: #ffffff;
 }
 </style>

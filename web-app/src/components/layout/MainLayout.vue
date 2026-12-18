@@ -11,6 +11,10 @@
           <el-icon><Search /></el-icon>
           <span>找家教</span>
         </el-menu-item>
+        <el-menu-item v-if="userStore.isStudent" index="/waitlist">
+          <el-icon><AlarmClock /></el-icon>
+          <span>我的候补</span>
+        </el-menu-item>
         <el-menu-item v-if="userStore.isStudent" index="/favorites">
           <el-icon><Star /></el-icon>
           <span>我的收藏</span>
@@ -57,6 +61,10 @@
           <el-icon><ChatDotRound /></el-icon>
           <span>我的消息</span>
         </el-menu-item>
+        <el-menu-item v-if="!userStore.isAdmin" index="/announcements">
+          <el-icon><Bell /></el-icon>
+          <span>系统公告</span>
+        </el-menu-item>
         <template v-if="userStore.isAdmin">
           <el-menu-item index="/admin/stats">
             <el-icon><DataAnalysis /></el-icon>
@@ -81,6 +89,10 @@
           <el-menu-item index="/admin/violations">
             <el-icon><CircleClose /></el-icon>
             <span>违规记录</span>
+          </el-menu-item>
+          <el-menu-item index="/admin/announcements">
+            <el-icon><Document /></el-icon>
+            <span>公告管理</span>
           </el-menu-item>
           <el-menu-item index="/admin/logs">
             <el-icon><Document /></el-icon>

@@ -36,5 +36,8 @@ public class UserEntity {
     /** 0禁用 1正常 */
     private Integer status;
 
+    /** 违规冻结截止时间（仅自动冻结写入；管理员手动禁用不写） */
+    private LocalDateTime freezeUntil;
+
     private LocalDateTime createTime;
 }

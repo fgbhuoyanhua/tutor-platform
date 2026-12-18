@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tutor.platform.common.ApiResponse;
+import com.tutor.platform.config.PenaltyProperties;
 import com.tutor.platform.common.MaskUtil;
 import com.tutor.platform.common.PageParam;
 import com.tutor.platform.common.PageResult;
@@ -16,6 +17,7 @@ import com.tutor.platform.mapper.AdminLogMapper;
 import com.tutor.platform.mapper.AppointmentMapper;
 import com.tutor.platform.mapper.SubjectMapper;
 import com.tutor.platform.mapper.TutorMapper;
+import com.tutor.platform.mapper.TutorViolationMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.security.AdminLog;
 import com.tutor.platform.security.RequireRole;
@@ -50,6 +52,8 @@ public class AdminController {
     private final AppointmentMapper appointmentMapper;
     private final AdminLogMapper adminLogMapper;
     private final SubjectMapper subjectMapper;
+    private final TutorViolationMapper tutorViolationMapper;
+    private final PenaltyProperties penaltyProperties;
 
     @Operation(summary = "全量订单监管（可按状态筛选）")
     @GetMapping("/orders")
@@ -171,17 +175,66 @@ public class AdminController {
         IPage<UserEntity> p = userMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)),
                 new LambdaQueryWrapper<UserEntity>().orderByDesc(UserEntity::getCreateTime));
+        // 本页老师用户：批量查 tutor 行与本月违规次数（各一次查询，避免 N+1）
+        List<UserEntity> records = p.getRecords();
+        List<Long> tutorUserIds = records.stream()
+                .filter(u -> u.getRole() != null && u.getRole() == 2)
+                .map(UserEntity::getId)
+                .collect(java.util.stream.Collectors.toList());
+        Map<Long, TutorEntity> tutorByUser = new HashMap<>();
+        Map<Long, Integer> monthlyCount = new HashMap<>();
+        if (!tutorUserIds.isEmpty()) {
+            List<TutorEntity> tutors = tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
+                    .in(TutorEntity::getUserId, tutorUserIds).orderByAsc(TutorEntity::getId));
+            if (tutors != null) {
+                for (TutorEntity t : tutors) {
+                    tutorByUser.putIfAbsent(t.getUserId(), t);
+                }
+            }
+            java.time.LocalDateTime monthStart = java.time.LocalDateTime.now()
+                    .withDayOfMonth(1).toLocalDate().atStartOfDay();
+            List<Map<String, Object>> rows = tutorViolationMapper.countMonthlyGroupByTutorIds(
+                    tutorUserIds, monthStart, monthStart.plusMonths(1));
+            if (rows != null) {
+                for (Map<String, Object> row : rows) {
+                    Long tid = null;
+                    Long cnt = 0L;
+                    for (Map.Entry<String, Object> e : row.entrySet()) {
+                        if (e.getKey() != null && e.getKey().equalsIgnoreCase("tutorId")
+                                && e.getValue() instanceof Number) {
+                            tid = ((Number) e.getValue()).longValue();
+                        } else if (e.getKey() != null && e.getKey().equalsIgnoreCase("cnt")
+                                && e.getValue() instanceof Number) {
+                            cnt = ((Number) e.getValue()).longValue();
+                        }
+                    }
+                    if (tid != null) {
+                        monthlyCount.put(tid, cnt.intValue());
+                    }
+                }
+            }
+        }
         // 实体转 VO：手机号脱敏；VO 中不含密码字段，从结构上杜绝泄漏
-        IPage<AdminUserVO> vo = p.convert(u -> AdminUserVO.builder()
-                .id(u.getId())
-                .username(u.getUsername())
-                .role(u.getRole())
-                .realName(u.getRealName())
-                .phone(MaskUtil.maskPhone(u.getPhone()))
-                .avatar(u.getAvatar())
-                .status(u.getStatus())
-                .createTime(u.getCreateTime())
-                .build());
+        IPage<AdminUserVO> vo = p.convert(u -> {
+            TutorEntity t = u.getRole() != null && u.getRole() == 2 ? tutorByUser.get(u.getId()) : null;
+            boolean banned = t != null && u.getStatus() != null && u.getStatus() == 0
+                    && u.getFreezeUntil() == null && t.getViolationCount() != null
+                    && t.getViolationCount() >= penaltyProperties.getBanCount();
+            return AdminUserVO.builder()
+                    .id(u.getId())
+                    .username(u.getUsername())
+                    .role(u.getRole())
+                    .realName(u.getRealName())
+                    .phone(MaskUtil.maskPhone(u.getPhone()))
+                    .avatar(u.getAvatar())
+                    .status(u.getStatus())
+                    .createTime(u.getCreateTime())
+                    .monthlyViolationCount(monthlyCount.getOrDefault(u.getId(), 0))
+                    .restrictUntil(t == null ? null : t.getRestrictUntil())
+                    .freezeUntil(u.getFreezeUntil())
+                    .banned(banned)
+                    .build();
+        });
         return ApiResponse.ok(PageResult.of(vo));
     }
 
@@ -191,10 +244,16 @@ public class AdminController {
     @AdminLog(action = "用户状态变更", targetType = "user", target = "#id",
             detail = "#status == 1 ? '启用用户' : '禁用用户'")
     public ApiResponse<Void> changeUserStatus(@PathVariable Long id, @RequestParam Integer status) {
-        UserEntity u = new UserEntity();
-        u.setId(id);
-        u.setStatus(status);
-        userMapper.updateById(u);
+        if (status == null || (status != 0 && status != 1)) {
+            throw new com.tutor.platform.common.BizException(400, "用户状态只能为 0 或 1");
+        }
+        if (status == 1) {
+            // 启用：状态置 1 并清空冻结截止时间
+            userMapper.updateStatusAndFreeze(id, 1, null);
+        } else {
+            // 禁用：只改 status，不写 freeze_until，避免被自动解冻任务误恢复
+            userMapper.updateStatusOnly(id, 0);
+        }
         return ApiResponse.ok();
     }
 

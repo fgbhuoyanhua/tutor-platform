@@ -7,6 +7,7 @@ import type {
   MyStudentVO,
   PageResult,
   RecommendWeights,
+  TutorRankingVO,
   TutorDashboardVO,
   TutorVO,
   TutorDTO,
@@ -19,11 +20,21 @@ export interface TutorQuery {
   priceMin?: number;
   priceMax?: number;
   keyword?: string;
+  /** 城市（精确匹配，空则不过滤） */
+  city?: string;
 }
 
 /** 分页+多条件查询家教（公开） */
 export function pageTutors(params: TutorQuery = {}): Promise<PageResult<TutorVO>> {
   return get<PageResult<TutorVO>>('/tutors', params as Record<string, unknown>);
+}
+
+/** 热门家教榜（公开）：sort=score/orders/favorites，limit 默认 10 上限 50 */
+export function rankingTutors(
+  limit = 10,
+  sort: 'score' | 'orders' | 'favorites' = 'score'
+): Promise<TutorRankingVO[]> {
+  return get<TutorRankingVO[]>('/tutors/ranking', { limit, sort });
 }
 
 /** 家教详情（公开） */

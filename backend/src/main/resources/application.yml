@@ -83,6 +83,20 @@ app:
       ip-limit: 20
       username-limit: 20
       window: 60
+  # 时段候补队列：被通知后 expire-minutes 分钟内未下单则过期并顺延下一位
+  waitlist:
+    enabled: true
+    expire-minutes: 30
+    scan-interval-ms: 60000
+  # 违规阶梯处罚：按自然月累计有效违规次数（3 限制接单 / 5 冻结 / 8 永久封禁）
+  penalty:
+    enabled: true
+    restrict-count: 3
+    freeze-count: 5
+    ban-count: 8
+    restrict-days: 7
+    freeze-days: 7
+    scan-interval-ms: 60000
 
 # 老师超时未确认：分级提醒 → 管理员介入 → 自动关闭
 # 测试时可用命令行参数覆盖为秒级，例如 --order.timeout.t1=10s --order.timeout.scan-interval-ms=2000

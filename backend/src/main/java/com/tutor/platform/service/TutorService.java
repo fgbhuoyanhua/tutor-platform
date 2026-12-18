@@ -18,9 +18,12 @@ public interface TutorService {
 
     void update(Long userId, TutorEntity tutor);
 
-    /** 前台分页查询已上架信息（多条件筛选） */
+    /** 前台分页查询已上架信息（多条件筛选，city 为精确匹配，空则不过滤） */
     IPage<TutorVO> pageList(long page, long size, Long subjectId,
-                            BigDecimal priceMin, BigDecimal priceMax, String keyword);
+                            BigDecimal priceMin, BigDecimal priceMax, String keyword, String city);
+
+    /** 热门家教榜：sort 仅支持 score / orders / favorites；只统计已上架老师，limit 默认 10 上限 50 */
+    List<com.tutor.platform.vo.TutorRankingVO> ranking(Integer limit, String sort);
 
     TutorVO detail(Long id);
 

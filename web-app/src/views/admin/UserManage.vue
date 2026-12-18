@@ -11,11 +11,25 @@
             <el-tag size="small" :type="roleTag(row.role)">{{ roleLabel(row.role) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column label="状态" width="120">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.status === 1 ? 'success' : 'danger'">
-              {{ row.status === 1 ? '正常' : '禁用' }}
-            </el-tag>
+            <el-tag v-if="row.banned" size="small" type="danger" effect="dark">永久封禁</el-tag>
+            <el-tag v-else-if="row.status === 1" size="small" type="success">正常</el-tag>
+            <el-tag v-else-if="row.freezeUntil" size="small" type="warning">冻结中</el-tag>
+            <el-tag v-else size="small" type="danger">禁用</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="本月违规 / 处罚" width="240">
+          <template #default="{ row }">
+            <template v-if="row.role === 2">
+              <el-tag size="small" :type="(row.monthlyViolationCount ?? 0) >= 3 ? 'danger' : 'info'" effect="plain">
+                本月违规 {{ row.monthlyViolationCount ?? 0 }} 次
+              </el-tag>
+              <div v-if="row.restrictUntil" class="penalty-line">限制接单至 {{ formatDateTime(row.restrictUntil) }}</div>
+              <div v-if="row.freezeUntil" class="penalty-line">冻结至 {{ formatDateTime(row.freezeUntil) }}</div>
+              <div v-if="row.banned" class="penalty-line danger">已永久封禁</div>
+            </template>
+            <span v-else class="penalty-line">—</span>
           </template>
         </el-table-column>
         <el-table-column label="注册时间" width="160">
@@ -144,5 +158,14 @@ async function resetPwd(row: UserEntity) {
 .pager {
   margin-top: 12px;
   justify-content: flex-end;
+}
+.penalty-line {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 2px;
+}
+.penalty-line.danger {
+  color: #f56c6c;
+  font-weight: 600;
 }
 </style>

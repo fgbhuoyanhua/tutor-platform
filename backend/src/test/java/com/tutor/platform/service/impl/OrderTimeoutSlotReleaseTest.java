@@ -78,7 +78,8 @@ class OrderTimeoutSlotReleaseTest {
                 mock(MessageService.class),
                 mock(GovernanceService.class),
                 mock(CacheEvictor.class),
-                props);
+                props,
+                mock(com.tutor.platform.service.WaitlistService.class));
     }
 
     @AfterEach

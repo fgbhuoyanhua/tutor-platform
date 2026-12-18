@@ -51,3 +51,11 @@ export function recommendRanked(subjectId: number, limit: number): Promise<UTSJS
   params.set('limit', limit)
   return get('/tutors/recommend-ranked', params)
 }
+
+/** 热门家教榜：sort=score/orders/favorites */
+export function rankingTutors(limit: number, sort: string): Promise<UTSJSONObject> {
+  const params = new Map<string, any>()
+  params.set('limit', limit)
+  params.set('sort', sort)
+  return get('/tutors/ranking', params)
+}

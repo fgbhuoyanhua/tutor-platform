@@ -40,6 +40,14 @@
         <text class="menu-text">课时账单</text>
         <text class="menu-arrow">›</text>
       </view>
+      <view v-if="role == 1" class="menu-item menu-item-gap" @click="goWaitlist">
+        <text class="menu-text">我的候补</text>
+        <text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item menu-item-gap" @click="goAnnouncements">
+        <text class="menu-text">系统公告</text>
+        <text class="menu-arrow">›</text>
+      </view>
       <view v-if="role != 2" class="menu-item menu-item-gap" @click="goComplaint">
         <text class="menu-text">投诉举报</text>
         <text class="menu-arrow">›</text>
@@ -131,6 +139,12 @@ export default {
     },
     goFavorites() {
       uni.navigateTo({ url: '/pages/favorite/list' })
+    },
+    goWaitlist() {
+      uni.navigateTo({ url: '/pages/waitlist/list' })
+    },
+    goAnnouncements() {
+      uni.navigateTo({ url: '/pages/announcement/list' })
     },
     goIncome() {
       uni.navigateTo({ url: '/pages/tutor/income' })

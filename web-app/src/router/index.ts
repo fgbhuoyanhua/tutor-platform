@@ -154,6 +154,24 @@ const router = createRouter({
           meta: { title: '违规记录', roles: [ROLE_ADMIN] },
         },
         {
+          path: 'waitlist',
+          name: 'waitlist',
+          component: () => import('@/views/student/Waitlist.vue'),
+          meta: { title: '我的候补', roles: [1] },
+        },
+        {
+          path: 'announcements',
+          name: 'announcements',
+          component: () => import('@/views/announcement/AnnouncementList.vue'),
+          meta: { title: '系统公告' },
+        },
+        {
+          path: 'admin/announcements',
+          name: 'adminAnnouncements',
+          component: () => import('@/views/admin/AnnouncementManage.vue'),
+          meta: { title: '公告管理', roles: [ROLE_ADMIN] },
+        },
+        {
           path: 'admin/logs',
           name: 'adminLogs',
           component: () => import('@/views/admin/AdminLog.vue'),

@@ -63,7 +63,7 @@ class OrderServiceCreateTest {
                 appointmentMapper, tutorMapper, userMapper, subjectMapper,
                 messageService, rescheduleMapper,
                 mock(StringRedisTemplate.class), new ObjectMapper(),
-                mock(CacheEvictor.class), governanceService);
+                mock(CacheEvictor.class), governanceService, mock(com.tutor.platform.service.WaitlistService.class));
     }
 
     private TutorEntity tutor(long userId, int status) {

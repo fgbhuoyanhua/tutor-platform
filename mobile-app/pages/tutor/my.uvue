@@ -41,6 +41,11 @@
         </view>
 
         <view class="form-row">
+          <text class="label">所在城市</text>
+          <input class="input" v-model="city" placeholder="选填，如：苏州" />
+        </view>
+
+        <view class="form-row">
           <text class="label">时薪(元)</text>
           <input class="input" v-model="price" type="digit" placeholder="1-9999" />
         </view>
@@ -77,6 +82,7 @@ export default {
       status: 0,
       subjectId: 0,
       grade: '',
+      city: '',
       price: '',
       introduce: '',
       subjects: [] as UTSJSONObject[]
@@ -124,6 +130,8 @@ export default {
           this.subjectId = sid == null ? 0 : (sid as number)
           const g = d['grade']
           this.grade = g == null ? '' : (g as string)
+          const c = d['city']
+          this.city = c == null ? '' : (c as string)
           const p = d['price']
           this.price = p == null ? '' : ('' + p)
           const intro = d['introduce']
@@ -158,11 +166,16 @@ export default {
         uni.showToast({ title: '简介不能超过2000字', icon: 'none' })
         return
       }
+      if (this.city.trim().length > 50) {
+        uni.showToast({ title: '所在城市不能超过50字', icon: 'none' })
+        return
+      }
       this.saving = true
       try {
         const m = new Map<string, any>()
         m.set('subjectId', this.subjectId)
         m.set('grade', this.grade.trim())
+        m.set('city', this.city.trim())
         m.set('price', priceNum)
         m.set('introduce', this.introduce.trim())
         if (this.tutorId == 0) {

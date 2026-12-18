@@ -65,6 +65,16 @@
     </view>
 
     <template v-if="role != 2">
+    <view v-if="announcements.length > 0" class="notice-panel" @click="goAnnouncements">
+      <view class="notice-head">
+        <text class="notice-head-title">📢 系统公告</text>
+        <text class="notice-more">查看全部 ›</text>
+      </view>
+      <view v-for="(a: UTSJSONObject, i: number) in announcements" :key="i" class="notice-row">
+        <text v-if="isPinned(a)" class="notice-pin">置顶</text>
+        <text class="notice-title">{{ a['title'] }}</text>
+      </view>
+    </view>
     <view class="quick-grid student-quick">
       <view class="quick-item" @click="goStudentCalendar">
         <text class="quick-icon">📅</text>
@@ -77,6 +87,10 @@
       <view class="quick-item" @click="goFavorites">
         <text class="quick-icon">❤️</text>
         <text class="quick-label">我的收藏</text>
+      </view>
+      <view class="quick-item" @click="goWaitlist">
+        <text class="quick-icon">⏳</text>
+        <text class="quick-label">我的候补</text>
       </view>
       <view class="quick-item" @click="goComplaint">
         <text class="quick-icon">⚠️</text>
@@ -99,6 +113,12 @@
       </view>
     </scroll-view>
 
+    <view class="city-row">
+      <input class="city-input" v-model="cityKeyword" placeholder="按城市筛选，如：苏州" />
+      <text class="city-btn" @click="load()">筛选</text>
+      <text class="city-btn city-btn-clear" @click="clearCity">清空</text>
+    </view>
+
     <view class="fav-toggle" @click="toggleFav">
       <text :class="['checkbox', onlyFav ? 'checkbox-on' : '']">{{ onlyFav ? '☑' : '☐' }}</text>
       <text class="fav-label">只看我的收藏</text>
@@ -106,6 +126,22 @@
 
     <view class="rec-btn" @click="loadRecommend">
       <text class="rec-btn-text">🤖 智能推荐老师</text>
+    </view>
+
+    <view class="panel ranking-panel">
+      <view class="panel-head">
+        <text class="panel-title">🏆 热门家教榜</text>
+        <text class="panel-count" @click="loadRanking">刷新</text>
+      </view>
+      <text v-if="rankings.length == 0" class="panel-empty">暂无上榜老师</text>
+      <view v-for="(r: UTSJSONObject, i: number) in rankings" :key="i" class="rank-row" @click="goRankDetail(r)">
+        <text class="rank-no">{{ i + 1 }}</text>
+        <view class="rank-info">
+          <text class="rank-name">{{ r['name'] }} · {{ r['subjectName'] }}</text>
+          <text class="rank-sub">评分 ★{{ r['rating'] }} · 完课 {{ r['completedOrders'] }} · 收藏 {{ r['favoriteCount'] }}</text>
+        </view>
+        <text class="rank-price">¥{{ r['price'] }}</text>
+      </view>
     </view>
 
     <view v-for="(t: UTSJSONObject, i: number) in list" :key="i" class="card tutor-card" @click="goDetail(t)">
@@ -119,6 +155,8 @@
             <!-- 徽标用 computed 函数拼字符串：UVUE 的 v-if 里做类型强转容易踩坑（2026-11-25 实测 v-if 恒为假） -->
             <text v-if="certTag(t) != ''" class="tag tag-cert">{{ certTag(t) }}</text>
             <text v-if="creditTag(t) != ''" class="tag tag-credit">{{ creditTag(t) }}</text>
+            <text v-if="cityTag(t) != ''" class="tag">{{ cityTag(t) }}</text>
+            <text v-if="restrictTag(t) != ''" class="tag tag-restrict">{{ restrictTag(t) }}</text>
             <text class="tag">{{ t['grade'] }}</text>
           </view>
           <text v-if="schoolLine(t) != ''" class="school">{{ schoolLine(t) }}</text>
@@ -137,7 +175,8 @@
 </template>
 
 <script lang="uts">
-import { pageTutors, recommendRanked } from '../../api/tutor'
+import { pageTutors, recommendRanked, rankingTutors } from '../../api/tutor'
+import { pageAnnouncements } from '../../api/waitlist'
 import { listSubjects } from '../../api/subject'
 import { listFavorites } from '../../api/favorite'
 import { pageOrders } from '../../api/order'
@@ -153,7 +192,10 @@ export default {
       loading: false,
       onlyFav: false,
       role: 0,
-      allOrders: [] as UTSJSONObject[]
+      allOrders: [] as UTSJSONObject[],
+      announcements: [] as UTSJSONObject[],
+      rankings: [] as UTSJSONObject[],
+      cityKeyword: ''
     }
   },
   computed: {
@@ -199,6 +241,8 @@ export default {
       return
     }
     this.load()
+    this.loadAnnouncements()
+    this.loadRanking()
   },
   methods: {
     avatarUrl(path: string): string {
@@ -221,6 +265,43 @@ export default {
       if (s == null || s == '') return ''
       const m = t['major']
       return m == null || m == '' ? (s as string) : (s as string) + ' · ' + (m as string)
+    },
+    cityTag(t: UTSJSONObject): string {
+      const c = t['city']
+      return c == null || c == '' ? '' : (c as string)
+    },
+    restrictTag(t: UTSJSONObject): string {
+      const r = t['restricted']
+      return r != null && (r as boolean) ? '限制接单中' : ''
+    },
+    isPinned(a: UTSJSONObject): boolean {
+      const p = a['pinned']
+      return p != null && (p as number) == 1
+    },
+    async loadAnnouncements() {
+      try {
+        const res = await pageAnnouncements(1, 3)
+        this.announcements = res['records'] as UTSJSONObject[]
+      } catch (e) {}
+    },
+    async loadRanking() {
+      try {
+        const res = await rankingTutors(5, 'score')
+        this.rankings = res['list'] as UTSJSONObject[]
+      } catch (e) {}
+    },
+    clearCity() {
+      this.cityKeyword = ''
+      this.load()
+    },
+    goWaitlist() {
+      uni.navigateTo({ url: '/pages/waitlist/list' })
+    },
+    goAnnouncements() {
+      uni.navigateTo({ url: '/pages/announcement/list' })
+    },
+    goRankDetail(r: UTSJSONObject) {
+      uni.navigateTo({ url: '/pages/tutor/detail?id=' + (r['tutorId'] as number) })
     },
     async loadOrders() {
       try {
@@ -251,6 +332,9 @@ export default {
           params.set('size', 20)
           if (this.subjectId != 0) {
             params.set('subjectId', this.subjectId)
+          }
+          if (this.cityKeyword.trim() != '') {
+            params.set('city', this.cityKeyword.trim())
           }
           const res = await pageTutors(params)
           this.list = res['records'] as UTSJSONObject[]
@@ -574,5 +658,111 @@ export default {
   color: #909399;
   padding: 120rpx 0;
   font-size: 28rpx;
+}
+.notice-panel {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin: 20rpx 20rpx 0;
+}
+.notice-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+.notice-head-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.notice-more {
+  font-size: 24rpx;
+  color: #4f6ef7;
+}
+.notice-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 8rpx 0;
+}
+.notice-pin {
+  font-size: 20rpx;
+  color: #ffffff;
+  background: #f56c6c;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  margin-right: 10rpx;
+}
+.notice-title {
+  font-size: 26rpx;
+  color: #303133;
+}
+.city-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 16rpx 20rpx;
+  background: #ffffff;
+}
+.city-input {
+  flex: 1;
+  height: 64rpx;
+  background: #f0f2f5;
+  border-radius: 32rpx;
+  padding: 0 24rpx;
+  font-size: 26rpx;
+}
+.city-btn {
+  font-size: 26rpx;
+  color: #ffffff;
+  background: #4f6ef7;
+  padding: 12rpx 24rpx;
+  border-radius: 32rpx;
+  margin-left: 12rpx;
+}
+.city-btn-clear {
+  color: #606266;
+  background: #f0f2f5;
+}
+.ranking-panel {
+  margin: 20rpx;
+}
+.rank-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 16rpx 0;
+  border-bottom-width: 1px;
+  border-bottom-color: #f5f7fa;
+}
+.rank-no {
+  width: 48rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #e6a23c;
+}
+.rank-info {
+  flex: 1;
+}
+.rank-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.rank-sub {
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 4rpx;
+}
+.rank-price {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #f56c6c;
+}
+.tag-restrict {
+  color: #f56c6c;
+  background: #fef0f0;
 }
 </style>

@@ -19,6 +19,7 @@ import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.MessageService;
 import com.tutor.platform.service.TutorService;
+import com.tutor.platform.vo.TutorRankingVO;
 import com.tutor.platform.vo.TutorVO;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -61,6 +62,11 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public Long publish(Long userId, TutorEntity tutor) {
         validateTutor(tutor);
+        if (tutor.getCity() != null) {
+            tutor.setCity(tutor.getCity().trim());
+        } else {
+            tutor.setCity("");
+        }
         tutor.setId(null);
         tutor.setUserId(userId);
         tutor.setRating(new BigDecimal("5.00"));
@@ -79,6 +85,9 @@ public class TutorServiceImpl implements TutorService {
             throw new BizException(403, "无权操作该家教信息");
         }
         validateTutor(tutor);
+        if (tutor.getCity() != null) {
+            tutor.setCity(tutor.getCity().trim());
+        }
         tutor.setUserId(userId);
         // 编辑后重新进入待审核
         tutor.setStatus(0);
@@ -104,6 +113,9 @@ public class TutorServiceImpl implements TutorService {
         if (tutor.getIntroduce() != null && tutor.getIntroduce().length() > 2000) {
             throw new BizException(400, "个人简介不能超过2000字");
         }
+        if (tutor.getCity() != null && tutor.getCity().trim().length() > 50) {
+            throw new BizException(400, "所在城市不能超过50字");
+        }
     }
 
     /**
@@ -122,10 +134,11 @@ public class TutorServiceImpl implements TutorService {
      */
     @Override
     public IPage<TutorVO> pageList(long page, long size, Long subjectId,
-                                   BigDecimal priceMin, BigDecimal priceMax, String keyword) {
-        // 生成缓存Key
-        String cacheKey = String.format("tutor:list:%d:%d:%s:%s:%s:%s",
-            page, size, subjectId, priceMin, priceMax, keyword);
+                                   BigDecimal priceMin, BigDecimal priceMax, String keyword, String city) {
+        // 缓存 Key 必须包含 city：否则按城市筛选会命中"全部城市"的缓存结果导致数据串库
+        String cityKey = city == null ? "" : city.trim();
+        String cacheKey = String.format("tutor:list:%d:%d:%s:%s:%s:%s:%s",
+            page, size, subjectId, priceMin, priceMax, keyword, cityKey);
 
         // 先查缓存：把分页结果转成纯数据对象再序列化，避免直接缓存 IPage 实现类
         try {
@@ -147,6 +160,7 @@ public class TutorServiceImpl implements TutorService {
            .ge(priceMin != null, TutorEntity::getPrice, priceMin)
            .le(priceMax != null, TutorEntity::getPrice, priceMax)
            .like(StringUtils.hasText(keyword), TutorEntity::getIntroduce, keyword)
+           .eq(StringUtils.hasText(cityKey), TutorEntity::getCity, cityKey)
            .orderByDesc(TutorEntity::getRating);
 
         IPage<TutorEntity> p = tutorMapper.selectPage(
@@ -342,6 +356,17 @@ public class TutorServiceImpl implements TutorService {
         return m;
     }
 
+    @Override
+    public List<TutorRankingVO> ranking(Integer limit, String sort) {
+        String s = sort == null || sort.isBlank() ? "score" : sort.trim().toLowerCase();
+        if (!"score".equals(s) && !"orders".equals(s) && !"favorites".equals(s)) {
+            throw new BizException(400, "排序方式仅支持 score、orders、favorites");
+        }
+        int lim = limit == null || limit <= 0 ? 10 : Math.min(limit, 50);
+        List<TutorRankingVO> list = tutorMapper.selectRanking(lim, s);
+        return list == null ? Collections.emptyList() : list;
+    }
+
     /** 提取家教记录中的老师 user.id 列表（去重） */
     private List<Long> userIds(List<TutorEntity> records) {
         return records.stream()
@@ -416,6 +441,8 @@ public class TutorServiceImpl implements TutorService {
                 .creditLevel(CreditRules.levelName(credit))
                 .creditLevelLabel(CreditRules.levelLabel(credit))
                 .violationCount(t.getViolationCount() == null ? 0 : t.getViolationCount())
+                .city(t.getCity() == null ? "" : t.getCity())
+                .restricted(t.getRestrictUntil() != null && t.getRestrictUntil().isAfter(LocalDateTime.now()))
                 .createTime(t.getCreateTime())
                 .build();
     }

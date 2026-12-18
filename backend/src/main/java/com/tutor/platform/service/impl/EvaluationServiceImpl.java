@@ -16,6 +16,7 @@ import com.tutor.platform.mapper.EvaluationMapper;
 import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.EvaluationService;
+import com.tutor.platform.service.GovernanceService;
 import com.tutor.platform.service.MessageService;
 import com.tutor.platform.vo.EvaluationVO;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     private final UserMapper userMapper;
     private final MessageService messageService;
     private final CacheEvictor cacheEvictor;
+    private final GovernanceService governanceService;
 
     @Override
     @Transactional
@@ -73,6 +75,11 @@ public class EvaluationServiceImpl implements EvaluationService {
         }
         // 实时重算该老师全部家教信息的综合评分
         tutorMapper.updateRatingByUserId(order.getTutorId());
+        // 低分差评（score <= 2）记一条 type=4 违规并计入当月违规次数，触发处罚阶梯评估
+        if (dto.getScore() != null && dto.getScore() <= 2) {
+            governanceService.recordViolation(order.getTutorId(), 4, "evaluation", e.getId(), 0,
+                    "学生低分评价（" + dto.getScore() + " 分）", null);
+        }
         // 站内消息通知老师
         messageService.send(studentId, order.getTutorId(), 3,
                 "学生给您的授课打了" + dto.getScore() + "分" +

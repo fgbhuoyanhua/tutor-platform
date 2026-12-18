@@ -1,0 +1,162 @@
+<template>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+    <view class="tip-card">
+      <text class="tip-text">仅当该时段已被占用时可候补；时段释放后按排队顺序通知，收到通知后请在 30 分钟内下单。</text>
+    </view>
+    <view v-for="(w: UTSJSONObject, i: number) in list" :key="i" class="card">
+      <view class="row-head">
+        <text class="tutor-name">{{ w['tutorName'] }} · {{ w['subjectName'] }}</text>
+        <text class="status">{{ w['statusLabel'] }}</text>
+      </view>
+      <text class="slot">{{ w['appointDate'] }} {{ w['timeSlot'] }}</text>
+      <text v-if="w['notifiedAt'] != null" class="time">通知时间：{{ w['notifiedAt'] }}</text>
+      <text v-if="w['expireTime'] != null" class="time">截止时间：{{ w['expireTime'] }}</text>
+      <view class="actions">
+        <button v-if="statusNum(w) == 1" class="btn btn-primary" @click="goTutor(w)">去下单</button>
+        <button v-if="canCancel(w)" class="btn btn-outline" @click="doCancel(w)">取消候补</button>
+      </view>
+    </view>
+    <text v-if="!loading && list.length == 0" class="empty">还没有候补记录</text>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import { myWaitlist, cancelWaitlist } from '../../api/waitlist'
+
+export default {
+  data() {
+    return {
+      list: [] as UTSJSONObject[],
+      loading: false
+    }
+  },
+  onShow() {
+    this.load()
+  },
+  methods: {
+    statusNum(w: UTSJSONObject): number {
+      const s = w['status']
+      return s == null ? -1 : (s as number)
+    },
+    canCancel(w: UTSJSONObject): boolean {
+      const s = this.statusNum(w)
+      return s == 0 || s == 1
+    },
+    async load() {
+      this.loading = true
+      try {
+        const res = await myWaitlist()
+        this.list = res['list'] as UTSJSONObject[]
+      } catch (e) {
+        uni.showToast({ title: '加载失败', icon: 'none' })
+      } finally {
+        this.loading = false
+      }
+    },
+    goTutor(w: UTSJSONObject) {
+      const tid = w['tutorId']
+      if (tid != null) {
+        uni.navigateTo({ url: '/pages/tutor/detail?id=' + (tid as number) })
+      }
+    },
+    doCancel(w: UTSJSONObject) {
+      uni.showModal({
+        title: '取消候补',
+        content: '确认取消这条候补？',
+        success: (r) => {
+          if (r.confirm) {
+            this.cancelReq(w['id'] as number)
+          }
+        }
+      })
+    },
+    async cancelReq(id: number) {
+      try {
+        await cancelWaitlist(id)
+        uni.showToast({ title: '已取消', icon: 'success' })
+        this.load()
+      } catch (e) {
+        const err = e as Error
+        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+      }
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  background: #f5f7fa;
+  padding: 20rpx;
+  padding-bottom: 120rpx;
+}
+.tip-card {
+  background: #fff7e6;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  margin-bottom: 20rpx;
+}
+.tip-text {
+  font-size: 24rpx;
+  color: #b88230;
+}
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 28rpx;
+  margin-bottom: 20rpx;
+}
+.row-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.tutor-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.status {
+  font-size: 24rpx;
+  color: #4f6ef7;
+}
+.slot {
+  font-size: 28rpx;
+  color: #303133;
+  margin-top: 12rpx;
+}
+.time {
+  font-size: 24rpx;
+  color: #909399;
+  margin-top: 8rpx;
+}
+.actions {
+  display: flex;
+  flex-direction: row;
+  margin-top: 20rpx;
+}
+.btn {
+  flex: 1;
+  height: 68rpx;
+  line-height: 68rpx;
+  font-size: 26rpx;
+  border-radius: 12rpx;
+  margin-right: 16rpx;
+}
+.btn-primary {
+  background: #4f6ef7;
+  color: #ffffff;
+}
+.btn-outline {
+  background: #ffffff;
+  color: #f56c6c;
+  border: 1px solid #f56c6c;
+}
+.empty {
+  text-align: center;
+  color: #909399;
+  padding: 120rpx 0;
+  font-size: 28rpx;
+}
+</style>

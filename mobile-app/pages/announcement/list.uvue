@@ -1,0 +1,99 @@
+<template>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+    <view v-for="(a: UTSJSONObject, i: number) in list" :key="i" class="card" @click="goDetail(a)">
+      <view class="head">
+        <text v-if="pinned(a)" class="pin">置顶</text>
+        <text class="title">{{ a['title'] }}</text>
+      </view>
+      <text class="preview">{{ a['content'] }}</text>
+      <text class="time">{{ a['createTime'] }}</text>
+    </view>
+    <text v-if="!loading && list.length == 0" class="empty">暂无公告</text>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import { pageAnnouncements } from '../../api/waitlist'
+
+export default {
+  data() {
+    return {
+      list: [] as UTSJSONObject[],
+      loading: false
+    }
+  },
+  onShow() {
+    this.load()
+  },
+  methods: {
+    pinned(a: UTSJSONObject): boolean {
+      const p = a['pinned']
+      return p != null && (p as number) == 1
+    },
+    async load() {
+      this.loading = true
+      try {
+        const res = await pageAnnouncements(1, 50)
+        this.list = res['records'] as UTSJSONObject[]
+      } catch (e) {
+        uni.showToast({ title: '加载失败', icon: 'none' })
+      } finally {
+        this.loading = false
+      }
+    },
+    goDetail(a: UTSJSONObject) {
+      uni.navigateTo({ url: '/pages/announcement/detail?id=' + (a['id'] as number) })
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  background: #f5f7fa;
+  padding: 20rpx;
+  padding-bottom: 120rpx;
+}
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 28rpx;
+  margin-bottom: 20rpx;
+}
+.head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.pin {
+  font-size: 20rpx;
+  color: #ffffff;
+  background: #f56c6c;
+  padding: 2rpx 12rpx;
+  border-radius: 6rpx;
+  margin-right: 12rpx;
+}
+.title {
+  flex: 1;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.preview {
+  display: block;
+  font-size: 26rpx;
+  color: #6b7280;
+  margin-top: 12rpx;
+}
+.time {
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 10rpx;
+}
+.empty {
+  text-align: center;
+  color: #909399;
+  padding: 120rpx 0;
+  font-size: 28rpx;
+}
+</style>

@@ -23,6 +23,7 @@ import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.GovernanceService;
 import com.tutor.platform.service.MessageService;
+import com.tutor.platform.service.WaitlistService;
 import com.tutor.platform.service.OrderService;
 import com.tutor.platform.vo.IncomeVO;
 import com.tutor.platform.vo.MyStudentVO;
@@ -69,6 +70,7 @@ public class OrderServiceImpl implements OrderService {
     private final ObjectMapper objectMapper;
     private final CacheEvictor cacheEvictor;
     private final GovernanceService governanceService;
+    private final WaitlistService waitlistService;
 
     @Override
     @Transactional
@@ -85,6 +87,12 @@ public class OrderServiceImpl implements OrderService {
         if (!CreditRules.isBookable(credit)) {
             throw new BizException(403, "该老师信用分受限（当前 " + credit + " 分，低于 "
                     + CreditRules.MIN_BOOKABLE_SCORE + " 分），暂不可预约");
+        }
+        // 违规处罚：限制接单期内不可被预约（时间到点自动失效，无需定时任务清理）
+        if (tutor.getRestrictUntil() != null && tutor.getRestrictUntil().isAfter(LocalDateTime.now())) {
+            String until = tutor.getRestrictUntil()
+                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            throw new BizException(400, "老师因违规被限制接单至 " + until + "，暂不可预约");
         }
         // 时段冲突校验：同一老师同一日期同一时间段仅允许一个有效预约
         if (appointmentMapper.countConflict(tutor.getUserId(), dto.getAppointDate(), dto.getTimeSlot()) > 0) {
@@ -125,6 +133,12 @@ public class OrderServiceImpl implements OrderService {
                 }
                 throw new BizException(400, "下单过于频繁，请稍后重试");
             }
+        }
+        // 候补转化：若学生此前对该时段处于候补队列（等待中/已通知），下单成功即标为已转化
+        try {
+            waitlistService.onOrderCreated(studentId, tutor.getUserId(), dto.getAppointDate(), dto.getTimeSlot());
+        } catch (Exception e) {
+            log.warn("[候补队列] 下单转化标记失败（不影响下单）: {}", e.getMessage());
         }
         // 下单后站内消息通知老师
         messageService.send(studentId, tutor.getUserId(), 1,
@@ -246,6 +260,14 @@ public class OrderServiceImpl implements OrderService {
         }
         // 状态变更会改变老师看板的收入、完成数与状态分布，主动失效而不等过期
         cacheEvictor.evictDashboard(order.getTutorId());
+        // 取消 / 拒绝 / 完成都会释放时段：若候补队列有人在等且时段已空闲，通知队首
+        if ("cancel".equals(action) || "reject".equals(action) || "finish".equals(action)) {
+            try {
+                waitlistService.onSlotReleased(order.getTutorId(), order.getAppointDate(), order.getTimeSlot());
+            } catch (Exception e) {
+                log.warn("[候补队列] 订单流转后释放时段通知失败: {}", e.getMessage());
+            }
+        }
     }
 
     @Override

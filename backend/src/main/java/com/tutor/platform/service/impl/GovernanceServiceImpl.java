@@ -22,6 +22,7 @@ import com.tutor.platform.mapper.TutorViolationMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.GovernanceService;
 import com.tutor.platform.service.MessageService;
+import com.tutor.platform.service.PenaltyService;
 import com.tutor.platform.vo.BillItemVO;
 import com.tutor.platform.vo.BillVO;
 import com.tutor.platform.vo.ComplaintVO;
@@ -85,6 +86,7 @@ public class GovernanceServiceImpl implements GovernanceService {
     private final TutorViolationMapper violationMapper;
     private final MessageService messageService;
     private final CacheEvictor cacheEvictor;
+    private final PenaltyService penaltyService;
 
     @Value("${app.upload.dir}")
     private String uploadDir;
@@ -307,6 +309,7 @@ public class GovernanceServiceImpl implements GovernanceService {
             v.setCreateTime(LocalDateTime.now());
             violationMapper.insert(v);
             addCredit(c.getTutorId(), -d, 1);
+            penaltyService.evaluate(c.getTutorId(), LocalDateTime.now());
         }
 
         // 双方站内通知（系统消息 fromId=0，type=3）
@@ -394,6 +397,8 @@ public class GovernanceServiceImpl implements GovernanceService {
         violationMapper.insert(v);
         // deduct=0 时只增加违规次数（违规警告），不扣信用分
         addCredit(tutorUserId, -d, 1);
+        // 每次新增违规都评估自然月处罚阶梯（3 限制接单 / 5 冻结 / 8 封禁）
+        penaltyService.evaluate(tutorUserId, LocalDateTime.now());
         // 老师端收到系统通知，知道被记了一次警告
         safeSend(tutorUserId, reason == null ? "你被记录一次违规警告" : reason);
     }
@@ -424,6 +429,7 @@ public class GovernanceServiceImpl implements GovernanceService {
             case 1: return "投诉成立";
             case 2: return "超时未确认";
             case 3: return "频繁拒绝";
+            case 4: return "低分评价";
             default: return "其他";
         }
     }
