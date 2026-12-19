@@ -1,0 +1,148 @@
+{
+  "task": "小程序老师详情页「点击加入候补」UI 点击验证",
+  "startedAt": "2026-12-19T11:14:51.628Z",
+  "steps": [
+    {
+      "step": "tap slot 10:00-12:00",
+      "selected": true,
+      "slotState": [
+        [
+          "08:00-10:00",
+          ""
+        ],
+        [
+          "09:00-11:00",
+          ""
+        ],
+        [
+          "10:00-12:00",
+          "active"
+        ],
+        [
+          "14:00-16:00",
+          ""
+        ],
+        [
+          "15:00-17:00",
+          ""
+        ],
+        [
+          "16:00-18:00",
+          ""
+        ],
+        [
+          "19:00-21:00",
+          ""
+        ]
+      ]
+    },
+    {
+      "step": "picker trigger change 2026-12-30",
+      "dateOk": true,
+      "pickerText": "2026-12-30",
+      "appointDate": "2026-12-30"
+    },
+    {
+      "step": "tap .btn-wait",
+      "tapAt": "2026-12-19T11:15:00.074Z",
+      "afterTap250ms": {
+        "waitSubmitting": false,
+        "appointDate": "2026-12-30"
+      }
+    }
+  ],
+  "ok": true,
+  "error": null,
+  "student": {
+    "userId": 4,
+    "username": "student01",
+    "role": 1
+  },
+  "waitlistBefore": {
+    "code": 200,
+    "message": "success",
+    "data": []
+  },
+  "detailLoaded": {
+    "tutorName": "王老师",
+    "loading": false,
+    "hasTutor": true,
+    "roleCardVisible": true
+  },
+  "button": {
+    "text": "加入候补",
+    "offset": {
+      "left": 23.99839973449707,
+      "top": 565.5769653320312
+    },
+    "size": {
+      "width": 332.2596435546875,
+      "height": 41.00160598754883
+    }
+  },
+  "scrollView": {
+    "offset": {
+      "left": 0,
+      "top": 0
+    },
+    "size": {
+      "width": 390.2564392089844,
+      "height": 753.3333740234375
+    },
+    "scrollTop": 0
+  },
+  "filledState": {
+    "appointDate": "2026-12-30",
+    "pickerText": "2026-12-30",
+    "waitSubmitting": false,
+    "btnClass": "加入候补"
+  },
+  "afterTap": {
+    "routes": [
+      "pages/tutor/detail",
+      "pages/waitlist/list"
+    ],
+    "currentPage": "pages/waitlist/list"
+  },
+  "waitlistPageTexts": [
+    "仅当该时段已被占用时可候补；时段释放后按排队顺序通知，收到通知后请在 30 分钟内下单。",
+    "王老师 · 数学",
+    "等待中",
+    "2026-12-30 10:00-12:00"
+  ],
+  "waitlistAfter": {
+    "code": 200,
+    "message": "success",
+    "data": [
+      {
+        "id": 9,
+        "tutorId": 1,
+        "tutorUserId": 2,
+        "tutorName": "王老师",
+        "subjectName": "数学",
+        "appointDate": "2026-12-30",
+        "timeSlot": "10:00-12:00",
+        "status": 0,
+        "statusLabel": "等待中",
+        "createTime": "2026-12-19T19:15:00",
+        "notifiedAt": null,
+        "expireTime": null
+      }
+    ]
+  },
+  "newRecord": true,
+  "endedAt": "2026-12-19T11:15:05.756Z",
+  "logs": [
+    "student01 login ok, uid= 4 role= 1",
+    "waitlist before click = {\"code\":200,\"message\":\"success\",\"data\":[]}",
+    "detail loaded: tutorName= 王老师 hasTutor= true",
+    "slot tap -> selected= true",
+    "picker change -> C= 2026-12-30 E= 2026-12-30 dateOk= true",
+    "button= {\"text\":\"加入候补\",\"offset\":{\"left\":23.99839973449707,\"top\":565.5769653320312},\"size\":{\"width\":332.2596435546875,\"height\":41.00160598754883}} scrollView= {\"offset\":{\"left\":0,\"top\":0},\"size\":{\"width\":390.2564392089844,\"height\":753.3333740234375},\"scrollTop\":0}",
+    "tapped .btn-wait at 2026-12-19T11:15:00.074Z",
+    "after tap: routes= [\"pages/tutor/detail\",\"pages/waitlist/list\"] current= pages/waitlist/list",
+    "waitlist page texts= [\"仅当该时段已被占用时可候补；时段释放后按排队顺序通知，收到通知后请在 30 分钟内下单。\",\"王老师 · 数学\",\"等待中\",\"2026-12-30 10:00-12:00\"]",
+    "waitlist after click = {\"code\":200,\"message\":\"success\",\"data\":[{\"id\":9,\"tutorId\":1,\"tutorUserId\":2,\"tutorName\":\"王老师\",\"subjectName\":\"数学\",\"appointDate\":\"2026-12-30\",\"timeSlot\":\"10:00-12:00\",\"status\":0,\"statusLabel\":\"等待中\",\"createTime\":\"2026-12-19T19:15:00\",\"notifiedAt\":null,\"expireTime\":null}]}"
+  ],
+  "consoleEvents": []
+}
