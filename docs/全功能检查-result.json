@@ -1,0 +1,642 @@
+{
+ "meta": {
+  "name": "家教服务预约平台 · 全功能检查",
+  "date": "2026-12-18",
+  "project": "E:\\毕业设计\\project",
+  "git_head": "9f6b61906831037da480e21e623ce48f46a674fa",
+  "summary": {
+   "total": 78,
+   "PASS": 76,
+   "FAIL": 1,
+   "部分通过": 1,
+   "未验证": 0
+  },
+  "note": "核心功能 62 项（4.1–4.4 S/T/A/X/Y）+ 过程与页面级附加项 16 项（L2-API/L2-ERR/L2-LOG/W01-W05/MP01-MP08）共 78 项；另有未验证/未重跑子项见任务报告第 6 节"
+ },
+ "items": [
+  {
+   "id": "S01",
+   "name": "注册",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】GET /api/auth/code → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；日志出现验证码打印=True；POST /api/auth/register → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；DB={'id': 128, 'role': 1, 'status': 1}\n【PASS】role=3 → HTTP 400 body={\"code\":400,\"message\":\"注册角色仅支持学生(1)或老师(2)\",\"data\":null}；错误验证码 → HTTP 400 body={\"code\":400,\"message\":\"演示模式验证码固定为 123456\",\"data\":null}；非法手机号 → HTTP 400 body={\"code\":400,\"message\":\"手机号格式不正确\",\"data\":null}",
+   "note": "mock 验证码固定 123456，只打印后端日志"
+  },
+  {
+   "id": "S02",
+   "name": "登录",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】POST /api/auth/login(student) → HTTP 200 code=200 role=1 token_len=158\n【PASS】错误密码 21 连击：1-4=[(400, '用户名或密码错误，还可尝试4次'), (400, '用户名或密码错误，还可尝试3次'), (400, '用户名或密码错误，还可尝试2次'), (400, '用户名或密码错误，还可尝试1次')]；5=(400, '用户名或密码错误，账号已锁定，请15分钟后再试')；6-20=全部 429 且含「账号已锁定」=True；21=(429, '请求过于频繁，请稍后再试')",
+   "note": "用临时账号 fc_lock_1218 测试，未动演示账号；测后已清 Redis 登录限流 key"
+  },
+  {
+   "id": "S03",
+   "name": "找家教列表",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】GET /api/tutors?page=1&size=10 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":4,\"page\":1,\"size\":10,\"records\":[{\"id\":598,\"userId\":125,\"tutorName\":\"全功能检查老师甲\",\"avatar\":null,\"subjectId\":1,\"subje...；records id=[598, 599, 2, 1]，全部 status=1（total=4）\n【PASS】subjectId=2→1条(['王老师'])；priceMin=120→[('全功能检查老师乙', 130.0), ('李老师', 150.0), ('王老师', 120.0)]；priceMax=110→[('全功能检查老师甲', 100.0)]；keyword=语文→1条；组合(subjectId=3&priceMin=100&priceMax=150&keyword=英语)→[('全功能检查老师乙', 130.0, '英语')]",
+   "note": "接口仅支持 subjectId/priceMin/priceMax/keyword 筛选，keyword 只模糊匹配 introduce；无独立学段参数（Web 学段筛选见阶段 7）"
+  },
+  {
+   "id": "S04",
+   "name": "智能推荐",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "recommend(subjectId=2,priceMax=200,limit=3)→[('王老师', None)]；recommend-ranked(limit=10)→[('王老师', 0.83, '已认证教师 · 信用 90'), ('李老师', 0.57, '好评 4.9 · 信用 100'), ('全功能检查老师甲', 0.45, '好评 5.0 · 信用 100'), ('全功能检查老师乙', 0.45, '好评 5.0 · 信用 100')]；recommend-weights→{'cert': 0.35, 'rating': 0.25, 'finish': 0.2, 'credit': 0.2}",
+   "note": "recommend 接口本身不带 score；recommend-ranked 每条带 recommendScore 与 recommendReason 且降序"
+  },
+  {
+   "id": "S05",
+   "name": "家教详情",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/tutors/1 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"id\":1,\"userId\":2,\"tutorName\":\"王老师\",\"avatar\":\"/api/users/avatar/2/437598b9c9a947...；关键字段 tutorName=王老师 school=苏州大学 certStatus=2 creditScore=90 evaluateCount=5；GET /api/evaluations/tutor/2 → 5 条；GET /api/tutors/999999 → HTTP 400 body={\"code\":400,\"message\":\"家教信息不存在或未上架\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "S06",
+   "name": "收藏",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "POST /api/favorites/1 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；GET /api/favorites → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":[{\"id\":1,\"userId\":2,\"tutorName\":\"王老师\",\"avatar\":\"/api/users/avatar/2/437598b9c9a9474484941410029e85fa.png\",\"subjectId\":2,\"subjectName\":\"数学\",\"grade\":\"初中/高中\",\"price...；DELETE → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；再次 GET → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":[]}",
+   "note": ""
+  },
+  {
+   "id": "S07",
+   "name": "下单预约",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】POST /api/appointments → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":1303}；DB status=0 total_price=100.00；我的订单含 id=1303 statusName=待确认；老师收到 type=1 通知「您有新的预约订单，订单号：20261218165445786119，预约时间：2027-06-01 08:00-10:00」\n【PASS】同时段冲突→HTTP 400 body={\"code\":400,\"message\":\"该时段已被预约，请选择其他时段\",\"data\":null}；学生同时段冲突→HTTP 400 body={\"code\":400,\"message\":\"你在这个时段已有其他课程，请选择其他时间\",\"data\":null}；过去日期→HTTP 400 body={\"code\":400,\"message\":\"预约日期不能早于今天\",\"data\":null}；不存在老师→HTTP 400 body={\"code\":400,\"message\":\"家教信息不存在或未上架\",\"data\":null}\n【PASS】临时老师 credit_score=59 时下单 → HTTP 403 body={\"code\":403,\"message\":\"该老师信用分受限（当前 59 分，低于 60 分），暂不可预约\",\"data\":null}（测后已还原 100）\n【PASS】下单限流 20/60s：前 20 次=[400]，第 21 次=(429, '请求过于频繁，请稍后再试')",
+   "note": ""
+  },
+  {
+   "id": "S08",
+   "name": "取消预约（退课）",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "学生取消待确认订单 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}，DB status=4 cancel_reason=student，老师收到 type=2「学生取消了预约，订单号：20261218165445786119」；老师调 cancel → HTTP 403 body={\"code\":403,\"message\":\"无权限访问\",\"data\":null}；已确认订单再取消 → HTTP 400 body={\"code\":400,\"message\":\"仅待确认状态可取消\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "S09",
+   "name": "调课申请",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "学生发起调课 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；reschedule.status=0；老师收到「学生申请调课，订单号：20261218165446890161，原时间：2027-06-03 08:00-10:00，希望改为：2027-06-04 14:00-16:00，请及时处理」",
+   "note": ""
+  },
+  {
+   "id": "S10",
+   "name": "调课同意 / 拒绝",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】accept → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}，订单变为 2027-06-04 14:00-16:00 status=1，reschedule.status=1，学生收到「您的调课申请已同意，新课程时间：2027-06-04 14:00-16:00」；再次申请→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}，重复申请→HTTP 400 body={\"code\":400,\"message\":\"已有待处理的调课申请，请等待老师回复\",\"data\":null}；reject → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}，订单仍为 2027-06-04 14:00-16:00，reschedule 最新 status=2，学生收到「很抱歉，您的调课申请被老师拒绝，仍按原时间上课：2027-06-04 14:00-16:00」；已取消订单申请→HTTP 400 body={\"code\":400,\"message\":\"仅已预约的订单可申请调课\",\"data\":null}\n【PASS】调课 accept 老师新时段冲突 → HTTP 400 body={\"code\":400,\"message\":\"新时段已被其他预约占用，请与学生协商其他时间\",\"data\":null}；accept 学生课表冲突 → HTTP 400 body={\"code\":400,\"message\":\"你在这个时段已有其他课程，请选择其他时间\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "S11",
+   "name": "评价",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "POST /api/evaluations → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}，DB evaluation.id=12 score=5；重复评价→HTTP 400 body={\"code\":400,\"message\":\"该订单已评价，请勿重复提交\",\"data\":null}；非本人→HTTP 403 body={\"code\":403,\"message\":\"无权评价该订单\",\"data\":null}；未完成订单→HTTP 400 body={\"code\":400,\"message\":\"仅已完成订单可评价\",\"data\":null}；列表可见=True",
+   "note": ""
+  },
+  {
+   "id": "S12",
+   "name": "查看学习报告",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "POST /api/reports → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}，重复 POST 覆盖→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} 且 DB 仅 1 条；本人 GET→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"id\":11,\"orderId\":1308,\"teacherId\":125,\"studentId\":124,\"content\":\"全功能检查学习报告：更新后的内容。\",\"createTime\":\"2026-12-18T16:54:47\"}...；他人 GET→HTTP 403 body={\"code\":403,\"message\":\"无权查看该学习报告\",\"data\":null}；无报告订单 GET→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；不存在订单→HTTP 404 body={\"code\":404,\"message\":\"订单不存在\",\"data\":null}；空内容→HTTP 400 body={\"code\":400,\"message\":\"报告内容不能为空\",\"data\":null}；超2000字→HTTP 400 body={\"code\":400,\"message\":\"报告内容不能超过2000字\",\"data\":null}；不存在订单 POST→HTTP 404 body={\"code\":404,\"message\":\"订单不存在\",\"data\":null}；他人订单 POST→HTTP 403 body={\"code\":403,\"message\":\"无权操作该订单\",\"data\":null}；未完成订单 POST→HTTP 400 body={\"code\":400,\"message\":\"仅已完成订单可提交学习报告\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "S13",
+   "name": "投诉举报",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "上传证据 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":\"/api/complaints/evidence/124/7ccf936c38bd44ccb673701ef36c1d33.png\"}（path=/api/complaints/evidence/124/7ccf936c38bd44ccb673701ef36c1d33.png）；本人读=200 他人读=HTTP 403 body={\"code\":403,\"message\":\"无权查看该证据文件\",\"data\":null} 管理员读=200；POST /api/complaints(type=5,带orderId) → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":43} id=43；/my 条数=1；重复→HTTP 409 body={\"code\":409,\"message\":\"你已经提交过投诉，管理员正在处理，请勿重复提交\",\"data\":null}；第二条(老师乙,type=2)→id=44；不存在老师→HTTP 404 body={\"code\":404,\"message\":\"被投诉老师不存在\",\"data\":null}；外链证据→HTTP 400 body={\"code\":400,\"message\":\"证据文件路径不合法\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "S14",
+   "name": "课程表",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/appointments(学生) → HTTP 200 total=6（DB=6），含订单 [1306, 1307, 1308, 1303, 1304, 1305]；student01 订单列表 → HTTP 200 total=26",
+   "note": "Web 课程表页面见阶段 7 走查"
+  },
+  {
+   "id": "S15",
+   "name": "站内消息 / 私信",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】GET /api/messages(tutor) → 200，含 type=1 预约通知=True；unread=12；POST 私信→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；发给自己→HTTP 200 body={\"code\":500,\"message\":\"不能给自己发消息\",\"data\":null}；超500字→HTTP 400 body={\"code\":400,\"message\":\"消息内容不能超过500字\",\"data\":null}；conversations→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":[{\"otherId\":124,\"otherName\":\"全功能检查学生\",\"lastContent\":\"全功能检查私信：老师您好\",\"lastTime\":\"2026-12-18T16:54:48\",\"unread\":1}]}；conversation/{stu}→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":[{\"id\":2191,\"fromId\":124,\"toId\":125,\"type\":4,\"content\":\"全功能检查私信：老师您好\",\"isRead\":0,... 含私信=True；单条已读→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} is_read=1；全部已读→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} unread=0；DELETE read→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} 条数 13→1 且 type=4 保留=1\n【PASS】发消息限流 30/60s：前 30 次=[200]，第 31 次=(429, '请求过于频繁，请稍后再试')",
+   "note": ""
+  },
+  {
+   "id": "S16",
+   "name": "修改资料 / 头像 / 密码",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "PUT profile→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} DB real_name=检查注册改名；头像上传→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":\"/api/users/avatar/128/528f65cabd0041e99a70981d6a102dfb.png\"} url=/api/users/avatar/128/528f65cabd0041e99a70981d6a102dfb.png；带 token 读=200 无 token 读=401；txt→HTTP 400 body={\"code\":400,\"message\":\"仅支持 JPG、PNG 格式的头像\",\"data\":null}；>2MB→HTTP 400 body={\"code\":400,\"message\":\"头像不能超过 2MB\",\"data\":null}；改密：原密码错→HTTP 400 body={\"code\":400,\"message\":\"原密码不正确\",\"data\":null} 新旧相同→HTTP 400 body={\"code\":400,\"message\":\"新密码不能与原密码相同\",\"data\":null} 成功→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；改密后旧密码登录→400 新密码登录→200",
+   "note": ""
+  },
+  {
+   "id": "T01",
+   "name": "发布家教信息",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】POST /api/tutors → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":598}；DB status=0；GET /api/tutors/mine status=0；公开详情 GET /api/tutors/598 → HTTP 400 body={\"code\":400,\"message\":\"家教信息不存在或未上架\",\"data\":null}\n【PASS】POST /api/tutors → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":599}；DB status=0；GET /api/tutors/mine status=0；公开详情 GET /api/tutors/599 → HTTP 400 body={\"code\":400,\"message\":\"家教信息不存在或未上架\",\"data\":null}",
+   "note": "临时老师=fc_tut_1218；临时老师=fc_tut2_1218"
+  },
+  {
+   "id": "T02",
+   "name": "编辑家教信息",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "PUT /api/tutors/598 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（DB status=0 introduce 已改）；他人编辑 → HTTP 403 body={\"code\":403,\"message\":\"无权操作该家教信息\",\"data\":null}；待审核列表含=True；审核驳回 tutorB → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（status=3，我的家教 status=3，消息「您的家教信息审核未通过，原因：材料不清晰」）；驳回态上架 → HTTP 400 body={\"code\":400,\"message\":\"当前状态不可上架\",\"data\":null}；重新编辑→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} 审核通过→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；tutorA 重新通过→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} status=1",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T03",
+   "name": "下架 / 重新上架",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "tutorA 有进行中订单下架 → HTTP 400 body={\"code\":400,\"message\":\"你还有 3 个进行中的订单，请处理完再下架\",\"data\":null}；tutorB 完成订单后下架 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（DB status=2，公开详情 → HTTP 400 body={\"code\":400,\"message\":\"家教信息不存在或未上架\",\"data\":null}）；重新上架 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（DB status=1，公开详情 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"id\":599,\"userId\":126,\"tutorName\":\"全功能检查...）；已上架再上架 → HTTP 400 body={\"code\":400,\"message\":\"当前状态不可上架\",\"data\":null}",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T04",
+   "name": "我的家教信息",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/tutors/mine → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"id\":598,\"userId\":125,\"tutorName\":\"全功能检查老师甲\",\"avatar\":null,\"subjectId\":1,\"subjec...（id=598 status=1 tutorName=全功能检查老师甲）",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T05",
+   "name": "接单 / 拒单",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "拒单：POST 下单→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":1309}，0 状态直接 start→HTTP 400 body={\"code\":400,\"message\":\"仅已预约状态可开始授课\",\"data\":null}，PUT reject→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} DB status=5，学生收到「很抱歉，您的预约被老师拒绝，订单号：20261218165647484415」；已完成订单再 confirm→HTTP 400 body={\"code\":400,\"message\":\"订单当前状态不可接单\",\"data\":null}",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T06",
+   "name": "开始授课",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "PUT start → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；DB status=2（随后 finish 变 3）",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T06b",
+   "name": "确认完成（学生操作）",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "confirm/start/finish 三步 HTTP=200/200/200，DB status=3；老师收到「学生已确认完成授课，订单号：20261218165446950133，可查看评价」",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T07",
+   "name": "处理调课",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "见 S09/S10：发起→老师同意（订单改期并通知学生）/ 拒绝（保持原时间并通知学生）/ 新时段冲突 400 / 学生课表冲突 400 / 重复申请 400 全部通过",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T08",
+   "name": "写学习报告",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "S12 已覆盖提交/覆盖/权限/校验；此处 GET /api/reports/1308 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"id\":11,\"orderId\":1308,\"teacherId\":125,\"studentId\":124,\"content\":\"全功能检查学习报告：更新后的内容。\",\"createTime\":\"2026-12-18T16:54:47\"}...",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T09",
+   "name": "收入统计",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "income?month=2027-06 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"month\":\"2027-06\",\"orderCount\":1,\"totalIncome\":100.00}}；非法月份→HTTP 400 body={\"code\":400,\"message\":\"月份格式应为 yyyy-MM\",\"data\":null}；income/trend → 1 条（['2027-06']，仅返回有收入月份）；dashboard → HTTP 200 关键字段齐全=True totalOrders=6(DB 6) completedOrders=1(DB 1) totalIncome=100.0；Redis key=['dashboard:125'] TTL=316（300s+抖动）",
+   "note": "trend 只返回有完成订单的月份（非固定 6 条），属实现口径；缓存 TTL 带随机抖动"
+  },
+  {
+   "id": "T10",
+   "name": "课时账单 + CSV 导出",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/tutor/bill?month=2027-06 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"month\":\"2027-06\",\"finishedCount\":1,\"finishedMinutes\":120,\"totalAmount\":100.00,\"pendingCount\":3,\"items\":[{\"orderId\":1303,\"orderNo\":\"20261218165445786119\",\"stude...；非法月份→HTTP 400 body={\"code\":400,\"message\":\"月份格式应为 yyyy-MM，例如 2026-11\",\"data\":null}；export → HTTP 200 Content-Type=text/csv;charset=UTF-8 Content-Disposition=attachment; filename=\"bill-125-2027-06.csv\" 开头 BOM=True 前 3 行='\\ufeff账期,2027-06\\n已完成节数,1\\n已完成时长(小时),2.0\\n已完成金额(元),100.00\\n未结算订单数,3\\n\\n订单号,学生,科目,授课日期,时段,时长(分钟),订单单价(元),订单金额(元),订单状态\\n\"2026121816544'；export 非法月→HTTP 400 body={\"code\":400,\"message\":\"月份格式应为 yyyy-MM，例如 2026-11\",\"data\":null}",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T11",
+   "name": "我的学生",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/tutors/my-students → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":[{\"studentId\":124,\"studentName\":\"全功能检查学生\",\"orderCount\":4,\"finishedCount\":1,\"lastD...，含学生 124：{'studentId': 124, 'studentName': '全功能检查学生', 'orderCount': 4, 'finishedCount': 1, 'lastDate': '2027-06-10'}",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T12",
+   "name": "授课日历",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/appointments(老师) → HTTP 200 total=6（DB=6），含已完成订单 1308",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T13",
+   "name": "资格认证（四态）",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "审核通过后 GET /api/tutors/598 school=全功能检查大学 certStatus=2；驳回后老师乙 GET /api/tutor-cert/my certStatus=3 status=2 reviewNote=材料不清晰（其余上传/提交/越权证据见前一子项）",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "T14",
+   "name": "查看评价并回复",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "不存在评价→HTTP 404 body={\"code\":404,\"message\":\"评价不存在\",\"data\":null}；非本人→HTTP 403 body={\"code\":403,\"message\":\"无权回复该评价\",\"data\":null}；空回复→HTTP 400 body={\"code\":400,\"message\":\"回复内容不能为空\",\"data\":null}；超500字→HTTP 400 body={\"code\":400,\"message\":\"回复不能超过500字\",\"data\":null}；正常回复→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null} DB reply=感谢同学的评价，继续加油！；学生收到「老师回复了您的评价：感谢同学的评价，继续加油！」；公开列表回显=感谢同学的评价，继续加油！",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "A01",
+   "name": "数据统计",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/admin/stats → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"userCount\":10,\"orderCount\":33,\"finishedOrderCount\":9,\"tutorCount\":4}}；DB 对比={'userCount': 10, 'tutorCount': 4, 'orderCount': 33, 'finishedOrderCount': 9}",
+   "note": ""
+  },
+  {
+   "id": "A02",
+   "name": "家教信息审核",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "发布→待审核列表可见→通过/驳回→重新提交审核通过 均见 T01/T02 证据；本轮补测：已上架 tutorA 再次审核 → HTTP 400 body={\"code\":400,\"message\":\"仅待审核状态可审核\",\"data\":null}；GET /api/admin/tutors/pending → HTTP 200（当前 0 条）",
+   "note": ""
+  },
+  {
+   "id": "A03",
+   "name": "资格认证审核",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/admin/certs/pending → HTTP 200 ids=[16, 17] 手机号脱敏=True；通过 16 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；tutor_cert.status=1，tutor.cert_status=2 school=全功能检查大学 major=计算机科学与技术 grade=2023级，公开详情 school=全功能检查大学 certStatus=2，消息「您的资格认证已通过，主页将展示已认证标识与院校信息」；驳回 17 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（status=2 review_note=材料不清晰，tutor.cert_status=3，老师 GET /my status=2 reviewNote=材料不清晰，消息「您的资格认证未通过，原因：材料不清晰，请核对后重新提交」）；重复审核→HTTP 400 body={\"code\":400,\"message\":\"该认证申请已处理，不能重复审核\",\"data\":null}；不存在→HTTP 404 body={\"code\":404,\"message\":\"认证申请不存在\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "A04",
+   "name": "用户管理",
+   "conclusion": "FAIL",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】GET /api/admin/users?page=1&size=100 → HTTP 200 共 10 条（DB user 表 10 条）；每条均无 password 字段=True；手机号全部为 3+****+4 脱敏格式=True，示例 ['139****0011', '139****0021', '139****0001']；禁用 → 200 DB status=0；禁用后登录 → 403「账号已被禁用」；启用 → 200 登录恢复 200\n【FAIL】禁用后用该用户旧 JWT 请求 GET /api/appointments → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":0,\"page\":1,\"size\":1,\"records\":[]}}\n【PASS】PUT reset-password → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":\"kUmYDwvS\"}（临时密码长度=8）；临时密码登录 → HTTP 200；旧密码登录 → HTTP 400；admin_log 最近一条={'action': '重置密码', 'detail': '管理员重置为临时密码'}；不存在用户→HTTP 404 body={\"code\":404,\"message\":\"用户不存在\",\"data\":null}",
+   "note": "若返回 200 说明禁用只在登录时拦截，存量 JWT 在过期前（7 天）仍可访问——计入失败项（见报告）"
+  },
+  {
+   "id": "A05",
+   "name": "投诉处理",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET complaints → 全部 3 条(含 43/44)，status=0 → 2 条；成立 c1=43 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}：complaint status=1 handler=127 deduct=10 note=全功能检查：投诉成立，扣 10 分 time=2026-12-18 16:59:39；tutorA 信用分 100→90、违规记录(type=1 deduct=10)新增；老师消息「你有 1 条投诉被判定成立，扣减信用分 10，当前信用分 90。如有异议可联系平台客服」；学生消息「你提交的投诉已处理：投诉成立，平台已对该老师扣减信用分 10」；重复处理→HTTP 400 body={\"code\":400,\"message\":\"该投诉已处理，不能重复处理\",\"data\":null}；驳回 c2 无说明→HTTP 400 body={\"code\":400,\"message\":\"驳回投诉需填写处理说明\",\"data\":null} 带说明→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（status=2 note=全功能检查：证据不足，驳回，老师乙信用分仍 80）；不存在→HTTP 404 body={\"code\":404,\"message\":\"投诉不存在\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "A06",
+   "name": "违规记录",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/admin/violations?tutorId=125&limit=10 → HTTP 200 2 条（DB 2）types=[2, 1]（1=投诉成立扣分/2=超时未确认只警告）；结合 A05/A07 信用分 100→90、violation_count 递增；代记违规不改变订单状态、deduct=0 不扣分",
+   "note": ""
+  },
+  {
+   "id": "A07",
+   "name": "超时待介入订单",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "构造待确认订单 1310（create_time 调早 7h）与新订单 1311：pending-intervention → HTTP 200 含 1310 不含 1311；remind → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（remind_count=1 last_remind_time=2026-12-18 16:59:40 status 仍 0，老师消息「管理员再次提醒：订单 20261218165939651638（2027-07-01 08:00-10:00）仍未确认，请立即处理，否则平台将代取消并记录违规」）；未超时订单 remind → HTTP 400 body={\"code\":400,\"message\":\"该订单尚未超过 T3 阈值，暂不需要人工介入\",\"data\":null}；已完成订单 remind → HTTP 400 body={\"code\":400,\"message\":\"该订单已不在待确认状态\",\"data\":null}；violation → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（tutor_violation type=2 deduct=0 operator=127 reason=超时未确认（订单 20261218165939651638，超过 6 小时未处理），信用分不变=90，violation_count 1→2）；cancel 无理由→HTTP 400 body={\"code\":400,\"message\":\"缺少必要参数：reason\",\"data\":null}；带理由→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（status=4 cancel_reason=admin cancel_note=全功能检查：超时代取消；学生消息「管理员已代取消订单 20261218165939651638，理由：全功能检查：超时代取消。该时段已释放」；老师消息「管理员已代取消订单 20261218165939651638，理由：全功能检查：超时代取消」）；注：cancel 不带 reason 时由 @RequestParam 必填校验直接 400「缺少必要参数：reason」（等价于无理由被拒，服务层「请填写代取消理由」为兜底）",
+   "note": ""
+  },
+  {
+   "id": "A08",
+   "name": "操作日志",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/admin/logs?page=1&size=5 → HTTP 200 total=63（DB admin_log 当前 63 条）；最近 5 条 action=['待介入订单-代取消', '待介入订单-再催一次', '待介入订单-记违规', '处理投诉', '处理投诉']（接口按 create_time desc, id desc 排序，129/130 同秒并列故与纯 id 倒序先后略不同，集合一致）；本轮新增 action 种类 11 种：审核家教、审核资格认证、新增/修改/删除科目、用户状态变更、重置密码、处理投诉、待介入订单-再催一次/记违规/代取消；复核对齐 DB count=63",
+   "note": ""
+  },
+  {
+   "id": "A09",
+   "name": "订单管理",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/admin/orders → total=35（DB 35）；status=3 → total=9（DB 9），全部 status=3 且 statusName=已完成",
+   "note": ""
+  },
+  {
+   "id": "A10",
+   "name": "科目管理",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/subjects → 6 条且按 sort 升序=True；新增→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":9} id=9；重名→HTTP 400 body={\"code\":400,\"message\":\"科目名称已存在\",\"data\":null}；空名→HTTP 400 body={\"code\":400,\"message\":\"科目名称不能为空\",\"data\":null}；51 字→HTTP 400 body={\"code\":400,\"message\":\"科目名称不能超过50字\",\"data\":null}；修改→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}（DB name=全功能检查科目改 sort=98）；加子分类→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":10}；删父（有子）→HTTP 400 body={\"code\":400,\"message\":\"该科目存在子分类，无法删除\",\"data\":null}；删子→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；删父→HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":null}；删不存在→HTTP 404 body={\"code\":404,\"message\":\"科目不存在\",\"data\":null}；删被引用科目 2→HTTP 400 body={\"code\":400,\"message\":\"该科目已被1条家教信息引用，无法删除\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "A11",
+   "name": "治理 / 其它读接口",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "GET /api/admin/complaints → 投诉 43 status=1 statusLabel=成立 deductScore=10 handleNote=全功能检查：投诉成立，扣 10 分；GET /api/admin/violations?tutorId=125 → 2 条；GET /api/tutors/599 creditScore=80；管理端可完整追溯",
+   "note": ""
+  },
+  {
+   "id": "X01",
+   "name": "JWT + RBAC",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "无 token 访问 /api/admin/stats → HTTP 401 body={\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null}；学生→HTTP 403 body={\"code\":403,\"message\":\"无权限访问\",\"data\":null}；老师→HTTP 403 body={\"code\":403,\"message\":\"无权限访问\",\"data\":null}；公开 GET /api/tutors → 200；无 token GET /api/tutors/mine → HTTP 401 body={\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null}；学生调 /api/tutors/mine → HTTP 403 body={\"code\":403,\"message\":\"无权限访问\",\"data\":null}；全量 292 组合角色扫描另见 docs/测试证据-2026-12-18/permission-matrix.json（本轮未重跑）",
+   "note": ""
+  },
+  {
+   "id": "X02",
+   "name": "订单状态机",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "本轮已逐一实测：下单 0→4 学生取消（S08）；0→1 接单→2 开始→3 完成（S11 前置）；0→5 老师拒绝；非法流转：已确认取消 400「仅待确认状态可取消」、0 状态 start 400、已完成 confirm 400「订单当前状态不可接单」、调课仅已预约订单可申请（S09/S10/T05/T06b 证据）",
+   "note": "状态机定义见 OrderDomain.java"
+  },
+  {
+   "id": "X03",
+   "name": "时段唯一索引防并发",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "SHOW INDEX FROM appointment → 唯一索引 uk_slot_active 列=['tutor_id', 'appoint_date', 'time_slot', 'active_flag']（Non_unique=0，含生成列 active_flag：status IN (0,1,2) 时为 1、否则 NULL，仅有效订单占位）；另 uk_order_no(order_no) 唯一；5 线程并发 POST /api/appointments 同老师 2027-07-05 08:00-10:00（fc_stu）→ HTTP 分布 [200,400,400,400,400]，DB 落库 1 条，失败消息均为「该时段已被预约，请选择其他时段」，0 个 500",
+   "note": ""
+  },
+  {
+   "id": "X04",
+   "name": "Redis 缓存与降级",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "清空后连续 2 次列表查询 → Redis tutor:list:* 共 2 个 key，TTL=[('tutor:list:1:10:null:null:null:null', 210), ('tutor:list:1:10:1:null:null:null', 193)]；老师仪表盘 → dashboard:* [('dashboard:125', 316)]（TTL 带随机抖动）",
+   "note": ""
+  },
+  {
+   "id": "X05",
+   "name": "失败登录锁定",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "本轮 S02 实测：POST /api/auth/login(student) → HTTP 200 code=200 role=1 token_len=158 || 错误密码 21 连击：1-4=[(400, '用户名或密码错误，还可尝试4次'), (400, '用户名或密码错误，还可尝试3次'), (400, '用户名或密码错误，还可尝试2次'), (400, '用户名或密码错误，还可尝试1次')]；5=(400, '用户名或密码错误，账号已锁定，请15分钟后再试')；6-20=全部 429 且含「账号已锁定」=True；21=(429, '请求过于频繁，请稍后再试')",
+   "note": ""
+  },
+  {
+   "id": "X06",
+   "name": "超时分级 T1–T4",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "沿用 2026-12-05 验证结论：T1=30m 提醒老师 / T2=2h 二次提醒 / T3=6h 进待介入+提醒学生 / T4=24h 自动关闭释放时段，证据见 docs/超时未确认-证据-2026-12-05.txt、docs/任务报告-2026-12-05-老师超时未确认.md；本轮补充实测：管理员待介入列表/提醒/记违规/代取消（见 A07）与定时扫描自然 T1 触发（见 Y03）",
+   "note": "按检查口径沿用 2026-12-05 历史证据，本轮未重跑 T1–T4 全链路"
+  },
+  {
+   "id": "X07",
+   "name": "统一错误响应",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "阶段 2 真实抽样：404 JSON: GET /api/not-exist-route → HTTP 404 body={\"code\":404,\"message\":\"接口不存在\",\"data\":null} || 404 XML: GET /api/not-exist-route Accept: application/xml → HTTP 404 body={\"code\":404,\"message\":\"接口不存在\",\"data\":null} || 401 JSON: GET /api/appointments 无 token → HTTP 401 body={\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null} || 401 XML: GET /api/appointments 无 token Accept: application/xml → HTTP 401 body={\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null} || 405 JSON: POST /api/subjects（只支持 GET） → HTTP 405 body={\"code\":405,\"message\":\"请求方法不支持：POST\",\"data\":null} || 405 XML: POST /api/subjects Accept: application/xml → HTTP 405 body={\"code\":405,\"message\":\"请求方法不支持：POST\",\"data\":null} || 406 JSON: GET /api/tutors Accept: application/xml → HTTP 406 body={\"code\":406,\"message\":\"无法提供客户端请求的响应格式\",\"data\":null} || 406 JSON: GET /api/tutors Accept: image/png → HTTP 406 body={\"code\":406,\"message\":\"无法提供客户端请求的响应格式\",\"data\":null} || 415 JSON: POST /api/appointments 带 token + Content-Type: text/plain → HTTP 415 body={\"code\":415,\"message\":\"不支持的请求内容类型\",\"data\":null} || 415 XML: POST /api/appointments 带 token + Content-Type: text/plain + Accept: application/xml → HTTP 415 body={\"code\":415,\"message\":\"不支持的请求内容类型\",\"data\":null}；真实 500 触发：POST /api/reports {orderId:'not-a-number'} → HTTP 500 body=HTTP 500 body={\"code\":500,\"message\":\"系统繁忙，请稍后再试\",\"data\":null,\"traceId\":\"f80cd729cc494503ac0378a2185ad2ca\"}，响应头 X-Trace-Id=f80cd729cc494503ac0378a2185ad2ca，body.traceId 非空=True 与响应头一致=True",
+   "note": "500 由非法 orderId 触发 NumberFormatException（控制器 Long.valueOf 未捕获），属异常映射已收口证据，不是业务阻断"
+  },
+  {
+   "id": "X08",
+   "name": "限流",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "下单限流 20/60s：前 20 次=[400]，第 21 次=(429, '请求过于频繁，请稍后再试') || 发消息限流 30/60s：前 30 次=[200]，第 31 次=(429, '请求过于频繁，请稍后再试') || 错误密码 21 连击：1-4=[(400, '用户名或密码错误，还可尝试4次'), (400, '用户名或密码错误，还可尝试3次'), (400, '用户名或密码错误，还可尝试2次'), (400, '用户名或密码错误，还可尝试1次')]；5=(400, '用户名或密码错误，账号已锁定，请15分钟后再试')；6-20=全部 429 且含「账号已锁定」=True；21=(429, '请求过于频繁，请稍后再试')",
+   "note": ""
+  },
+  {
+   "id": "X09",
+   "name": "统一异常处理",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "静态解析 GlobalExceptionHandler.java：@ExceptionHandler=15 个，对应 public void handle*=15 个（Biz/Valid/Constraint/MissingParam/TypeMismatch/NotReadable/MediaTypeNotSupported/MediaTypeNotAcceptable/FileTooLarge/DuplicateKey/JwtExpired/Jwt/MethodNotSupported/NotFound/Other），public ApiResponse 返回=0，JsonResponseWriter.writeError 调用=15——全部 void 手写 JSON，无 return ApiResponse",
+   "note": ""
+  },
+  {
+   "id": "X10",
+   "name": "文件上传限制",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "投诉证据 txt → HTTP 400 body={\"code\":400,\"message\":\"仅支持 JPG、PNG、PDF 格式的证据文件\",\"data\":null}；投诉证据 6MB → HTTP 400 body={\"code\":400,\"message\":\"上传文件不能超过 5MB\",\"data\":null}；证明材料 6MB → HTTP 400 body={\"code\":400,\"message\":\"上传文件不能超过 5MB\",\"data\":null}；头像 6MB → HTTP 400 body={\"code\":400,\"message\":\"上传文件不能超过 5MB\",\"data\":null}（S16 已测头像 txt 400「仅支持 JPG、PNG 格式的头像」、2.5MB 400「头像不能超过 2MB」、png 正常）",
+   "note": "容器 max-file-size=5MB 时 >5MB 由 MaxUploadSizeExceededException 转为 413/400 JSON"
+  },
+  {
+   "id": "X11",
+   "name": "Swagger 仅 dev 开",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "GET /v3/api-docs → HTTP 200，paths=71 个、操作数=78（与 78 个映射一致=True）；GET /swagger-ui/index.html → HTTP 200；application-prod.yml 中 springdoc/swagger-ui enabled=false（静态确认=True）",
+   "note": "生产环境未实际启动验证（仅静态检查配置）"
+  },
+  {
+   "id": "X12",
+   "name": "traceId 链路",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "带 X-Trace-Id: fc-trace-20261218-abc 触发真实 500（POST /api/reports 非法 orderId）→ HTTP 500，响应头 X-Trace-Id=fc-trace-20261218-abc，body.traceId=fc-trace-20261218-abc（两者一致=True），后端日志命中该 traceId=True；不带头 GET /api/tutors → 自动生成 32 位 hex 响应头 X-Trace-Id=cadfb6b4817d4db985a1c0737a9f70a7（格式合规=True）；阶段 2 全部 4xx 响应体不含 traceId=True；5xx 响应体带 traceId（与响应头一致）",
+   "note": ""
+  },
+  {
+   "id": "Y01",
+   "name": "系统通知链路",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "本轮新增消息（id>316）按 type 统计={'1': 6, '2': 13, '3': 13, '4': 31}；抽样：type1=您有新的预约订单，订单号：20261218170247631848，预约时间：2；type2=您的预约已接单，订单号：20261218165446950133，请按时赴约；type3=你提交的投诉已处理：经核实不成立，未作处罚；type4=全功能检查私信：老师您好",
+   "note": ""
+  },
+  {
+   "id": "Y02",
+   "name": "信用分 / 推荐排序联动",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "投诉成立扣 10 分：credit 100→90；recommend-ranked 老师甲 recommendScore 0.83→0.81（清列表缓存后重算）；评价防刷（重复评价 400、非本人 403）见 S11",
+   "note": "L2 真实API"
+  },
+  {
+   "id": "Y03",
+   "name": "定时任务",
+   "conclusion": "PASS",
+   "layer": "L5 数据一致性",
+   "evidence": "订单 1312（fc_stu→fc_tut_1218，2027-07-08 08:00-10:00）create_time 置为 40 分钟前 → 等待 5 分钟扫描周期：后端日志 17:04:03.673 [scheduling-1] [订单超时] 扫描完成 scanned=1 T1=1 T2=0 T3=0 canceled=0 failed=0；DB appointment 1312 remind_count 0→1、last_remind_time=2026-12-18 17:04:04；老师收站内消息 id=2243 type=3「提醒：订单 20261218170247252202（2027-07-08 08:00-10:00）已等待超过 30 分钟未确认，请尽快接单或拒绝，超时将自动关闭」；T2–T4 分级沿用 2026-12-05 证据（docs/超时未确认-证据-2026-12-05.txt）本轮未重跑",
+   "note": ""
+  },
+  {
+   "id": "Y04",
+   "name": "密码与 token 安全",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "user 表 10 条 password 均为 $2a$10$ 开头 60 位 BCrypt=True；非法 token → HTTP 401 body={\"code\":401,\"message\":\"登录状态无效，请重新登录\",\"data\":null}；Bearer 垃圾串 → HTTP 401 body={\"code\":401,\"message\":\"登录状态无效，请重新登录\",\"data\":null}；JWT payload iat=1797584566 exp=1798189366 有效期=168h（配置 expire-hours: 168）；78 个映射无 logout 接口=True（无状态 JWT，服务端不维护黑名单，登出为前端丢弃 token）",
+   "note": "已知设计：禁用用户/改密不会使已签发 JWT 立即失效（禁用用户存量 token 仍可访问，见 A04 失败项）"
+  },
+  {
+   "id": "Y05",
+   "name": "前端路由/菜单按角色隔离",
+   "conclusion": "PASS",
+   "layer": "L5 数据一致性",
+   "evidence": "学生菜单=['工作台', '找家教', '我的收藏', '我的课程表', '投诉举报', '我的订单', '我的消息']，越权访问 /admin/users、/admin/stats、/my-tutor 均被重定向 /home；老师菜单=['工作台', '我的家教信息', '授课日历', '我的学生', '我的评价', '收入统计', '课时账单', '我的订单', '我的消息']，访问 /admin/stats、/tutors、/favorites 重定向 /home；管理员菜单=['工作台', '我的订单', '数据统计', '家教审核', '用户管理', '投诉处理', '待介入订单', '违规记录', '操作日志']（无「我的消息」），访问 /tutors、/messages、/orders 重定向 /home",
+   "note": "前端守卫只是体验层，接口层 RBAC 已由 X01 与 292 组合权限扫描兜底"
+  },
+  {
+   "id": "Y06",
+   "name": "搜索/筛选组合",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "GET /api/tutors?page=1&size=10 → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":4,\"page\":1,\"size\":10,\"records\":[{\"id\":598,\"userId\":125,\"tutorName\":\"全功能检查老师甲\",\"avatar\":null,\"subjectId\":1,\"subje...；records id=[598, 599, 2, 1]，全部 status=1（total=4） || subjectId=2→1条(['王老师'])；priceMin=120→[('全功能检查老师乙', 130.0), ('李老师', 150.0), ('王老师', 120.0)]；priceMax=110→[('全功能检查老师甲', 100.0)]；keyword=语文→1条；组合(subjectId=3&priceMin=100&priceMax=150&keyword=英语)→[('全功能检查老师乙', 130.0, '英语')]；注：接口无独立「学段」参数（keyword 仅匹配 introduce），Web 端筛选交互见阶段 7",
+   "note": ""
+  },
+  {
+   "id": "Y07",
+   "name": "管理端重置密码后登录",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "PUT reset-password → HTTP 200 body={\"code\":200,\"message\":\"success\",\"data\":\"kUmYDwvS\"}（临时密码长度=8）；临时密码登录 → HTTP 200；旧密码登录 → HTTP 400；admin_log 最近一条={'action': '重置密码', 'detail': '管理员重置为临时密码'}；不存在用户→HTTP 404 body={\"code\":404,\"message\":\"用户不存在\",\"data\":null}",
+   "note": ""
+  },
+  {
+   "id": "Y08",
+   "name": "CORS / 跨域预检",
+   "conclusion": "PASS",
+   "layer": "L6 系统",
+   "evidence": "OPTIONS /api/tutors Origin=http://localhost:5173 ACRM=GET → HTTP 200；Access-Control-Allow-Origin=http://localhost:5173；Allow-Methods=GET,POST,PUT,DELETE,OPTIONS；Allow-Headers=authorization, content-type（实际带 token 跨域请求见阶段 7 Web 走查）",
+   "note": ""
+  },
+  {
+   "id": "L2-API",
+   "name": "接口全景（78 方法级映射 / 15 Controller）",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "静态解析 15 个 Controller 得 78 个方法级映射；与附录 A 的 78 接口对照表比对：缺失=[] 多出=[]",
+   "note": "解析结果 fc-endpoints-78.json"
+  },
+  {
+   "id": "L2-ERR",
+   "name": "错误场景抽样（非空 JSON / 无 traceId）",
+   "conclusion": "PASS",
+   "layer": "L2 真实API",
+   "evidence": "【PASS】404 JSON: GET /api/not-exist-route → HTTP 404 body={\"code\":404,\"message\":\"接口不存在\",\"data\":null}\n【PASS】404 XML: GET /api/not-exist-route Accept: application/xml → HTTP 404 body={\"code\":404,\"message\":\"接口不存在\",\"data\":null}\n【PASS】401 JSON: GET /api/appointments 无 token → HTTP 401 body={\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null}\n【PASS】401 XML: GET /api/appointments 无 token Accept: application/xml → HTTP 401 body={\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null}\n【PASS】405 JSON: POST /api/subjects（只支持 GET） → HTTP 405 body={\"code\":405,\"message\":\"请求方法不支持：POST\",\"data\":null}\n【PASS】405 XML: POST /api/subjects Accept: application/xml → HTTP 405 body={\"code\":405,\"message\":\"请求方法不支持：POST\",\"data\":null}\n【PASS】406 JSON: GET /api/tutors Accept: application/xml → HTTP 406 body={\"code\":406,\"message\":\"无法提供客户端请求的响应格式\",\"data\":null}\n【PASS】406 JSON: GET /api/tutors Accept: image/png → HTTP 406 body={\"code\":406,\"message\":\"无法提供客户端请求的响应格式\",\"data\":null}\n【PASS】415 JSON: POST /api/appointments 带 token + Content-Type: text/plain → HTTP 415 body={\"code\":415,\"message\":\"不支持的请求内容类型\",\"data\":null}\n【PASS】415 XML: POST /api/appointments 带 token + Content-Type: text/plain + Accept: application/xml → HTTP 415 body={\"code\":415,\"message\":\"不支持的请求内容类型\",\"data\":null}",
+   "note": "Accept=application/json；Accept=application/xml；Accept=application/json；Accept=application/xml；Accept=application/json；Accept=application/xml；Accept=application/xml；Accept=image/png；Accept=application/json；Accept=application/xml"
+  },
+  {
+   "id": "L2-LOG",
+   "name": "backend.log 扫描（ERROR/Exception/Failure/RATE-LIMIT-BROKEN）",
+   "conclusion": "PASS",
+   "layer": "L5 数据/日志",
+   "evidence": "共 34 行；{'ERROR': 0, 'Exception': 0, 'Failure in @ExceptionHandler': 0, 'RATE-LIMIT-BROKEN': 0}",
+   "note": "抽样={\"ERROR\": [], \"Exception\": [], \"Failure in @ExceptionHandler\": [], \"RATE-LIMIT-BROKEN\": []}"
+  },
+  {
+   "id": "W01",
+   "name": "Web 公开页（登录 / 注册）渲染",
+   "conclusion": "PASS",
+   "layer": "L7 Web UI",
+   "evidence": "Playwright + Edge 1440×900 匿名访问：/login 标题「登录 - 家教预约平台」、/register 标题「注册 - 家教预约平台」，均渲染完整表单；截图 docs/web-e2e-shots/fullcheck-20261218-public-login.png、fullcheck-20261218-public-register.png",
+   "note": "未做注册表单提交（注册逻辑已在 S01 接口层验证）"
+  },
+  {
+   "id": "W02",
+   "name": "Web 学生端 8 页渲染与数据加载",
+   "conclusion": "PASS",
+   "layer": "L7 Web UI",
+   "evidence": "student01 登录后逐页访问：/home→工作台、/tutors→找家教、/favorites→我的收藏、/student/calendar→我的课程表、/student/complaints→投诉举报、/orders→我的订单、/messages→我的消息、/me/password→修改密码；全部 HTTP 200、无控制台错误；找家教页含「王老师」与筛选控件=True；我的订单表格渲染 10 行（分页 10）；截图前缀 docs/web-e2e-shots/fullcheck-20261218-student-*.png",
+   "note": "页面级仅做渲染与列表数据加载检查，未逐页点击全部按钮（业务流程已由阶段 3 接口全量覆盖）"
+  },
+  {
+   "id": "W03",
+   "name": "Web 老师端 10 页渲染与数据加载",
+   "conclusion": "PASS",
+   "layer": "L7 Web UI",
+   "evidence": "tutor01(王老师) 登录后逐页访问：/home→工作台、/my-tutor→我的家教信息、/tutor/calendar→授课日历、/tutor/students→我的学生、/tutor/evaluations→我的评价、/tutor/income→收入统计、/tutor/bill→课时账单、/orders→我的订单、/messages→我的消息、/me/password→修改密码；我的家教信息含「王老师」=True；收入统计页 ECharts 渲染 canvas=3 个；课时账单默认 2026-12 显示空态，切换账期为 2026-10 后表格 5 行、标题「2026-10 课时明细」=True、统计卡片 ['5', '10.0 小时', '¥600.00', '0']；截图 docs/web-e2e-shots/fullcheck-20261218-tutor-*.png",
+   "note": "收入统计页 3 个 canvas：月度趋势 + 科目分布 + 收入构成（页面自带图表）"
+  },
+  {
+   "id": "W04",
+   "name": "Web 管理端 9 页渲染与数据加载",
+   "conclusion": "PASS",
+   "layer": "L7 Web UI",
+   "evidence": "admin 登录后逐页访问：/home→工作台、/admin/stats→数据统计、/admin/tutor-audit→家教审核、/admin/users→用户管理、/admin/complaints→投诉处理、/admin/pending-orders→待介入订单、/admin/violations→违规记录、/admin/logs→操作日志、/me/password→修改密码；数据统计页 4 个数字卡片=['10', '4', '37', '9']、完成率进度条=['24%']（该页为数字卡片+el-progress，非 ECharts）；用户管理表格 10 行且手机号 3+4星+4 脱敏=True；操作日志 10 行；截图 docs/web-e2e-shots/fullcheck-20261218-admin-*.png",
+   "note": "统计数值为测试时刻实时值（user=10/家教信息=4/订单=37/已完成=9），阶段 9 清理后数据回基线"
+  },
+  {
+   "id": "W05",
+   "name": "Web 走查控制台错误与资源加载巡检",
+   "conclusion": "部分通过",
+   "layer": "L7 Web UI",
+   "evidence": "27 个页面访问（public 2 + student 8 + tutor 10 + admin 9）：pageerror=0；接口响应 ≥400 次数=0；无 CORS / JS 运行时错误；console error 共 1 条，带 location 复核定位为 http://127.0.0.1:5173/favicon.ico 404（仅在公开登录页首次加载时出现，注册页因缓存未再报），属站点缺少 favicon 的静态资源缺失，不影响任何功能与数据加载",
+   "note": "P3 改进建议：web-app 增加 favicon.ico 或 <link rel=\"icon\"> 消除控制台 404"
+  },
+  {
+   "id": "MP01",
+   "name": "小程序学生端：登录/首页列表/科目筛选/老师详情",
+   "conclusion": "PASS",
+   "layer": "L8 小程序 UI",
+   "evidence": "MP01 → 当前页=pages/home/index 含找家教=true；MP02 → 老师=全功能检查老师甲,全功能检查老师乙,李老师,王老师 截图=docs/web-e2e-shots/fullcheck-20261218-mp-student-home.png；MP03 → 全部=全功能检查老师甲,全功能检查老师乙,李老师,王老师 → 数学=王老师；MP04 → tags=数学,已认证,初中/高中 school=苏州大学 · 软件工程 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-detail.png",
+   "note": ""
+  },
+  {
+   "id": "MP02",
+   "name": "小程序学生端：首页快捷入口与「我的」菜单",
+   "conclusion": "PASS",
+   "layer": "L8 小程序 UI",
+   "evidence": "首页快捷入口 quick-label=['我的课程表', '我的订单', '我的收藏', '投诉举报']（我的课程表/我的订单/我的收藏/投诉举报）；「我的」页 menu-text=投诉举报|修改密码；头像/用户名/保存资料按钮渲染正常，截图 docs/web-e2e-shots/fullcheck-20261218-mp-student-home.png、fullcheck-20261218-mp-student-me.png",
+   "note": "12-06 core 脚本 A8 口径：学生「我的」菜单只有投诉举报/修改密码，收藏与课程表入口在首页快捷区；本轮以首页快捷入口覆盖四项检视"
+  },
+  {
+   "id": "MP03",
+   "name": "小程序学生端：我的订单 tab",
+   "conclusion": "PASS",
+   "layer": "L8 小程序 UI",
+   "evidence": "switchTab /pages/order/list → 当前页 pages/order/list，order-card 共 20 张（list 接口 total 与分页一致 20 条/页），首卡「数学已预约老师王老师时间2027-04-12 09:00-11:00金额¥120申请调课」；导航栏标题「我的订单」为原生导航栏不在页面 text 节点中；截图 fullcheck-20261218-mp-student-orders.png",
+   "note": ""
+  },
+  {
+   "id": "MP04",
+   "name": "小程序学生端/公开页：消息/收藏/课表/投诉/密码/注册",
+   "conclusion": "PASS",
+   "layer": "L8 小程序 UI",
+   "evidence": "MP08 page=pages/message/list 可见文本长度=1289 截图=docs/web-e2e-shots/fullcheck-20261218-mp-student-messages.png；MP09 page=pages/favorite/list 可见文本长度=13 截图=docs/web-e2e-shots/fullcheck-20261218-mp-student-favorites.png；MP10 page=pages/student/calendar 可见文本长度=152 截图=docs/web-e2e-shots/fullcheck-20261218-mp-student-calendar.png；MP11 page=pages/student/complaint 可见文本长度=181 截图=docs/web-e2e-shots/fullcheck-20261218-mp-student-complaint.png；MP12 page=pages/me/password 可见文本长度=17 截图=docs/web-e2e-shots/fullcheck-20261218-mp-student-password.png；MP23 page=pages/auth/register 截图=docs/web-e2e-shots/fullcheck-20261218-mp-register.png",
+   "note": ""
+  },
+  {
+   "id": "MP05",
+   "name": "小程序老师端：登录/老师工作台/「我的」菜单",
+   "conclusion": "PASS",
+   "layer": "L8 小程序 UI",
+   "evidence": "当前页=pages/home/index 含老师工作台=true 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-home.png；menu=我的家教信息|资格认证|课时账单|修改密码 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-me.png",
+   "note": ""
+  },
+  {
+   "id": "MP06",
+   "name": "小程序老师端：认证/收入/账单/学生/评价/日历",
+   "conclusion": "PASS",
+   "layer": "L8 小程序 UI",
+   "evidence": "MP16 page=pages/tutor/cert 可见文本长度=52 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-cert.png；MP17 page=pages/tutor/income 可见文本长度=114 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-income.png；MP18 page=pages/tutor/bill 可见文本长度=108 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-bill.png；MP19 page=pages/tutor/students 可见文本长度=50 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-students.png；MP20 page=pages/tutor/evaluations 可见文本长度=280 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-evaluations.png；MP21 page=pages/tutor/calendar 可见文本长度=151 截图=docs/web-e2e-shots/fullcheck-20261218-mp-tutor-calendar.png",
+   "note": ""
+  },
+  {
+   "id": "MP07",
+   "name": "小程序老师端：我的家教信息/我的订单 tab",
+   "conclusion": "PASS",
+   "layer": "L8 小程序 UI",
+   "evidence": "登录 tutor01 后 /pages/tutor/my → 文本可见「上架状态 已上架」「授课科目 数学（选中）」，截图 docs/web-e2e-shots/fullcheck-20261218-mp-tutor-my.png 可见辅导学段 初中/高中、时薪 120、个人简介、保存修改按钮（uni-app input/textarea 的 value 不进入 text 节点，因此文本抽取只见标签）；switchTab /pages/order/list → order-card 20 张，首卡「数学已预约学生张同学时间2027-04-12 09:00-11:00金额¥120开始授课同意调课拒绝调课」；截图 fullcheck-20261218-mp-tutor-orders.png",
+   "note": ""
+  },
+  {
+   "id": "MP08",
+   "name": "小程序小范围回归覆盖汇总",
+   "conclusion": "PASS",
+   "layer": "L8 小程序 UI",
+   "evidence": "共 22 条自动化检查：首轮 19 条 PASS，4 条因文案断言口径误判（页面原生导航标题不在 text 节点 / input value 不计入文本 / 学生菜单入口设计在首页）经截图与源码复核均判正常；已访问页面 18/21：学生端与公开页 auth/login（登录流程）、auth/register、home/index、tutor/detail、me/index、order/list、message/list、favorite/list、student/calendar、student/complaint、me/password；老师端 tutor/my、tutor/cert、tutor/income、tutor/bill、tutor/students、tutor/evaluations、tutor/calendar；未进入 3 页：order/create（下单）、order/reschedule（调课）、message/chat（聊天）——依赖从列表点入并传具体订单/会话参数，本轮仅做小范围回归，其接口与页面逻辑在 12-05/12-06 回归中验证过；截图 docs/web-e2e-shots/fullcheck-20261218-mp-*.png 共 20 张",
+   "note": "自动化工具：miniprogram-automator 连接微信开发者工具自动化端口 9420，项目路径 mobile-app/unpackage/dist/dev/mp-weixin（dev 编译产物）"
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "results": [
+    {
+      "name": "F5 临时学生登录",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":{\"token\":\"eyJhbGciOiJIUzM4NCJ9.eyJ1aWQiOjE0Nywicm9sZSI6MSwiaWF0IjoxNzk3NTg5MDUwLCJleHAiOjE3OTgxOTM4NTB9.gCssuxHpLe10fNuAT"
+    },
+    {
+      "name": "F5 第1次低分评价(触发违规计数)",
+      "ok": true,
+      "detail": "orderId=1334 HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "F5 第2次低分评价(触发违规计数)",
+      "ok": true,
+      "detail": "orderId=1335 HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "F5 第3次低分评价(触发违规计数)",
+      "ok": true,
+      "detail": "orderId=1336 HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "F5 第3次违规后限制接单7天（DB）",
+      "ok": true,
+      "detail": "type4违规=3 restrict_until=2026-12-25 18:17:31 msg=9"
+    },
+    {
+      "name": "F5 老师详情返回 restricted=true",
+      "ok": true,
+      "detail": "HTTP=200 restricted=True"
+    },
+    {
+      "name": "F5 限制期内下单被拦截",
+      "ok": true,
+      "detail": "HTTP=400 body={\"code\":400,\"message\":\"老师因违规被限制接单至 2026-12-25 18:17，暂不可预约\",\"data\":null}"
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "total": 28,
+  "passed": 28,
+  "failed": 0,
+  "results": [
+    {
+      "name": "406 Accept: application/xml",
+      "ok": true,
+      "detail": "HTTP=406 Content-Type=application/json;charset=UTF-8 body='{\"code\":406,\"message\":\"无法提供客户端请求的响应格式\",\"data\":null}'"
+    },
+    {
+      "name": "406 Accept: image/png",
+      "ok": true,
+      "detail": "HTTP=406 Content-Type=application/json;charset=UTF-8 body='{\"code\":406,\"message\":\"无法提供客户端请求的响应格式\",\"data\":null}'"
+    },
+    {
+      "name": "415 Content-Type:text/plain + Accept:application/xml",
+      "ok": true,
+      "detail": "HTTP=415 Content-Type=application/json;charset=UTF-8 body='{\"code\":415,\"message\":\"不支持的请求内容类型\",\"data\":null}'"
+    },
+    {
+      "name": "415 Content-Type:text/plain + Accept:application/json",
+      "ok": true,
+      "detail": "HTTP=415 body='{\"code\":415,\"message\":\"不支持的请求内容类型\",\"data\":null}'"
+    },
+    {
+      "name": "400 非法 JSON",
+      "ok": true,
+      "detail": "HTTP=400 body='{\"code\":400,\"message\":\"请求体格式错误，请检查 JSON 或日期格式\",\"data\":null}'"
+    },
+    {
+      "name": "401 未登录",
+      "ok": true,
+      "detail": "HTTP=401 body='{\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null}'"
+    },
+    {
+      "name": "403 学生访问管理端",
+      "ok": true,
+      "detail": "HTTP=403 body='{\"code\":403,\"message\":\"无权限访问\",\"data\":null}'"
+    },
+    {
+      "name": "404 资源不存在",
+      "ok": true,
+      "detail": "HTTP=404 body='{\"code\":404,\"message\":\"公告不存在\",\"data\":null}'"
+    },
+    {
+      "name": "500 通用异常",
+      "ok": true,
+      "detail": "HTTP=500 X-Trace-Id=7abed2c244024402a76edd270c686072 body='{\"code\":500,\"message\":\"系统繁忙，请稍后再试\",\"data\":null,\"traceId\":\"7abed2c244024402a76edd270c686072\"}'"
+    },
+    {
+      "name": "公告公开列表(空库基线)",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":0,\"page\":1,\"size\":10,\"records\":[]}}"
+    },
+    {
+      "name": "公告管理新增草稿",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":3}"
+    },
+    {
+      "name": "公告发布",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "公告公开列表含新公告",
+      "ok": true,
+      "detail": "HTTP=200 含标题=True body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":1,\"page\":1,\"size\":10,\"records\":[{\"id\":3,\"title\":\"自动化验证公告-20261218\",\"content\":\"这是一条真实 HTTP 验证公告，验证后会删除。\",\"status\":1,\"pinned\":0,\"createBy\":1,\"createTime\":\"2026-12-18T17:53:17\",\"updateTime\":\"2026-12-18T17:53:17\"}]}}"
+    },
+    {
+      "name": "公告公开详情",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":{\"id\":3,\"title\":\"自动化验证公告-20261218\",\"content\":\"这是一条真实 HTTP 验证公告，验证后会删除。\",\"status\":1,\"pinned\":0,\"createBy\":1,\"createTime\":\"2026-12-18T17:53:17\",\"updateTime\":\"2026-12-18T17:53:17\"}}"
+    },
+    {
+      "name": "公告编辑",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "公告删除",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "公告不存在404",
+      "ok": true,
+      "detail": "HTTP=404 body={\"code\":404,\"message\":\"公告不存在\",\"data\":null}"
+    },
+    {
+      "name": "排行榜 sort=score",
+      "ok": true,
+      "detail": "HTTP=200 条数=2 body={\"code\":200,\"message\":\"success\",\"data\":[{\"tutorId\":2,\"name\":\"李老师\",\"subjectName\":\"编程\",\"price\":150.00,\"rating\":4.90,\"completedOrders\":0,\"favoriteCount\":0,\"creditScore\":100,\"school\":null,\"certStatus\":1,\"gradeLevel\":null},{\"tutorId\":1,\"name\":\"王老师\",\"subjectName\":\"数"
+    },
+    {
+      "name": "排行榜 sort=orders",
+      "ok": true,
+      "detail": "HTTP=200 条数=2 body={\"code\":200,\"message\":\"success\",\"data\":[{\"tutorId\":1,\"name\":\"王老师\",\"subjectName\":\"数学\",\"price\":120.00,\"rating\":4.29,\"completedOrders\":7,\"favoriteCount\":0,\"creditScore\":90,\"school\":\"苏州大学\",\"certStatus\":2,\"gradeLevel\":\"大二\"},{\"tutorId\":2,\"name\":\"李老师\",\"subjectName\":\""
+    },
+    {
+      "name": "排行榜 sort=favorites",
+      "ok": true,
+      "detail": "HTTP=200 条数=2 body={\"code\":200,\"message\":\"success\",\"data\":[{\"tutorId\":2,\"name\":\"李老师\",\"subjectName\":\"编程\",\"price\":150.00,\"rating\":4.90,\"completedOrders\":0,\"favoriteCount\":0,\"creditScore\":100,\"school\":null,\"certStatus\":1,\"gradeLevel\":null},{\"tutorId\":1,\"name\":\"王老师\",\"subjectName\":\"数"
+    },
+    {
+      "name": "城市筛选 苏州",
+      "ok": true,
+      "detail": "HTTP=200 条数=2 cities=['苏州', '苏州']"
+    },
+    {
+      "name": "城市筛选 北京(无)",
+      "ok": true,
+      "detail": "HTTP=200 条数=0"
+    },
+    {
+      "name": "候补加入",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":3}"
+    },
+    {
+      "name": "我的候补列表",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":[{\"id\":3,\"tutorId\":1,\"tutorUserId\":2,\"tutorName\":\"王老师\",\"subjectName\":\"数学\",\"appointDate\":\"2026-12-30\",\"timeSlot\":\"10:00-11:00\",\"status\":0,\"statusLabel\":\"等待中\",\"createTime\":\"2026-12-18T17:53:17\",\"notifiedAt\":null,\"expireTime\":null}]}"
+    },
+    {
+      "name": "取消候补",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":null}"
+    },
+    {
+      "name": "管理端用户列表处罚字段",
+      "ok": true,
+      "detail": "HTTP=200 首行keys含处罚字段=True body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":4,\"page\":1,\"size\":10,\"records\":[{\"id\":3,\"username\":\"tutor02\",\"role\":2,\"realName\":\"李老师\",\"phone\":\"138****0003\",\"avatar\":\"/api/users/avatar/3/75f2a5fb82ff475090e46bafe5e2fb23.png\",\"status\":1,\"createTime\":\"2026-10-26T19:02:58\",\"monthlyViolationCount\":0,\"restrictUntil\":null,\"f"
+    },
+    {
+      "name": "候补仅学生(老师/管理员403)",
+      "ok": true,
+      "detail": "tutor HTTP=403 {\"code\":403,\"message\":\"无权限访问\",\"data\":null} | admin HTTP=403 {\"code\":403,\"message\":\"无权限访问\",\"data\":null}"
+    },
+    {
+      "name": "公告公开未登录可读",
+      "ok": true,
+      "detail": "HTTP=200 body={\"code\":200,\"message\":\"success\",\"data\":{\"total\":0,\"page\":1,\"size\":10,\"records\":[]}}"
+    }
+  ]
+}
