@@ -300,12 +300,13 @@ public class TutorServiceImpl implements TutorService {
 
     @Override
     public List<TutorVO> recommend(Long subjectId, BigDecimal priceMax, int limit) {
+        int lim = normalizeRecommendLimit(limit);
         LambdaQueryWrapper<TutorEntity> qw = new LambdaQueryWrapper<>();
         qw.eq(TutorEntity::getStatus, 1)
            .eq(subjectId != null, TutorEntity::getSubjectId, subjectId)
            .le(priceMax != null, TutorEntity::getPrice, priceMax)
            .orderByDesc(TutorEntity::getRating)
-           .last("LIMIT " + limit);
+           .last("LIMIT " + lim);
         List<TutorEntity> list = tutorMapper.selectList(qw);
         Map<Long, Long> evalCount = countByTutorIds(list, evaluationMapper::countGroupByTutorIds);
         Map<Long, Long> finishedCount = countByTutorIds(list, appointmentMapper::countFinishedGroupByTutorIds);
@@ -320,6 +321,7 @@ public class TutorServiceImpl implements TutorService {
      */
     @Override
     public List<TutorVO> recommendRanked(Long subjectId, int limit) {
+        int lim = normalizeRecommendLimit(limit);
         LambdaQueryWrapper<TutorEntity> qw = new LambdaQueryWrapper<>();
         qw.eq(TutorEntity::getStatus, 1)
            .eq(subjectId != null, TutorEntity::getSubjectId, subjectId);
@@ -341,8 +343,16 @@ public class TutorServiceImpl implements TutorService {
                 .sorted((a, b) -> Double.compare(
                         b.getRecommendScore() == null ? 0 : b.getRecommendScore(),
                         a.getRecommendScore() == null ? 0 : a.getRecommendScore()))
-                .limit(Math.max(1, limit))
+                .limit(lim)
                 .collect(Collectors.toList());
+    }
+
+    /** 推荐接口 limit 统一校验：小于 1 返回 400，超过 50 钳到 50；默认值 3 由 Controller 提供 */
+    private int normalizeRecommendLimit(int limit) {
+        if (limit < 1) {
+            throw new BizException(400, "limit 必须大于等于 1");
+        }
+        return Math.min(limit, 50);
     }
 
     /** 推荐权重（供管理端展示与论文写作） */
