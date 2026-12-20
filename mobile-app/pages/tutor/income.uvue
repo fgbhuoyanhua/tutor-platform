@@ -5,7 +5,7 @@
       <view class="filter-card">
         <text class="filter-title">统计时间段</text>
         <scroll-view class="preset-scroll" scroll-x="true">
-          <view class="preset-row">
+          <view class="preset-row" :style="{ width: presetRowWidth() }">
             <text
               v-for="(p: UTSJSONObject, i: number) in presets"
               :key="i"
@@ -61,7 +61,7 @@
         <text class="card-sub">按日/按月展示所选时间段内的已完成订单收入</text>
         <view v-if="trend.length == 0" class="empty">暂无数据</view>
         <scroll-view v-else class="chart-scroll" scroll-x="true">
-          <view class="bar-chart">
+          <view class="bar-chart" :style="{ width: chartWidth(trend.length) }">
             <view v-for="(item: UTSJSONObject, i: number) in trend" :key="i" class="bar-col">
               <text class="bar-val">¥{{ incomeText(item['totalIncome']) }}</text>
               <view class="bar-wrap">
@@ -96,7 +96,7 @@
         <text class="card-title">学科收入分布</text>
         <view v-if="subjectList.length == 0" class="empty">暂无数据</view>
         <scroll-view v-else class="chart-scroll" scroll-x="true">
-          <view class="bar-chart">
+          <view class="bar-chart" :style="{ width: chartWidth(subjectList.length) }">
             <view v-for="(s: UTSJSONObject, i: number) in subjectList" :key="i" class="bar-col">
               <text class="bar-val">¥{{ incomeText(s['income']) }}</text>
               <view class="bar-wrap">
@@ -142,6 +142,14 @@ export default {
     this.load()
   },
   methods: {
+    presetRowWidth(): string {
+      // 横向滚动需要内容宽度大于 scroll-view 容器
+      return '' + (this.presets.length * 156) + 'rpx'
+    },
+    chartWidth(count: number): string {
+      // 每个柱子最小占位 122rpx（含左右外边距），保证多柱时能横向滚动
+      return '' + (count * 122) + 'rpx'
+    },
     totalIncomeText(): string {
       if (this.dash == null) return '0.00'
       const v = this.dash!['totalIncome']
@@ -284,8 +292,12 @@ export default {
 .preset-row {
   display: flex;
   flex-direction: row;
+  flex-wrap: nowrap;
+  min-width: 100%;
 }
 .preset-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 24rpx;
   color: #606266;
   background: #f0f2f5;
@@ -399,10 +411,13 @@ export default {
 }
 .chart-scroll {
   width: 100%;
+  white-space: nowrap;
 }
 .bar-chart {
   display: flex;
   flex-direction: row;
+  flex-wrap: nowrap;
+  min-width: 100%;
   align-items: flex-end;
   padding-top: 10px;
 }

@@ -8,7 +8,7 @@
     <!-- 顶部筛选：状态 + 日期范围（收入统计下钻也会带到这里） -->
     <view class="filter-card">
       <scroll-view class="status-scroll" scroll-x="true">
-        <view class="status-row">
+        <view class="status-row" :style="{ width: statusRowWidth() }">
           <text
             v-for="(s: UTSJSONObject, i: number) in statusOptions"
             :key="i"
@@ -249,6 +249,10 @@ export default {
     this.loadEvaluated()
   },
   methods: {
+    statusRowWidth(): string {
+      // 让横向筛选条的内容宽度大于 scroll-view 容器，才能左右滑动露出全部状态
+      return '' + (this.statusOptions.length * 132) + 'rpx'
+    },
     sideLabel(_o: UTSJSONObject): string {
       return this.isTutor ? '学生' : '老师'
     },
@@ -589,8 +593,12 @@ export default {
 .status-row {
   display: flex;
   flex-direction: row;
+  flex-wrap: nowrap;
+  min-width: 100%;
 }
 .status-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 24rpx;
   color: #606266;
   background: #f0f2f5;

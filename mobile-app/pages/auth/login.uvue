@@ -1,16 +1,25 @@
 ﻿<template>
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
-    <view class="brand">
-      <text class="brand-title">家教预约平台</text>
-      <text class="brand-sub">大学生家教服务预约</text>
-    </view>
-    <view class="form">
-      <input class="input" v-model="username" placeholder="用户名" />
-      <input class="input" v-model="password" password placeholder="密码" />
-      <button class="btn-login" :loading="loading" @click="doLogin">登录</button>
-      <view class="links">
-        <text class="link" @click="goRegister">没有账号？去注册</text>
-        <text class="link link-forget" @click="showForgot">忘记密码？联系管理员</text>
+    <view class="shell">
+      <view class="brand">
+        <view class="brand-row">
+          <text class="brand-name">青蓝</text>
+          <view class="brand-line"></view>
+          <text class="brand-sub">家教平台</text>
+        </view>
+        <text class="brand-title">家教预约平台</text>
+        <text class="brand-slogan">连接每一份求知，点亮每一次成长</text>
+      </view>
+      <view class="form-card">
+        <text class="form-title">欢迎回来</text>
+        <text class="form-sub">登录你的账号继续</text>
+        <input class="input" v-model="username" placeholder="用户名" placeholder-class="ph" />
+        <input class="input" v-model="password" password placeholder="密码" placeholder-class="ph" />
+        <button class="btn-login" :loading="loading" @click="doLogin">登 录</button>
+        <view class="links">
+          <text class="link" @click="goRegister">没有账号？去注册</text>
+          <text class="link link-forget" @click="showForgot">忘记密码？联系管理员</text>
+        </view>
       </view>
     </view>
 
@@ -117,54 +126,123 @@ export default {
 
 <style>
 .page {
-  /* 不要用 flex 1 —— UTS/UVUE 不支持，会让 scroll-view 高度异常导致无法滚动 */
-background: #f5f7fa;
-  padding-top: 80rpx; padding-right: 40rpx; padding-left: 40rpx; padding-bottom: 60rpx;
+  /* 青蓝渐变铺满整页，登录卡片做成半透明玻璃效果，露出背后的品牌底色 */
+  background: linear-gradient(160deg, #0f172a 0%, #1e3a5f 48%, #0e7490 100%);
+}
+.shell {
+  /* 参考主流 App 登录页：品牌区与表单整体垂直居中，留白上下均衡，不再全部挤在顶部 */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 32rpx;
+  padding-right: 32rpx;
+  padding-top: 24rpx;
+  padding-bottom: 36rpx;
 }
 .brand {
-  margin-bottom: 60rpx;
+  background: transparent;
+  padding: 0;
+  align-items: center;
 }
-.brand-title {
-  font-size: 44rpx;
-  font-weight: 700;
-  color: #1a1b1c;
+.brand-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 42rpx;
+}
+.brand-name {
+  font-size: 52rpx;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 4rpx;
+}
+.brand-line {
+  width: 2rpx;
+  height: 34rpx;
+  background: rgba(255, 255, 255, 0.24);
+  margin: 0 16rpx;
 }
 .brand-sub {
-  font-size: 26rpx;
-  color: #9ca3af;
-  margin-top: 12rpx;
+  font-size: 30rpx;
+  color: #22d3ee;
+  letter-spacing: 2rpx;
+}
+.brand-title {
+  font-size: 72rpx;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 2rpx;
+  text-align: center;
+}
+.brand-slogan {
+  font-size: 30rpx;
+  color: rgba(255, 255, 255, 0.78);
+  margin-top: 20rpx;
+  text-align: center;
+}
+.form-card {
+  background: rgba(255, 255, 255, 0.12);
+  border: 2rpx solid rgba(255, 255, 255, 0.22);
+  margin-top: 96rpx;
+  border-radius: 28rpx;
+  padding: 44rpx 34rpx;
+}
+.form-title {
+  font-size: 36rpx;
+  font-weight: 800;
+  color: #ffffff;
+}
+.form-sub {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.66);
+  margin-top: 8rpx;
+  margin-bottom: 34rpx;
 }
 .input {
-  background: #ffffff;
-  border-radius: 12rpx;
-  height: 88rpx;
-  line-height: 88rpx;
-  padding-left: 24rpx;
-  padding-right: 24rpx;
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 16rpx;
+  height: 92rpx;
+  line-height: 92rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
   font-size: 28rpx;
+  color: #ffffff;
   margin-bottom: 24rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.22);
+}
+.ph {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 28rpx;
 }
 .btn-login {
-  background: #4f6ef7;
+  background: linear-gradient(135deg, #3b82f6, #06b6d4);
   color: #ffffff;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
   height: 88rpx;
   line-height: 88rpx;
   font-size: 30rpx;
-  margin-top: 20rpx;
+  font-weight: 700;
+  letter-spacing: 4rpx;
+  margin-top: 16rpx;
+  border: none;
 }
 .links {
-  margin-top: 32rpx;
+  margin-top: 30rpx;
   display: flex;
   flex-direction: column;
+  align-items: center;
 }
 .link {
   font-size: 26rpx;
-  color: #4f6ef7;
+  color: #67e8f9;
+  font-weight: 600;
 }
 .link-forget {
-  margin-top: 18rpx;
-  color: #909399;
+  margin-top: 16rpx;
+  color: rgba(255, 255, 255, 0.66);
+  font-weight: 400;
 }
 .modal-mask {
   position: fixed;
