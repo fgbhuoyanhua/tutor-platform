@@ -451,11 +451,14 @@ export default {
 
 <style>
 .page {
-  height: 700px;
+  height: 100vh;
   background: #f5f7fa;
+  display: flex;
+  flex-direction: column;
 }
 .chat-list {
-  height: 580px;
+  flex: 1;
+  height: 0;
   padding: 20rpx;
   box-sizing: border-box;
 }
@@ -539,8 +542,10 @@ export default {
   display: flex;
   flex-direction: row;
   padding: 16rpx 20rpx;
+  padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
   background: #ffffff;
   align-items: center;
+  flex-shrink: 0;
 }
 .input {
   flex: 1;
