@@ -9,6 +9,12 @@
       </view>
     </view>
     <text class="cal-range">{{ weekStart }} ~ {{ weekEnd }}</text>
+    <view class="jump-row">
+      <text class="jump-label">跳到指定日期</text>
+      <picker mode="date" :value="jumpDate" @change="onJumpDate">
+        <view class="jump-box">{{ jumpDate == '' ? '选择日期查看对应周' : jumpDate }}</view>
+      </picker>
+    </view>
 
     <view class="day-col" v-for="(day: UTSJSONObject, i: number) in days" :key="i">
       <view class="day-head">
@@ -33,6 +39,7 @@ export default {
   data() {
     return {
       cursor: 0,
+      jumpDate: '',
       allOrders: [] as UTSJSONObject[]
     }
   },
@@ -66,10 +73,25 @@ export default {
     }
   },
   onShow() {
-    this.cursor = this.mondayStart()
+    if (this.cursor == 0) this.cursor = this.mondayStart()
     this.load()
   },
   methods: {
+    onJumpDate(e: UniPickerChangeEvent) {
+      const val = e.detail.value as string
+      this.jumpDate = val
+      const parts = val.split('-')
+      if (parts.length == 3) {
+        const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+        this.cursor = this.mondayOf(d.getTime())
+      }
+    },
+    mondayOf(ts: number): number {
+      const d = new Date(ts)
+      const dow = d.getDay() == 0 ? 7 : d.getDay()
+      const md = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (dow - 1))
+      return md.getTime()
+    },
     mondayStart(): number {
       const now = Date.now()
       const d = new Date(now)
@@ -144,7 +166,28 @@ export default {
 .cal-range {
   font-size: 24rpx;
   color: #909399;
+  margin-bottom: 16rpx;
+}
+.jump-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 12rpx;
+  padding: 16rpx 20rpx;
   margin-bottom: 20rpx;
+}
+.jump-label {
+  font-size: 24rpx;
+  color: #606266;
+  margin-right: 16rpx;
+}
+.jump-box {
+  font-size: 24rpx;
+  color: #4f6ef7;
+  background: #f0f2f5;
+  padding: 10rpx 18rpx;
+  border-radius: 8rpx;
 }
 .day-col {
   margin-bottom: 20rpx;

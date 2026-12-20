@@ -1,0 +1,482 @@
+<template>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;" @scrolltolower="loadMore" lower-threshold="80">
+    <!-- 学生概览 -->
+    <view class="card head-card">
+      <view class="head-row">
+        <view class="avatar"><text class="avatar-text">{{ initial() }}</text></view>
+        <view class="head-info">
+          <text class="name">{{ studentName == '' ? '学生' : studentName }}</text>
+          <text class="sub">共 {{ totalCount }} 次预约</text>
+        </view>
+        <button class="msg-btn" @click="goChat">发消息</button>
+      </view>
+      <view class="stats">
+        <view class="stat">
+          <text class="num">{{ totalCount }}</text>
+          <text class="label">总预约</text>
+        </view>
+        <view class="stat">
+          <text class="num">{{ finishedCount() }}</text>
+          <text class="label">已完成</text>
+        </view>
+        <view class="stat">
+          <text class="num">{{ waitingCount() }}</text>
+          <text class="label">待上</text>
+        </view>
+      </view>
+      <text class="last-line">最近上课日期：{{ lastDate() == '' ? '—' : lastDate() }}</text>
+    </view>
+
+    <text class="section-title">与该学生的订单（{{ totalCount }}）</text>
+    <text v-if="!loading && list.length == 0" class="empty">暂无订单记录</text>
+
+    <view v-for="(o: UTSJSONObject, i: number) in list" :key="i" class="card order-card">
+      <view class="order-head">
+        <text class="subject">{{ o['subjectName'] }}</text>
+        <text class="status">{{ statusText(o) }}</text>
+      </view>
+      <view class="row">
+        <text class="label">订单号</text>
+        <text class="value order-no">{{ o['orderNo'] }}</text>
+      </view>
+      <view class="row">
+        <text class="label">上课时间</text>
+        <text class="value">{{ o['appointDate'] }} {{ o['timeSlot'] }}</text>
+      </view>
+      <view class="row">
+        <text class="label">金额</text>
+        <text class="value price">¥{{ o['totalPrice'] }}</text>
+      </view>
+      <view v-if="o['status'] == 4 && o['cancelNote'] != null" class="row">
+        <text class="label">取消说明</text>
+        <text class="value cancel-note">{{ o['cancelNote'] }}</text>
+      </view>
+      <view v-if="hasReschedule(o)" class="rs-box">
+        <text class="rs-title">调课信息：{{ rsLabel(o) }}</text>
+        <text class="rs-line">原时间：{{ rsOld(o) }}</text>
+        <text class="rs-line">申请改为：{{ rsNew(o) }}</text>
+        <text v-if="rsRejectReason(o) != ''" class="rs-reject">拒绝原因：{{ rsRejectReason(o) }}</text>
+      </view>
+
+      <view class="order-foot">
+        <button v-if="o['status'] == 3 && reportTargetId != o['id']" class="btn-sm btn-primary" @click="openReport(o)">查看学习报告</button>
+        <button v-if="reportTargetId == o['id']" class="btn-sm btn-cancel" @click="closeReport">收起报告</button>
+      </view>
+
+      <view v-if="reportTargetId == o['id']" class="report-panel">
+        <text class="report-title">学习报告</text>
+        <text v-if="reportLoading" class="report-tip">报告加载中...</text>
+        <text v-else-if="reportMissing" class="report-tip">该订单暂无学习报告</text>
+        <view v-else class="report-lines">
+          <text v-for="(line: string, li: number) in reportLines" :key="li" class="report-line">{{ line }}</text>
+        </view>
+      </view>
+    </view>
+
+    <text v-if="loading" class="load-tip">加载中...</text>
+    <text v-if="!loading && !hasMore && list.length > 0" class="load-tip">没有更多了</text>
+    <text class="bottom-spacer"> </text>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import { getStudentOrders, getReport } from '../../api/tutor'
+import { orderStatusLabel } from '../../constants'
+
+export default {
+  data() {
+    return {
+      studentId: 0,
+      studentName: '',
+      list: [] as UTSJSONObject[],
+      totalCount: 0,
+      page: 1,
+      size: 20,
+      loading: false,
+      loadingMore: false,
+      hasMore: true,
+      reportTargetId: -1,
+      reportContent: '',
+      reportLoading: false,
+      reportMissing: false
+    }
+  },
+  computed: {
+    reportLines(): string[] {
+      if (this.reportContent == '') return [] as string[]
+      return this.reportContent.split('\n')
+    }
+  },
+  onLoad(query: OnLoadOptions) {
+    const sid = query['studentId']
+    this.studentId = parseInt(sid != null ? sid.toString() : '0')
+    const sn = query['studentName']
+    this.studentName = sn != null ? decodeURIComponent(sn.toString()) : ''
+  },
+  onShow() {
+    if (this.studentId <= 0) return
+    this.resetAndLoad()
+  },
+  methods: {
+    initial(): string {
+      return this.studentName == '' ? '学' : this.studentName.substring(0, 1)
+    },
+    finishedCount(): number {
+      let n = 0
+      for (let i = 0; i < this.list.length; i++) {
+        if (this.list[i]['status'] as number == 3) n++
+      }
+      return n
+    },
+    waitingCount(): number {
+      let n = 0
+      for (let i = 0; i < this.list.length; i++) {
+        const st = this.list[i]['status'] as number
+        if (st == 0 || st == 1 || st == 2) n++
+      }
+      return n
+    },
+    lastDate(): string {
+      let last = ''
+      for (let i = 0; i < this.list.length; i++) {
+        const d = this.list[i]['appointDate']
+        if (d != null) {
+          const ds = '' + d
+          if (ds > last) last = ds
+        }
+      }
+      return last
+    },
+    statusText(o: UTSJSONObject): string {
+      const s = o['status'] as number
+      if (s != 4) return orderStatusLabel(s)
+      const label = o['cancelReasonLabel']
+      if (label != null) return '已取消 · ' + (label as string)
+      return '已取消'
+    },
+    rsNum(o: UTSJSONObject): number {
+      const v = o['rescheduleStatus']
+      return v == null ? -1 : (v as number)
+    },
+    hasReschedule(o: UTSJSONObject): boolean {
+      return this.rsNum(o) >= 0
+    },
+    rsLabel(o: UTSJSONObject): string {
+      const l = o['rescheduleStatusLabel']
+      if (l != null && (l as string) != '') return l as string
+      const n = this.rsNum(o)
+      if (n == 0) return '待处理'
+      if (n == 1) return '已同意'
+      return '已拒绝'
+    },
+    rsOld(o: UTSJSONObject): string {
+      return (o['rescheduleOldDate'] == null ? '' : '' + o['rescheduleOldDate']) + ' ' + (o['rescheduleOldSlot'] == null ? '' : '' + o['rescheduleOldSlot'])
+    },
+    rsNew(o: UTSJSONObject): string {
+      return (o['rescheduleNewDate'] == null ? '' : '' + o['rescheduleNewDate']) + ' ' + (o['rescheduleNewSlot'] == null ? '' : '' + o['rescheduleNewSlot'])
+    },
+    rsRejectReason(o: UTSJSONObject): string {
+      const r = o['rescheduleRejectReason']
+      return r == null ? '' : (r as string)
+    },
+    resetAndLoad() {
+      this.page = 1
+      this.list = [] as UTSJSONObject[]
+      this.totalCount = 0
+      this.hasMore = true
+      this.load(false)
+    },
+    async load(append: boolean) {
+      if (append) {
+        if (this.loading || this.loadingMore || !this.hasMore) return
+        this.loadingMore = true
+      } else {
+        this.loading = true
+      }
+      try {
+        const res = await getStudentOrders(this.studentId, this.page, this.size)
+        const records = res['records'] as UTSJSONObject[]
+        const total = res['total']
+        if (total != null) this.totalCount = total as number
+        if (append) {
+          const merged: UTSJSONObject[] = this.list
+          for (let i = 0; i < records.length; i++) merged.push(records[i])
+          this.list = merged
+        } else {
+          this.list = records
+          if (total == null) this.totalCount = records.length
+        }
+        this.hasMore = records.length >= this.size
+        if (this.hasMore) this.page = this.page + 1
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.loading = false
+        this.loadingMore = false
+      }
+    },
+    loadMore() {
+      if (this.hasMore && !this.loading && !this.loadingMore) this.load(true)
+    },
+    goChat() {
+      if (this.studentId <= 0) return
+      uni.navigateTo({
+        url: '/pages/message/chat?otherId=' + this.studentId + '&otherName=' + encodeURIComponent(this.studentName)
+      })
+    },
+    closeReport() {
+      this.reportTargetId = -1
+    },
+    async openReport(o: UTSJSONObject) {
+      this.reportTargetId = o['id'] as number
+      this.reportContent = ''
+      this.reportMissing = false
+      this.reportLoading = true
+      try {
+        const res = await getReport(o['id'] as number)
+        const c = res['content']
+        if (c != null && (c as string) != '') {
+          this.reportContent = c as string
+        } else {
+          this.reportMissing = true
+        }
+      } catch (e) {
+        this.reportMissing = true
+      } finally {
+        this.reportLoading = false
+      }
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  background: #f5f7fa;
+  padding-top: 20rpx; padding-right: 20rpx; padding-left: 20rpx;
+}
+.bottom-spacer {
+  height: 80rpx;
+  font-size: 1px;
+  line-height: 80rpx;
+}
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+.head-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.avatar {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 44rpx;
+  background: #4f6ef7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.avatar-text {
+  font-size: 34rpx;
+  color: #ffffff;
+  font-weight: 600;
+}
+.head-info {
+  flex: 1;
+  margin-left: 20rpx;
+}
+.name {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.sub {
+  font-size: 24rpx;
+  color: #909399;
+  margin-top: 4rpx;
+}
+.msg-btn {
+  font-size: 24rpx;
+  color: #ffffff;
+  background: #4f6ef7;
+  padding: 12rpx 24rpx;
+  border-radius: 30rpx;
+  height: 60rpx;
+  line-height: 60rpx;
+  margin: 0;
+}
+.stats {
+  display: flex;
+  flex-direction: row;
+  margin-top: 20rpx;
+  border-top-width: 1px;
+  border-top-color: #ebeef5;
+  padding-top: 16rpx;
+}
+.stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #4f6ef7;
+}
+.label {
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 4rpx;
+}
+.last-line {
+  display: block;
+  font-size: 24rpx;
+  color: #606266;
+  margin-top: 16rpx;
+}
+.section-title {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+  margin: 10rpx 4rpx 16rpx;
+}
+.order-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+.subject {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.status {
+  font-size: 24rpx;
+  color: #4f6ef7;
+}
+.row {
+  display: flex;
+  flex-direction: row;
+  padding: 6rpx 0;
+}
+.label {
+  width: 120rpx;
+  font-size: 26rpx;
+  color: #909399;
+  flex-shrink: 0;
+}
+.value {
+  flex: 1;
+  font-size: 26rpx;
+  color: #333;
+}
+.order-no {
+  font-size: 24rpx;
+  color: #606266;
+  word-break: break-all;
+}
+.price {
+  color: #f56c6c;
+  font-weight: 600;
+}
+.cancel-note {
+  color: #f56c6c;
+}
+.rs-box {
+  margin-top: 12rpx;
+  padding: 14rpx;
+  background: #fff7e6;
+  border-radius: 10rpx;
+}
+.rs-title {
+  display: block;
+  font-size: 24rpx;
+  color: #b88230;
+  font-weight: 600;
+  margin-bottom: 6rpx;
+}
+.rs-line {
+  display: block;
+  font-size: 22rpx;
+  color: #606266;
+  line-height: 34rpx;
+}
+.rs-reject {
+  display: block;
+  font-size: 22rpx;
+  color: #f56c6c;
+  margin-top: 4rpx;
+}
+.order-foot {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  margin-top: 14rpx;
+}
+.btn-sm {
+  font-size: 24rpx;
+  padding: 10rpx 22rpx;
+  border-radius: 8rpx;
+  height: 58rpx;
+  line-height: 58rpx;
+  margin: 0;
+}
+.btn-primary {
+  background: #4f6ef7;
+  color: #ffffff;
+}
+.btn-cancel {
+  background: #f0f2f5;
+  color: #606266;
+}
+.report-panel {
+  margin-top: 16rpx;
+  padding: 16rpx;
+  background: #f8fafc;
+  border-radius: 10rpx;
+}
+.report-title {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 10rpx;
+}
+.report-tip {
+  display: block;
+  font-size: 24rpx;
+  color: #909399;
+  padding: 8rpx 0;
+}
+.report-lines {
+  display: flex;
+  flex-direction: column;
+}
+.report-line {
+  font-size: 25rpx;
+  color: #333333;
+  line-height: 42rpx;
+}
+.empty {
+  text-align: center;
+  color: #909399;
+  padding: 100rpx 0;
+  font-size: 26rpx;
+}
+.load-tip {
+  display: block;
+  text-align: center;
+  color: #c0c4cc;
+  font-size: 24rpx;
+  padding: 16rpx 0;
+}
+</style>

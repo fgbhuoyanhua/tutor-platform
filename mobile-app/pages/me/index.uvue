@@ -8,7 +8,8 @@
       <view class="user-meta">
         <text class="user-name">{{ user != null ? ((user!['realName'] != null && user!['realName'] != '') ? user!['realName'] : user!['username']) : '' }}</text>
         <text class="user-role">{{ roleLabel }}</text>
-        <text class="avatar-hint">点击头像可更换</text>
+        <text v-if="regionText() != ''" class="user-region">地区：{{ regionText() }}</text>
+        <text class="avatar-hint">点击头像可更换（不超过 5MB）</text>
       </view>
     </view>
 
@@ -22,7 +23,11 @@
         <text class="label">真实姓名</text>
         <input class="input" v-model="realName" placeholder="请输入真实姓名" />
       </view>
-      <button class="btn-primary" @click="saveProfile">保存资料</button>
+      <view class="form-row">
+        <text class="label">所在地区</text>
+        <input class="input" v-model="region" placeholder="如：苏州（用于首页默认筛选城市）" />
+      </view>
+      <button class="btn-primary" :loading="saving" @click="saveProfile">保存资料</button>
     </view>
 
     <view class="card menu-card">
@@ -44,12 +49,20 @@
         <text class="menu-text">我的候补</text>
         <text class="menu-arrow">›</text>
       </view>
+      <view v-if="role == 1" class="menu-item menu-item-gap" @click="goComplaint">
+        <text class="menu-text">投诉举报</text>
+        <text class="menu-arrow">›</text>
+      </view>
+      <view v-if="role == 1" class="menu-item menu-item-gap" @click="goFavorites">
+        <text class="menu-text">我的收藏</text>
+        <text class="menu-arrow">›</text>
+      </view>
       <view class="menu-item menu-item-gap" @click="goAnnouncements">
         <text class="menu-text">系统公告</text>
         <text class="menu-arrow">›</text>
       </view>
-      <view v-if="role != 2" class="menu-item menu-item-gap" @click="goComplaint">
-        <text class="menu-text">投诉举报</text>
+      <view class="menu-item menu-item-gap" @click="contactAdmin">
+        <text class="menu-text">联系管理员</text>
         <text class="menu-arrow">›</text>
       </view>
       <view class="menu-item" @click="goPassword">
@@ -59,20 +72,25 @@
     </view>
 
     <button class="btn-logout" @click="logout">退出登录</button>
+    <text class="bottom-spacer"> </text>
   </scroll-view>
 </template>
 
 <script lang="uts">
-import { getUser, setUser, clearToken } from '../../utils/storage'
-import { updateProfile, uploadAvatar } from '../../api/user'
+import { getUser, setUser, clearToken, getToken } from '../../utils/storage'
+import { updateProfile, uploadAvatar, getProfile } from '../../api/user'
+import { getAdminContact } from '../../api/auth'
 import { avatarSrc } from '../../utils/request'
 import { ROLE_LABELS_FN } from '../../constants'
+import { updateMessageBadge } from '../../utils/badge'
 
 export default {
   data() {
     return {
       user: null as UTSJSONObject | null,
       realName: '',
+      region: '',
+      saving: false,
       winHeight: 600
     }
   },
@@ -106,8 +124,30 @@ export default {
     const u = getUser()
     this.user = u
     this.realName = (u != null && u['realName'] != null) ? (u['realName'] as string) : ''
+    this.region = (u != null && u['region'] != null) ? (u['region'] as string) : ''
+    updateMessageBadge()
+    if (getToken() != '') this.refreshProfile()
   },
   methods: {
+    regionText(): string {
+      return this.region == '' ? '' : this.region
+    },
+    async refreshProfile() {
+      try {
+        const p = await getProfile()
+        const rn = p['realName'] != null ? (p['realName'] as string) : this.realName
+        const rg = p['region'] != null ? (p['region'] as string) : ''
+        this.realName = rn
+        this.region = rg
+        if (this.user != null) {
+          this.user!.set('realName', rn)
+          this.user!.set('region', rg)
+          const av = p['avatar']
+          if (av != null) this.user!.set('avatar', av)
+          setUser(this.user!)
+        }
+      } catch (e) {}
+    },
     chooseAvatar() {
       uni.chooseImage({
         count: 1,
@@ -115,7 +155,15 @@ export default {
         sourceType: ['album', 'camera'],
         success: (res) => {
           const paths = res.tempFilePaths as string[]
-          if (paths.length == 0) return
+          if (paths == null || paths.length == 0) return
+          const files = res.tempFiles
+          if (files != null && files.length > 0) {
+            const sz = files[0].size
+            if (sz != null && (sz as number) > 5 * 1024 * 1024) {
+              uni.showToast({ title: '头像不能超过 5MB', icon: 'none', duration: 3000 })
+              return
+            }
+          }
           this.doUploadAvatar(paths[0])
         }
       })
@@ -124,17 +172,20 @@ export default {
       uni.showLoading({ title: '上传中' })
       try {
         const r = await uploadAvatar(filePath)
-        const url = r['data'] as string
-        if (url != null && url != '' && this.user != null) {
-          this.user!.set('avatar', url)
-          // 立即刷新本地登录态，返回列表页/重新进入本页都能直接看到新头像
-          setUser(this.user!)
+        const d = r['data']
+        const url = d == null ? '' : ('' + d)
+        if (url != '') {
+          if (this.user != null) {
+            this.user!.set('avatar', url)
+            setUser(this.user!)
+          }
         }
         uni.hideLoading()
         uni.showToast({ title: '头像已更新', icon: 'success' })
-      } catch (e) {
+      } catch (e: any) {
         uni.hideLoading()
-        uni.showToast({ title: '上传失败，请重试', icon: 'none' })
+        const msg = (e != null && e.message != null) ? (e.message as string) : '上传失败，请重试'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
       }
     },
     goFavorites() {
@@ -163,15 +214,41 @@ export default {
         uni.showToast({ title: '真实姓名不能为空', icon: 'none' })
         return
       }
+      if (this.saving) return
+      this.saving = true
       try {
-        await updateProfile(this.realName.trim())
+        const rn = this.realName.trim()
+        const rg = this.region.trim()
+        await updateProfile(rn, rg)
         if (this.user != null) {
-          this.user!.set('realName', this.realName.trim())
+          this.user!.set('realName', rn)
+          this.user!.set('region', rg)
           setUser(this.user!)
         }
+        this.region = rg
         uni.showToast({ title: '已保存', icon: 'success' })
-      } catch (e) {
-        uni.showToast({ title: '保存失败', icon: 'none' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '保存失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.saving = false
+      }
+    },
+    async contactAdmin() {
+      try {
+        const c = await getAdminContact()
+        const id = c['adminId']
+        if (id == null) {
+          uni.showToast({ title: '暂未配置管理员联系方式', icon: 'none' })
+          return
+        }
+        const name = c['adminName'] != null ? (c['adminName'] as string) : '管理员'
+        uni.navigateTo({
+          url: '/pages/message/chat?otherId=' + (id as number) + '&otherName=' + encodeURIComponent(name)
+        })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '获取管理员信息失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       }
     },
     goPassword() {
@@ -203,8 +280,18 @@ export default {
      UVUE 会把它当 flex 容器处理，导致 scrollable=false、页面无法滚动。
      对照：订单列表页 .page 只有 background，滚动正常。 */
   background: #f5f7fa;
-  padding-top: 20rpx; padding-right: 0; padding-left: 0; padding-bottom: 300rpx;
+  padding-top: 20rpx; padding-right: 0; padding-left: 0; padding-bottom: 0;
   box-sizing: border-box;
+}
+.bottom-spacer {
+  height: 60rpx;
+  font-size: 1px;
+  line-height: 60rpx;
+}
+.user-region {
+  font-size: 22rpx;
+  color: #6b7280;
+  margin-top: 6rpx;
 }
 .card {
   background: #ffffff;

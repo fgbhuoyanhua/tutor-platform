@@ -1,4 +1,4 @@
-import { get, post, put } from '../utils/request'
+import { get, post, put, uploadFile } from '../utils/request'
 
 export function pageTutors(params: Map<string, any>): Promise<UTSJSONObject> {
   return get('/tutors', params)
@@ -12,8 +12,9 @@ export function getTutorIncome(month: string): Promise<UTSJSONObject> {
   return get('/tutors/income?month=' + month, null)
 }
 
-export function getTutorDashboard(): Promise<UTSJSONObject> {
-  return get('/tutors/dashboard', null)
+/** 老师端数据看板：params 可放 startDate/endDate/range */
+export function getTutorDashboard(params: Map<string, any> | null): Promise<UTSJSONObject> {
+  return get('/tutors/dashboard', params)
 }
 
 export function getMyStudents(): Promise<UTSJSONObject> {
@@ -58,4 +59,49 @@ export function rankingTutors(limit: number, sort: string): Promise<UTSJSONObjec
   params.set('limit', limit)
   params.set('sort', sort)
   return get('/tutors/ranking', params)
+}
+
+/** 老师端：我的学生详情订单列表（复用订单分页 studentId 过滤） */
+export function getStudentOrders(studentId: number, page: number, size: number): Promise<UTSJSONObject> {
+  const params = new Map<string, any>()
+  params.set('page', page)
+  params.set('size', size)
+  params.set('studentId', studentId)
+  return get('/appointments', params)
+}
+
+/** 老师端：我的家教信息 */
+export function getMyTutor(): Promise<UTSJSONObject> {
+  return get('/tutors/mine', null)
+}
+
+export function publishTutor(body: Map<string, any>): Promise<UTSJSONObject> {
+  return post('/tutors', body)
+}
+
+export function updateTutor(id: number, body: Map<string, any>): Promise<UTSJSONObject> {
+  return put('/tutors/' + id, body)
+}
+
+export function offlineTutor(id: number): Promise<UTSJSONObject> {
+  return put('/tutors/' + id + '/offline', new Map<string, any>())
+}
+
+export function onlineTutor(id: number): Promise<UTSJSONObject> {
+  return put('/tutors/' + id + '/online', new Map<string, any>())
+}
+
+/** 资格认证：我的认证信息 */
+export function getMyCert(): Promise<UTSJSONObject> {
+  return get('/tutor-cert/my', null)
+}
+
+/** 资格认证：上传证明材料（字段名 file），返回 data 为 certUrl */
+export function uploadCertFile(filePath: string): Promise<UTSJSONObject> {
+  return uploadFile('/tutor-cert/upload', filePath, 'file')
+}
+
+/** 资格认证：提交/重新提交 */
+export function submitCert(body: Map<string, any>): Promise<UTSJSONObject> {
+  return post('/tutor-cert', body)
 }

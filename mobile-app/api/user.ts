@@ -1,8 +1,13 @@
-import { put, uploadFile } from '../utils/request'
+import { get, put, uploadFile } from '../utils/request'
 
-export function updateProfile(realName: string): Promise<UTSJSONObject> {
+export function getProfile(): Promise<UTSJSONObject> {
+  return get('/users/profile', null)
+}
+
+export function updateProfile(realName: string, region: string): Promise<UTSJSONObject> {
   const body = new Map<string, any>()
   body.set('realName', realName)
+  body.set('region', region)
   return put('/users/profile', body)
 }
 

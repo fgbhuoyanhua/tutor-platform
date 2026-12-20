@@ -9,14 +9,15 @@
         <text class="title">{{ detail!['title'] }}</text>
       </view>
       <text class="time">{{ detail!['createTime'] }}</text>
-      <text class="content">{{ detail!['content'] }}</text>
+      <text class="content" user-select="true">{{ detail!['content'] }}</text>
     </view>
     <text v-else class="empty">公告不存在或已下线</text>
   </scroll-view>
 </template>
 
 <script lang="uts">
-import { getAnnouncement } from '../../api/waitlist'
+import { getAnnouncement, markAnnouncementRead } from '../../api/waitlist'
+import { updateMessageBadge } from '../../utils/badge'
 
 export default {
   data() {
@@ -24,7 +25,8 @@ export default {
       id: 0,
       detail: null as UTSJSONObject | null,
       loading: true,
-      pinned: false
+      pinned: false,
+      marked: false
     }
   },
   onLoad(query: OnLoadOptions) {
@@ -40,8 +42,17 @@ export default {
         this.detail = a
         const p = a['pinned']
         this.pinned = p != null && (p as number) == 1
-      } catch (e) {
+        if (!this.marked && this.id > 0) {
+          this.marked = true
+          try {
+            await markAnnouncementRead(this.id)
+            updateMessageBadge()
+          } catch (e2) {}
+        }
+      } catch (e: any) {
         this.detail = null
+        const msg = (e != null && e.message != null) ? (e.message as string) : '公告不存在或已下线'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       } finally {
         this.loading = false
       }

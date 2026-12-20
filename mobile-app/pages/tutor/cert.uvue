@@ -7,22 +7,58 @@
         <text :class="'status-badge ' + statusClass">{{ statusText }}</text>
       </view>
 
-      <!-- 已认证：只读 -->
+      <!-- 已认证：完整展示 -->
       <view v-if="certStatus == 2">
-        <view class="kv"><text class="k">院校</text><text class="v">{{ schoolText }}</text></view>
-        <view class="kv"><text class="k">专业</text><text class="v">{{ majorText }}</text></view>
-        <view class="kv"><text class="k">年级</text><text class="v">{{ gradeText }}</text></view>
-        <text class="tip">认证信息已展示在老师列表与详情页</text>
+        <view class="kv"><text class="k">院校</text><text class="v">{{ schoolText == '' ? '-' : schoolText }}</text></view>
+        <view class="kv"><text class="k">专业</text><text class="v">{{ majorText == '' ? '-' : majorText }}</text></view>
+        <view class="kv"><text class="k">年级</text><text class="v">{{ gradeText == '' ? '-' : gradeText }}</text></view>
+        <view class="kv"><text class="k">证明类型</text><text class="v">{{ certTypeText == '' ? '-' : certTypeText }}</text></view>
+        <view v-if="certNoText != ''" class="kv"><text class="k">报告编号</text><text class="v">{{ certNoText }}</text></view>
+        <view v-if="noteText != ''" class="kv"><text class="k">补充说明</text><text class="v">{{ noteText }}</text></view>
+        <view class="kv"><text class="k">提交时间</text><text class="v">{{ createTimeText == '' ? '-' : createTimeText }}</text></view>
+        <view class="kv"><text class="k">通过时间</text><text class="v">{{ reviewTimeText == '' ? '-' : reviewTimeText }}</text></view>
+        <view v-if="certUrlText != ''" class="proof-block">
+          <text class="proof-label">证明材料</text>
+          <view v-if="isPdfUrl(certUrlText)" class="pdf-box" @click="previewCert">
+            <text class="pdf-icon">PDF</text>
+            <text class="pdf-tip">PDF 证明材料请在电脑端查看/下载</text>
+          </view>
+          <image v-else class="proof-img" :src="proofSrc(certUrlText)" mode="aspectFit" @click="previewCert" />
+          <text class="proof-hint">点击材料可放大查看</text>
+        </view>
+        <text class="tip">认证信息已展示在老师列表与详情页；如果院校或证明材料有更新，可重新提交认证。</text>
+        <button class="btn-secondary" @click="toggleForm">{{ showForm ? '取消更新' : '更新认证材料（重新认证）' }}</button>
       </view>
 
       <!-- 待审 -->
       <view v-else-if="certStatus == 1">
-        <text class="tip">材料已提交，等待管理员审核，结果会通过站内消息通知</text>
+        <text class="tip">材料已提交，等待管理员审核，结果会通过站内消息通知。如需补充新材料，可更新后重新提交。</text>
+        <view v-if="schoolText != ''" class="kv"><text class="k">院校</text><text class="v">{{ schoolText }}</text></view>
+        <view v-if="majorText != ''" class="kv"><text class="k">专业</text><text class="v">{{ majorText }}</text></view>
+        <view v-if="gradeText != ''" class="kv"><text class="k">年级</text><text class="v">{{ gradeText }}</text></view>
+        <view v-if="certUrlText != ''" class="proof-block">
+          <text class="proof-label">已提交的证明材料</text>
+          <view v-if="isPdfUrl(certUrlText)" class="pdf-box" @click="previewCert">
+            <text class="pdf-icon">PDF</text>
+            <text class="pdf-tip">PDF 证明材料请在电脑端查看/下载</text>
+          </view>
+          <image v-else class="proof-img" :src="proofSrc(certUrlText)" mode="aspectFit" @click="previewCert" />
+        </view>
+        <button class="btn-secondary" @click="toggleForm">{{ showForm ? '取消更新' : '更新认证材料（重新认证）' }}</button>
       </view>
 
-      <!-- 未提交或驳回：表单 -->
+      <!-- 驳回 -->
+      <view v-else-if="certStatus == 3" class="error-text">
+        <text>上次未通过：{{ reviewNote == '' ? '管理员未填写原因' : reviewNote }}</text>
+      </view>
       <view v-else>
-        <text v-if="certStatus == 3" class="error-text">上次未通过：{{ reviewNote }}</text>
+        <text class="tip">尚未提交认证材料，请如实填写以下信息并上传证明材料。</text>
+      </view>
+
+      <!-- 表单：未提交/驳回直接展示；已认证/待审点击更新后展开 -->
+      <view v-if="certStatus == 0 || certStatus == 3 || showForm">
+        <view v-if="certStatus == 2 || certStatus == 1" class="form-divider"></view>
+        <text v-if="certStatus == 2 || certStatus == 1" class="form-title">重新认证信息</text>
 
         <view class="form-row">
           <text class="label">就读院校</text>
@@ -35,14 +71,14 @@
 
         <text class="sub-label">年级</text>
         <view class="chips">
-          <text v-for="(g, i) in grades" :key="i"
+          <text v-for="(g: string, i: number) in grades" :key="i"
                 :class="gradeLevel == g ? 'chip chip-on' : 'chip'"
                 @click="pickGrade(g)">{{ g }}</text>
         </view>
 
         <text class="sub-label">证明类型</text>
         <view class="chips">
-          <text v-for="(l, i) in certLabels" :key="i"
+          <text v-for="(l: string, i: number) in certLabels" :key="i"
                 :class="certType == (i + 1) ? 'chip chip-on' : 'chip'"
                 @click="pickType(i + 1)">{{ l }}</text>
         </view>
@@ -57,16 +93,32 @@
           <input class="input" v-model="note" placeholder="可不填" />
         </view>
 
-        <text class="tip">证明材料图片请在网页端上传；此处提交文字信息后，管理员会联系你补充材料。</text>
+        <text class="sub-label">证明材料（图片，≤5MB）</text>
+        <view v-if="certUrl != ''" class="upload-preview-box">
+          <image v-if="!isPdfUrl(certUrl)" class="upload-preview" :src="proofSrc(certUrl)" mode="aspectFit" @click="previewUploaded" />
+          <view v-else class="pdf-box" @click="previewUploaded">
+            <text class="pdf-icon">PDF</text>
+            <text class="pdf-tip">PDF 已上传，请在电脑端查看/下载</text>
+          </view>
+          <view class="upload-ops">
+            <text class="upload-tip">证明材料已上传</text>
+            <text class="upload-del" @click="removeCert">删除重传</text>
+          </view>
+        </view>
+        <view v-else class="upload-box" @click="chooseCert">
+          <text class="upload-plus">＋</text>
+          <text class="upload-text">{{ uploading ? '上传中...' : '点击上传证明材料图片' }}</text>
+        </view>
 
-        <button class="btn-primary" :disabled="submitting" @click="submitCert">提交认证</button>
+        <button class="btn-primary" :disabled="submitting || uploading" @click="submitCert">{{ submitBtnText() }}</button>
       </view>
     </view>
   </scroll-view>
 </template>
 
 <script lang="uts">
-import { get, post } from '../../utils/request'
+import { getMyCert, submitCert as submitCertApi, uploadCertFile } from '../../api/tutor'
+import { authFileSrc } from '../../utils/request'
 
 export default {
   data() {
@@ -77,11 +129,20 @@ export default {
       certType: 1,
       certNo: '',
       note: '',
+      certUrl: '',
       certStatus: 0,
       reviewNote: '',
       schoolText: '',
       majorText: '',
       gradeText: '',
+      certTypeText: '',
+      certNoText: '',
+      noteText: '',
+      certUrlText: '',
+      reviewTimeText: '',
+      createTimeText: '',
+      showForm: false,
+      uploading: false,
       submitting: false,
       grades: ['大一', '大二', '大三', '大四', '研一', '研二', '研三'] as string[],
       certLabels: ['学生证', '学信网报告', '校园卡', '校园邮箱', '其他'] as string[]
@@ -105,32 +166,116 @@ export default {
     this.loadCert()
   },
   methods: {
+    strField(o: UTSJSONObject, key: string): string {
+      const v = o[key]
+      return v == null ? '' : ('' + v)
+    },
     async loadCert() {
       try {
-        const res = await get('/tutor-cert/my', null)
+        const res = await getMyCert()
         const cs = res['certStatus']
         this.certStatus = cs == null ? 0 : (cs as number)
-        const rn = res['reviewNote']
-        this.reviewNote = rn == null ? '' : (rn as string)
-        const s = res['school']
-        this.schoolText = s == null ? '' : (s as string)
-        const m = res['major']
-        this.majorText = m == null ? '' : (m as string)
-        const g = res['gradeLevel']
-        this.gradeText = g == null ? '' : (g as string)
-        // 驳回时回填上次填写的内容，方便修改重提
-        if (this.certStatus == 3) {
+        this.reviewNote = this.strField(res, 'reviewNote')
+        this.schoolText = this.strField(res, 'school')
+        this.majorText = this.strField(res, 'major')
+        this.gradeText = this.strField(res, 'gradeLevel')
+        this.certTypeText = this.strField(res, 'certTypeLabel')
+        this.certNoText = this.strField(res, 'certNo')
+        this.noteText = this.strField(res, 'note')
+        this.certUrlText = this.strField(res, 'certUrl')
+        this.reviewTimeText = this.strField(res, 'reviewTime')
+        this.createTimeText = this.strField(res, 'createTime')
+        // 已认证 / 待审 / 驳回都回填上次提交内容，方便直接更新重提
+        if (this.certStatus >= 1) {
           this.school = this.schoolText
           this.major = this.majorText
           this.gradeLevel = this.gradeText
           const ct = res['certType']
           if (ct != null) this.certType = ct as number
-          const cn = res['certNo']
-          if (cn != null) this.certNo = cn as string
+          this.certNo = this.certNoText
+          this.note = this.noteText
+          this.certUrl = this.certUrlText
         }
-      } catch (e) {
-        // 未登录或无家教信息时静默
+        if (this.certStatus == 3) this.showForm = true
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '认证信息加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
       }
+    },
+    toggleForm() {
+      this.showForm = !this.showForm
+    },
+    submitBtnText(): string {
+      if (this.certStatus == 2) return '提交重新认证'
+      if (this.certStatus == 1) return '提交更新材料'
+      return '提交认证'
+    },
+    isPdfUrl(u: string): boolean {
+      return u.toLowerCase().indexOf('.pdf') >= 0
+    },
+    proofSrc(u: string): string {
+      return authFileSrc(u)
+    },
+    previewUrl(u: string) {
+      if (u == '') return
+      if (this.isPdfUrl(u)) {
+        uni.showModal({
+          title: 'PDF 证明材料',
+          content: '当前为微信小程序环境，PDF 证明材料请在电脑端查看/下载。',
+          showCancel: false
+        })
+        return
+      }
+      uni.previewImage({ urls: [authFileSrc(u)], current: 0 })
+    },
+    previewCert() {
+      this.previewUrl(this.certUrlText)
+    },
+    previewUploaded() {
+      this.previewUrl(this.certUrl)
+    },
+    chooseCert() {
+      if (this.uploading) return
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+        success: (res) => {
+          const paths = res.tempFilePaths as string[]
+          if (paths == null || paths.length == 0) return
+          const files = res.tempFiles
+          if (files != null && files.length > 0) {
+            const sz = files[0].size
+            if (sz != null && (sz as number) > 5 * 1024 * 1024) {
+              uni.showToast({ title: '证明材料不能超过 5MB', icon: 'none', duration: 3000 })
+              return
+            }
+          }
+          this.uploadCert(paths[0])
+        }
+      })
+    },
+    async uploadCert(path: string) {
+      this.uploading = true
+      try {
+        const res = await uploadCertFile(path)
+        const d = res['data']
+        const url = d == null ? '' : ('' + d)
+        if (url == '') {
+          uni.showToast({ title: '上传失败：未返回材料地址', icon: 'none' })
+          return
+        }
+        this.certUrl = url
+        uni.showToast({ title: '材料已上传', icon: 'success' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '材料上传失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.uploading = false
+      }
+    },
+    removeCert() {
+      this.certUrl = ''
     },
     pickGrade(g: string) {
       this.gradeLevel = g
@@ -147,6 +292,7 @@ export default {
         uni.showToast({ title: '学信网报告需填报告编号', icon: 'none' })
         return
       }
+      if (this.submitting) return
       this.submitting = true
       try {
         const m = new Map<string, any>()
@@ -156,12 +302,14 @@ export default {
         m.set('certType', this.certType)
         if (this.certNo.trim() != '') m.set('certNo', this.certNo.trim())
         if (this.note.trim() != '') m.set('note', this.note.trim())
-        await post('/tutor-cert', m)
+        if (this.certUrl != '') m.set('certUrl', this.certUrl)
+        await submitCertApi(m)
         uni.showToast({ title: '已提交，等待审核', icon: 'success' })
-        this.loadCert()
-      } catch (e) {
-        const err = e as Error
-        uni.showToast({ title: err.message, icon: 'none' })
+        this.showForm = false
+        await this.loadCert()
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '提交失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
       } finally {
         this.submitting = false
       }
@@ -213,16 +361,20 @@ export default {
   display: flex;
   flex-direction: row;
   padding-top: 12rpx; padding-bottom: 12rpx;
+  border-bottom-width: 1px;
+  border-bottom-color: #f5f5f5;
 }
 .k {
-  width: 120rpx;
+  width: 150rpx;
   font-size: 26rpx;
   color: #6b7280;
+  flex-shrink: 0;
 }
 .v {
   flex: 1;
   font-size: 26rpx;
   color: #1a1b1c;
+  word-break: break-all;
 }
 .form-row {
   display: flex;
@@ -272,9 +424,11 @@ export default {
   color: #ffffff;
 }
 .tip {
+  display: block;
   font-size: 24rpx;
   color: #9ca3af;
   margin-top: 16rpx;
+  line-height: 36rpx;
 }
 .error-text {
   font-size: 24rpx;
@@ -283,6 +437,108 @@ export default {
   border-radius: 10rpx;
   padding: 16rpx;
   margin-bottom: 8rpx;
+  line-height: 36rpx;
+}
+.proof-block {
+  margin-top: 20rpx;
+}
+.proof-label {
+  display: block;
+  font-size: 26rpx;
+  color: #606266;
+  margin-bottom: 12rpx;
+}
+.proof-img {
+  width: 100%;
+  height: 360rpx;
+  background: #f5f7fa;
+  border-radius: 12rpx;
+}
+.proof-hint {
+  display: block;
+  font-size: 22rpx;
+  color: #9ca3af;
+  margin-top: 8rpx;
+}
+.pdf-box {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  background: #fef2f2;
+  border-radius: 12rpx;
+  padding: 20rpx;
+}
+.pdf-icon {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #ffffff;
+  background: #dc2626;
+  padding: 6rpx 16rpx;
+  border-radius: 8rpx;
+  margin-right: 16rpx;
+}
+.pdf-tip {
+  flex: 1;
+  font-size: 24rpx;
+  color: #b91c1c;
+}
+.form-divider {
+  height: 1px;
+  background: #e5e7eb;
+  margin-top: 24rpx;
+  margin-bottom: 20rpx;
+}
+.form-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.upload-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 180rpx;
+  border: 1px dashed #c0c4cc;
+  border-radius: 12rpx;
+  background: #fafafa;
+  margin-top: 8rpx;
+}
+.upload-plus {
+  font-size: 48rpx;
+  color: #909399;
+  line-height: 56rpx;
+}
+.upload-text {
+  font-size: 24rpx;
+  color: #909399;
+  margin-top: 6rpx;
+}
+.upload-preview-box {
+  background: #f8fafc;
+  border-radius: 12rpx;
+  padding: 16rpx;
+}
+.upload-preview {
+  width: 100%;
+  height: 300rpx;
+  background: #eef2ff;
+  border-radius: 10rpx;
+}
+.upload-ops {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12rpx;
+}
+.upload-tip {
+  font-size: 24rpx;
+  color: #059669;
+}
+.upload-del {
+  font-size: 24rpx;
+  color: #f56c6c;
 }
 .btn-primary {
   margin-top: 24rpx;
@@ -292,6 +548,17 @@ export default {
   height: 88rpx;
   line-height: 88rpx;
   font-size: 30rpx;
+  flex-shrink: 0;
+}
+.btn-secondary {
+  margin-top: 20rpx;
+  background: #ffffff;
+  color: #4f6ef7;
+  border: 1px solid #4f6ef7;
+  border-radius: 12rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 28rpx;
   flex-shrink: 0;
 }
 </style>

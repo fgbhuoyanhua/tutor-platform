@@ -7,24 +7,25 @@
       </view>
       <view class="row">
         <text class="label">新日期</text>
-        <picker mode="date" :start="today" @change="onDateChange">
-          <view class="picker">{{ newDate || '请选择新日期' }}</view>
+        <picker mode="date" :start="today" :end="maxDate" :value="newDate" @change="onDateChange">
+          <view class="picker">{{ newDate == '' ? '请选择新日期（30 天内）' : newDate }}</view>
         </picker>
       </view>
       <view class="row">
         <text class="label">新时段</text>
         <picker :range="slots" @change="onSlotChange">
-          <view class="picker">{{ newSlot || '请选择新时段' }}</view>
+          <view class="picker">{{ newSlot == '' ? '请选择新时段' : newSlot }}</view>
         </picker>
       </view>
+      <text class="tip">可选日期为今天起 30 天内，时段固定为 09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00</text>
     </view>
-    <button class="submit" @click="submit">提交申请</button>
+    <button class="submit" :loading="submitting" @click="submit">提交申请</button>
   </scroll-view>
 </template>
 
 <script lang="uts">
 import { rescheduleRequest } from '../../api/order'
-import { TIME_SLOTS } from '../../constants'
+import { TIME_SLOTS, MAX_ADVANCE_DAYS } from '../../constants'
 
 export default {
   data() {
@@ -35,7 +36,9 @@ export default {
       newDate: '',
       newSlot: '',
       slots: TIME_SLOTS as string[],
-      today: ''
+      today: '',
+      maxDate: '',
+      submitting: false
     }
   },
   onLoad(query: OnLoadOptions) {
@@ -48,8 +51,14 @@ export default {
     const d = new Date()
     const y = d.getFullYear()
     const m = (d.getMonth() + 1).toString().padStart(2, '0')
-    const day = d.getDate().toString().padStart(2, '0')
+    const day = (d.getDate() < 10 ? '0' + d.getDate() : '' + d.getDate())
     this.today = y + '-' + m + '-' + day
+    const d2 = new Date()
+    d2.setDate(d2.getDate() + MAX_ADVANCE_DAYS)
+    const y2 = d2.getFullYear()
+    const m2 = d2.getMonth() + 1
+    const day2 = d2.getDate()
+    this.maxDate = y2 + '-' + (m2 < 10 ? '0' + m2 : '' + m2) + '-' + (day2 < 10 ? '0' + day2 : '' + day2)
   },
   methods: {
     onDateChange(e: UniPickerChangeEvent) {
@@ -64,14 +73,26 @@ export default {
         uni.showToast({ title: '请选择新日期和时段', icon: 'none' })
         return
       }
+      if (this.newDate < this.today || this.newDate > this.maxDate) {
+        uni.showToast({ title: '只能改到 30 天以内的日期', icon: 'none', duration: 3000 })
+        return
+      }
+      if (this.newDate == this.oldDate && this.newSlot == this.oldSlot) {
+        uni.showToast({ title: '新时间不能与原时间相同', icon: 'none' })
+        return
+      }
+      this.submitting = true
       try {
         await rescheduleRequest(this.orderId, this.newDate, this.newSlot)
         uni.showToast({ title: '已提交，等待老师处理', icon: 'success' })
         setTimeout(() => {
           uni.navigateBack()
         }, 800)
-      } catch (e) {
-        uni.showToast({ title: '提交失败', icon: 'none' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '提交失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.submitting = false
       }
     }
   }
@@ -111,6 +132,13 @@ background: #f5f7fa;
   flex: 1;
   font-size: 28rpx;
   color: #4f6ef7;
+}
+.tip {
+  display: block;
+  font-size: 22rpx;
+  color: #909399;
+  line-height: 34rpx;
+  margin-top: 16rpx;
 }
 .submit {
   margin-top: 40rpx;

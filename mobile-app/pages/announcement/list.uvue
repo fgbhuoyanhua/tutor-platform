@@ -1,9 +1,15 @@
 <template>
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
-    <view v-for="(a: UTSJSONObject, i: number) in list" :key="i" class="card" @click="goDetail(a)">
+    <view class="summary-row">
+      <text class="summary-text">共 {{ list.length }} 条公告，未读 {{ unreadCount() }} 条</text>
+      <text class="summary-tip">点击公告查看全文并自动标记已读</text>
+    </view>
+    <view v-for="(a: UTSJSONObject, i: number) in list" :key="i" :class="['card', isUnread(a) ? 'card-unread' : '']" @click="goDetail(a)">
       <view class="head">
+        <text v-if="isUnread(a)" class="dot"></text>
         <text v-if="pinned(a)" class="pin">置顶</text>
         <text class="title">{{ a['title'] }}</text>
+        <text :class="['read-tag', isUnread(a) ? 'read-tag-unread' : '']">{{ isUnread(a) ? '未读' : '已读' }}</text>
       </view>
       <text class="preview">{{ a['content'] }}</text>
       <text class="time">{{ a['createTime'] }}</text>
@@ -14,6 +20,7 @@
 
 <script lang="uts">
 import { pageAnnouncements } from '../../api/waitlist'
+import { updateMessageBadge } from '../../utils/badge'
 
 export default {
   data() {
@@ -24,8 +31,20 @@ export default {
   },
   onShow() {
     this.load()
+    updateMessageBadge()
   },
   methods: {
+    isUnread(a: UTSJSONObject): boolean {
+      const r = a['isRead']
+      return r == null || !(r as boolean)
+    },
+    unreadCount(): number {
+      let n = 0
+      for (let i = 0; i < this.list.length; i++) {
+        if (this.isUnread(this.list[i])) n++
+      }
+      return n
+    },
     pinned(a: UTSJSONObject): boolean {
       const p = a['pinned']
       return p != null && (p as number) == 1
@@ -35,8 +54,9 @@ export default {
       try {
         const res = await pageAnnouncements(1, 50)
         this.list = res['records'] as UTSJSONObject[]
-      } catch (e) {
-        uni.showToast({ title: '加载失败', icon: 'none' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       } finally {
         this.loading = false
       }
@@ -59,6 +79,44 @@ export default {
   border-radius: 16rpx;
   padding: 28rpx;
   margin-bottom: 20rpx;
+}
+.card-unread {
+  border-left-width: 8rpx;
+  border-left-color: #f56c6c;
+}
+.summary-row {
+  display: flex;
+  flex-direction: column;
+  padding: 8rpx 8rpx 18rpx;
+}
+.summary-text {
+  font-size: 26rpx;
+  color: #303133;
+  font-weight: 600;
+}
+.summary-tip {
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 6rpx;
+}
+.dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 8rpx;
+  background: #f56c6c;
+  margin-right: 10rpx;
+}
+.read-tag {
+  font-size: 20rpx;
+  color: #909399;
+  background: #f0f2f5;
+  padding: 2rpx 12rpx;
+  border-radius: 6rpx;
+  margin-left: 10rpx;
+}
+.read-tag-unread {
+  color: #ffffff;
+  background: #f56c6c;
 }
 .head {
   display: flex;

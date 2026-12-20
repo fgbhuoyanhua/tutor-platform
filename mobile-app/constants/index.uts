@@ -9,6 +9,8 @@ export const TIME_SLOTS: string[] = [
   '19:00-21:00'
 ]
 
+export const MAX_ADVANCE_DAYS: number = 30
+
 // 金额格式化：与 Web 端 frontend-common/src/utils/format.ts 的 formatPrice 保持一致
 export function formatPrice(p: number): string {
   return '¥' + p.toFixed(2)

@@ -7,6 +7,7 @@
     { "path": "pages/tutor/income", "style": { "navigationBarTitleText": "收入统计" } },
     { "path": "pages/tutor/calendar", "style": { "navigationBarTitleText": "授课日历" } },
     { "path": "pages/tutor/students", "style": { "navigationBarTitleText": "我的学生" } },
+    { "path": "pages/tutor/student-detail", "style": { "navigationBarTitleText": "学生详情" } },
     { "path": "pages/tutor/evaluations", "style": { "navigationBarTitleText": "学生评价" } },
     { "path": "pages/tutor/cert", "style": { "navigationBarTitleText": "资格认证" } },
     { "path": "pages/tutor/my", "style": { "navigationBarTitleText": "我的家教信息" } },

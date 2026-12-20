@@ -38,7 +38,7 @@
           <text class="panel-count">{{ todayLessons.length }} 节</text>
         </view>
         <text v-if="todayLessons.length == 0" class="panel-empty">今天没有课程安排</text>
-        <view v-for="(l: UTSJSONObject, i: number) in todayLessons" :key="i" class="lesson-row">
+        <view v-for="(l: UTSJSONObject, i: number) in todayLessons" :key="i" class="lesson-row" @click="goOrders">
           <text class="lesson-time">{{ l['timeSlot'] }}</text>
           <view class="lesson-info">
             <text class="lesson-name">{{ l['studentName'] }} · {{ l['subjectName'] }}</text>
@@ -65,16 +65,6 @@
     </view>
 
     <template v-if="role != 2">
-    <view v-if="announcements.length > 0" class="notice-panel" @click="goAnnouncements">
-      <view class="notice-head">
-        <text class="notice-head-title">📢 系统公告</text>
-        <text class="notice-more">查看全部 ›</text>
-      </view>
-      <view v-for="(a: UTSJSONObject, i: number) in announcements" :key="i" class="notice-row">
-        <text v-if="isPinned(a)" class="notice-pin">置顶</text>
-        <text class="notice-title">{{ a['title'] }}</text>
-      </view>
-    </view>
     <view class="quick-grid student-quick">
       <view class="quick-item" @click="goStudentCalendar">
         <text class="quick-icon">📅</text>
@@ -117,6 +107,10 @@
       <input class="city-input" v-model="cityKeyword" placeholder="按城市筛选，如：苏州" />
       <text class="city-btn" @click="load()">筛选</text>
       <text class="city-btn city-btn-clear" @click="clearCity">清空</text>
+    </view>
+    <view class="city-row keyword-row">
+      <input class="city-input" v-model="keyword" placeholder="老师姓名/科目/简介/城市" />
+      <text class="city-btn" @click="load()">搜索</text>
     </view>
 
     <view class="fav-toggle" @click="toggleFav">
@@ -170,17 +164,21 @@
     </view>
 
     <text v-if="!loading && list.length == 0" class="empty">暂无符合条件的家教</text>
+    <view class="bottom-spacer"></view>
     </template>
+    <view v-if="role == 2" class="bottom-spacer"></view>
   </scroll-view>
 </template>
 
 <script lang="uts">
 import { pageTutors, recommendRanked, rankingTutors } from '../../api/tutor'
 import { pageAnnouncements } from '../../api/waitlist'
+import { updateMessageBadge } from '../../utils/badge'
 import { listSubjects } from '../../api/subject'
 import { listFavorites } from '../../api/favorite'
 import { pageOrders } from '../../api/order'
-import { getToken, getUser } from '../../utils/storage'
+import { getProfile } from '../../api/user'
+import { getToken, getUser, setUser } from '../../utils/storage'
 import { avatarSrc } from '../../utils/request'
 
 export default {
@@ -193,9 +191,10 @@ export default {
       onlyFav: false,
       role: 0,
       allOrders: [] as UTSJSONObject[],
-      announcements: [] as UTSJSONObject[],
       rankings: [] as UTSJSONObject[],
-      cityKeyword: ''
+      cityKeyword: '',
+      keyword: '',
+      regionInited: false
     }
   },
   computed: {
@@ -236,12 +235,15 @@ export default {
     }
     const u = getUser()
     this.role = u != null ? (u['role'] as number) : 0
+    updateMessageBadge()
     if (this.role == 2) {
+      uni.setNavigationBarTitle({ title: '老师工作台' })
       this.loadOrders()
+      this.checkAnnouncementPopup()
       return
     }
-    this.load()
-    this.loadAnnouncements()
+    uni.setNavigationBarTitle({ title: '找家教' })
+    this.initStudentHome()
     this.loadRanking()
   },
   methods: {
@@ -274,14 +276,66 @@ export default {
       const r = t['restricted']
       return r != null && (r as boolean) ? '限制接单中' : ''
     },
-    isPinned(a: UTSJSONObject): boolean {
-      const p = a['pinned']
-      return p != null && (p as number) == 1
+    async initStudentHome() {
+      if (!this.regionInited) {
+        this.regionInited = true
+        const u = getUser()
+        let region = u != null && u['region'] != null ? (u['region'] as string) : ''
+        if (region == '') {
+          try {
+            const p = await getProfile()
+            region = p['region'] != null ? (p['region'] as string) : ''
+            if (u != null) {
+              u.set('region', region)
+              setUser(u)
+            }
+          } catch (e) {}
+        }
+        this.cityKeyword = region
+      }
+      await this.load()
+      await this.checkAnnouncementPopup()
     },
-    async loadAnnouncements() {
+    async checkAnnouncementPopup() {
+      if (getToken() == '') return
       try {
-        const res = await pageAnnouncements(1, 3)
-        this.announcements = res['records'] as UTSJSONObject[]
+        const res = await pageAnnouncements(1, 10)
+        const records = res['records'] as UTSJSONObject[]
+        const unread: UTSJSONObject[] = []
+        for (let i = 0; i < records.length; i++) {
+          const a = records[i]
+          const ir = a['isRead']
+          const read = ir != null && (ir as boolean)
+          if (!read) unread.push(a)
+        }
+        if (unread.length == 0) return
+        const u = getUser()
+        const uid = u != null ? (u['userId'] as number) : 0
+        let maxId = 0
+        for (let i = 0; i < unread.length; i++) {
+          const id = unread[i]['id'] as number
+          if (id > maxId) maxId = id
+        }
+        const key = 'ann_popup_dismissed_' + uid + '_' + maxId
+        if (uni.getStorageSync(key) == '1') return
+        const a = unread[0]
+        const title = a['title'] as string
+        const content = a['content'] as string
+        const summary = content.length > 80 ? content.substring(0, 80) + '...' : content
+        const countTip = unread.length > 1 ? '（另有 ' + (unread.length - 1) + ' 条未读公告）' : ''
+        uni.showModal({
+          title: '📢 新公告：' + title,
+          content: summary + countTip,
+          confirmText: '查看详情',
+          cancelText: '知道了',
+          success: (r) => {
+            if (r.confirm) {
+              uni.navigateTo({ url: '/pages/announcement/detail?id=' + (a['id'] as number) })
+            } else {
+              uni.setStorageSync(key, '1')
+            }
+          }
+        })
       } catch (e) {}
     },
     async loadRanking() {
@@ -336,6 +390,9 @@ export default {
           if (this.cityKeyword.trim() != '') {
             params.set('city', this.cityKeyword.trim())
           }
+          if (this.keyword.trim() != '') {
+            params.set('keyword', this.keyword.trim())
+          }
           const res = await pageTutors(params)
           this.list = res['records'] as UTSJSONObject[]
         }
@@ -383,10 +440,15 @@ export default {
 
 <style>
 .page {
-  /* 不要用 flex 1 —— UTS/UVUE 不支持，会让 scroll-view 高度异常导致页面无法滚动
-     （2026-10-26 实测：老师工作台内容被截断且滑不动）。高度见模板 style="height:1000px" */
+  /* 底部安全留白由各分支内层 bottom-spacer 承担，scroll-view 不再加 padding-bottom */
   background: #f5f7fa;
-  padding-bottom: 300rpx;
+}
+.bottom-spacer {
+  height: 60rpx;
+}
+.keyword-row {
+  border-top-width: 1px;
+  border-top-color: #f0f2f5;
 }
 .workbench {
   padding: 20rpx;

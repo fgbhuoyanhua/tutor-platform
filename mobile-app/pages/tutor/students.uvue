@@ -2,13 +2,14 @@
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
     <text class="title">我的学生（{{ list.length }} 人）</text>
     <text v-if="!loading && list.length == 0" class="empty">还没有上过课的学生</text>
-    <view v-for="(s: UTSJSONObject, i: number) in list" :key="i" class="card">
+    <view v-for="(s: UTSJSONObject, i: number) in list" :key="i" class="card" @click="goDetail(s)">
       <view class="head">
-        <view class="avatar"><text class="avatar-text">{{ (s['studentName'] as string).substring(0, 1) }}</text></view>
+        <view class="avatar"><text class="avatar-text">{{ initial(s) }}</text></view>
         <view class="info">
           <text class="name">{{ s['studentName'] }}</text>
           <text class="last">最近上课：{{ s['lastDate'] != null ? s['lastDate'] : '—' }}</text>
         </view>
+        <text class="arrow">›</text>
       </view>
       <view class="stats">
         <view class="stat">
@@ -20,10 +21,11 @@
           <text class="label">已完成</text>
         </view>
         <view class="stat">
-          <text class="num">{{ (s['orderCount'] as number) - (s['finishedCount'] as number) }}</text>
+          <text class="num">{{ pendingCount(s) }}</text>
           <text class="label">待上</text>
         </view>
       </view>
+      <text class="detail-hint">点击查看学生详情与全部订单（含学习报告） ›</text>
     </view>
   </scroll-view>
 </template>
@@ -42,13 +44,30 @@ export default {
     this.load()
   },
   methods: {
+    initial(s: UTSJSONObject): string {
+      const n = s['studentName']
+      if (n == null || (n as string) == '') return '?'
+      return (n as string).substring(0, 1)
+    },
+    pendingCount(s: UTSJSONObject): number {
+      const total = s['orderCount'] != null ? (s['orderCount'] as number) : 0
+      const fin = s['finishedCount'] != null ? (s['finishedCount'] as number) : 0
+      return total - fin
+    },
+    goDetail(s: UTSJSONObject) {
+      const sid = s['studentId']
+      if (sid == null) return
+      const name = s['studentName'] != null ? encodeURIComponent(s['studentName'] as string) : ''
+      uni.navigateTo({ url: '/pages/tutor/student-detail?studentId=' + (sid as number) + '&studentName=' + name })
+    },
     async load() {
       this.loading = true
       try {
         const res = await getMyStudents()
         this.list = res['list'] as UTSJSONObject[]
-      } catch (e) {
-        uni.showToast({ title: '加载失败', icon: 'none' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       } finally {
         this.loading = false
       }
@@ -101,6 +120,18 @@ export default {
 }
 .info {
   margin-left: 20rpx;
+  flex: 1;
+}
+.arrow {
+  font-size: 36rpx;
+  color: #c0c4cc;
+}
+.detail-hint {
+  display: block;
+  font-size: 22rpx;
+  color: #4f6ef7;
+  margin-top: 14rpx;
+  text-align: right;
 }
 .name {
   font-size: 30rpx;

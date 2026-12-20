@@ -123,8 +123,9 @@ export default {
         this.bill = res
         const list = res['items']
         this.items = list == null ? [] as UTSJSONObject[] : (list as UTSJSONObject[])
-      } catch (e) {
-        uni.showToast({ title: '账单加载失败', icon: 'none', duration: 6000 })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '账单加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 6000 })
       }
     }
   }
@@ -251,14 +252,19 @@ export default {
   display: flex;
   flex-direction: row;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   margin-top: 8rpx;
 }
 .item-no {
+  flex: 1;
   font-size: 22rpx;
   color: #9ca3af;
+  word-break: break-all;
+  line-height: 32rpx;
+  margin-right: 16rpx;
 }
 .item-amount {
+  flex-shrink: 0;
   font-size: 30rpx;
   font-weight: 700;
   color: #e55;

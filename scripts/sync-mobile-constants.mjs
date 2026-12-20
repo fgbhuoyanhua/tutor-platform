@@ -67,6 +67,8 @@ parts.push('// 权威源：frontend-common/src/constants/index.ts');
 parts.push('// 改常量请改权威源，然后执行 node scripts/sync-mobile-constants.mjs');
 parts.push('');
 parts.push(arrayConst('TIME_SLOTS', C.TIME_SLOTS, 'string'));
+assert(typeof C.MAX_ADVANCE_DAYS === 'number', '源里取不到 MAX_ADVANCE_DAYS');
+parts.push(`export const MAX_ADVANCE_DAYS: number = ${C.MAX_ADVANCE_DAYS}\n`);
 parts.push('// 金额格式化：与 Web 端 frontend-common/src/utils/format.ts 的 formatPrice 保持一致');
 parts.push("export function formatPrice(p: number): string {\n  return '¥' + p.toFixed(2)\n}\n");
 parts.push('// 订单状态文案：与后端 OrderDomain.statusText 一致');

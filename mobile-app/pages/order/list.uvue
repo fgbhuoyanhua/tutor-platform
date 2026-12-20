@@ -1,21 +1,53 @@
 ﻿<template>
-  <!-- 高度 900px（不是 1000px）：让 scroll-view 底部停在 ~y=1770 之上，
-       避开底部 tab 栏（y≈1770-1920），否则滑到底时最后一张卡片的按钮被切一半。
-       实测 dump：1000px → ScrollView y=133-1770，正好与 tab 栏顶部重合。 -->
-  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;" @scrolltolower="loadMore" lower-threshold="80">
     <view v-if="isTutor" class="income-entry" @click="goIncome">
       <text class="income-entry-text">收入统计</text>
       <text class="income-entry-arrow">›</text>
     </view>
 
+    <!-- 顶部筛选：状态 + 日期范围（收入统计下钻也会带到这里） -->
+    <view class="filter-card">
+      <scroll-view class="status-scroll" scroll-x="true">
+        <view class="status-row">
+          <text
+            v-for="(s: UTSJSONObject, i: number) in statusOptions"
+            :key="i"
+            :class="['status-chip', filterStatus == (s['value'] as string) ? 'status-chip-active' : '']"
+            @click="selectStatus(s['value'] as string)"
+          >{{ s['label'] }}</text>
+        </view>
+      </scroll-view>
+      <view class="date-row">
+        <picker mode="date" :value="filterStart" @change="onStartChange">
+          <view class="date-box">{{ filterStart == '' ? '开始日期' : filterStart }}</view>
+        </picker>
+        <text class="date-sep">至</text>
+        <picker mode="date" :value="filterEnd" @change="onEndChange">
+          <view class="date-box">{{ filterEnd == '' ? '结束日期' : filterEnd }}</view>
+        </picker>
+        <text class="query-btn" @click="applyFilter">查询</text>
+      </view>
+      <view v-if="hasFilter()" class="filter-active-row">
+        <text class="filter-active-text">已筛选：{{ filterSummary() }}</text>
+        <text class="filter-clear" @click="clearFilter">清除筛选</text>
+      </view>
+    </view>
+
     <view v-for="(o: UTSJSONObject, i: number) in list" :key="i" class="card order-card">
       <view class="order-head">
         <text class="subject">{{ o['subjectName'] }}</text>
-        <text class="status">{{ statusText(o) }}</text>
+        <view class="status-tags">
+          <text v-if="rsPending(o)" class="status-pending-tag">调课待处理</text>
+          <text class="status">{{ statusText(o) }}</text>
+        </view>
       </view>
       <view class="order-body">
         <view class="row">
-          <text class="label">{{ isTutor ? '学生' : '老师' }}</text>
+          <text class="label">订单号</text>
+          <text class="value order-no">{{ o['orderNo'] }}</text>
+        </view>
+        <view class="row">
+          <text class="label">{{ sideLabel(o) }}</text>
           <text class="value">{{ isTutor ? o['studentName'] : o['tutorName'] }}</text>
         </view>
         <view class="row">
@@ -31,18 +63,35 @@
           <text class="value cancel-note">{{ o['cancelNote'] }}</text>
         </view>
       </view>
+
+      <!-- 调课申请信息：学生申请 / 老师同意或拒绝后都能看到 -->
+      <view v-if="hasReschedule(o)" class="rs-box">
+        <view class="rs-head">
+          <text class="rs-title">调课信息</text>
+          <text :class="['rs-tag', rsTagClass(o)]">{{ rsLabel(o) }}</text>
+        </view>
+        <text class="rs-line">原时间：{{ rsOldText(o) }}</text>
+        <text class="rs-line">申请改为：{{ rsNewText(o) }}</text>
+        <text v-if="rsPending(o)" class="rs-hint">{{ isTutor ? '请处理该调课申请：同意后订单时间改为新时间，拒绝后按原时间上课' : '已申请调课，等待老师处理；处理前不能重复申请' }}</text>
+        <text v-if="rsRejected(o)" class="rs-line rs-reject">拒绝原因：{{ rsRejectReason(o) }}</text>
+        <text v-if="rsApproved(o)" class="rs-line rs-ok">老师已同意，订单时间已按新时间更新</text>
+      </view>
+
       <view class="order-foot">
         <view v-if="isTutor && o['status'] == 0">
           <button class="btn-sm btn-success" @click="doAction(o, 'confirm')">接单</button>
           <button class="btn-sm btn-danger" @click="doAction(o, 'reject')">拒绝</button>
         </view>
-        <view v-if="isTutor && o['status'] == 1">
+        <view v-if="isTutor && o['status'] == 1" class="foot-row">
           <button class="btn-sm btn-primary" @click="doAction(o, 'start')">开始授课</button>
-          <button class="btn-sm btn-success" @click="doAction(o, 'rsAccept')">同意调课</button>
-          <button class="btn-sm btn-warning" @click="doAction(o, 'rsReject')">拒绝调课</button>
+          <template v-if="rsPending(o)">
+            <button class="btn-sm btn-success" @click="doAction(o, 'rsAccept')">同意调课</button>
+            <button class="btn-sm btn-warning" @click="doAction(o, 'rsReject')">拒绝调课</button>
+          </template>
         </view>
-        <view v-if="!isTutor && o['status'] == 1">
-          <button class="btn-sm btn-primary" @click="goReschedule(o)">申请调课</button>
+        <view v-if="!isTutor && o['status'] == 1" class="foot-row">
+          <button v-if="rsPending(o)" class="btn-sm btn-disabled" disabled="true">调课待处理</button>
+          <button v-else class="btn-sm btn-primary" @click="goReschedule(o)">申请调课</button>
         </view>
         <view v-if="!isTutor && o['status'] == 0">
           <button class="btn-sm btn-danger" @click="doAction(o, 'cancel')">取消预约</button>
@@ -50,27 +99,43 @@
         <view v-if="!isTutor && o['status'] == 2">
           <button class="btn-sm btn-success" @click="doAction(o, 'finish')">确认完成</button>
         </view>
-        <view v-if="!isTutor && o['status'] == 3 && evalTargetId != o['id']">
-          <button class="btn-sm btn-primary" @click="openEval(o)">评价</button>
+        <view v-if="!isTutor && o['status'] == 3" class="foot-row">
+          <button class="btn-sm btn-success" @click="openReport(o, false)">学习报告</button>
+          <button v-if="evalTargetId != o['id'] && !isEvaluated(o)" class="btn-sm btn-primary" @click="openEval(o)">评价</button>
+          <button v-if="evalTargetId != o['id'] && isEvaluated(o)" class="btn-sm btn-disabled" disabled="true">已评价</button>
         </view>
         <view v-if="isTutor && o['status'] == 3">
-          <button class="btn-sm btn-primary" @click="openReport(o)">写报告</button>
-        </view>
-        <view v-if="!isTutor && o['status'] == 3">
-          <button class="btn-sm btn-success" @click="viewReport(o)">学习报告</button>
+          <button class="btn-sm btn-primary" @click="openReport(o, true)">查看/编辑报告</button>
         </view>
       </view>
 
+      <!-- 学习报告面板 -->
       <view v-if="reportTargetId == o['id']" class="eval-panel">
-        <text class="eval-label">{{ reportMode == 'write' ? '写学习报告' : '学习报告' }}</text>
-        <input v-if="reportMode == 'write'" class="eval-input" v-model="reportContent" placeholder="本节课学习内容、课堂表现..." />
-        <text v-else class="report-view">{{ reportContent || '暂无报告' }}</text>
+        <text class="eval-label">{{ reportMode == 'write' ? '学习报告（可编辑）' : '学习报告' }}</text>
+        <text v-if="reportLoading" class="report-tip">报告加载中...</text>
+        <template v-else>
+          <textarea
+            v-if="reportMode == 'write'"
+            class="report-textarea"
+            v-model="reportContent"
+            placeholder="本节课学习内容、课堂表现、课后建议..."
+            maxlength="2000"
+            auto-height="true"
+          />
+          <view v-else class="report-view">
+            <text v-if="reportMissing" class="report-tip">老师暂未提交本节课的学习报告</text>
+            <view v-else class="report-lines">
+              <text v-for="(line: string, li: number) in reportLines" :key="li" class="report-line">{{ line }}</text>
+            </view>
+          </view>
+        </template>
         <view class="eval-actions">
           <button class="btn-sm btn-cancel" @click="closeReport">关闭</button>
-          <button v-if="reportMode == 'write'" class="btn-sm btn-success" @click="submitReport(o)">提交</button>
+          <button v-if="reportMode == 'write' && !reportLoading" class="btn-sm btn-success" @click="submitReport(o)">保存报告</button>
         </view>
       </view>
 
+      <!-- 评价面板 -->
       <view v-if="evalTargetId == o['id']" class="eval-panel">
         <view class="eval-row">
           <text class="eval-label">评分</text>
@@ -97,33 +162,60 @@
     </view>
 
     <text v-if="!loading && list.length == 0" class="empty">暂无订单</text>
-    <!-- 底部占位：scroll-view 的 padding 不参与内容高度计算，
-         空 view 在 UVUE 里也不产生高度，用 text 撑出空间，
-         否则最后一张卡片会被 bottom tab 栏遮挡 -->
+    <text v-if="loading" class="load-tip">加载中...</text>
+    <text v-if="!loading && !hasMore && list.length > 0" class="load-tip">没有更多了</text>
     <text class="bottom-spacer"> </text>
   </scroll-view>
 </template>
 
 <script lang="uts">
 import { pageOrders, confirmOrder, rejectOrder, cancelOrder, finishOrder, startOrder, rescheduleAccept, rescheduleReject } from '../../api/order'
-import { submitEvaluation } from '../../api/evaluation'
+import { submitEvaluation, myEvaluatedOrderIds } from '../../api/evaluation'
 import { submitReport, getReport } from '../../api/tutor'
 import { orderStatusLabel } from '../../constants'
 import { getUser } from '../../utils/storage'
+import { updateMessageBadge } from '../../utils/badge'
 
 export default {
   data() {
     return {
       list: [] as UTSJSONObject[],
       loading: false,
+      loadingMore: false,
+      hasMore: true,
+      page: 1,
+      size: 10,
       isTutor: false,
       evalTargetId: -1,
       evalScore: 5,
       evalContent: '',
       starList: [1, 2, 3, 4, 5] as number[],
       reportTargetId: -1,
-      reportMode: 'write',
-      reportContent: ''
+      reportMode: 'view',
+      reportContent: '',
+      reportLoading: false,
+      reportMissing: false,
+      actionBusy: false,
+      evaluatedIds: [] as number[],
+      filterStatus: '',
+      filterStart: '',
+      filterEnd: '',
+      statusOptions: [
+        { label: '全部', value: '' },
+        { label: '待确认', value: '0' },
+        { label: '已预约', value: '1' },
+        { label: '授课中', value: '2' },
+        { label: '已完成', value: '3' },
+        { label: '已取消', value: '4' },
+        { label: '已拒绝', value: '5' }
+      ] as UTSJSONObject[]
+    }
+  },
+  computed: {
+    reportLines(): string[] {
+      const text = this.reportContent
+      if (text == '') return [] as string[]
+      return text.split('\n')
     }
   },
   onShow() {
@@ -133,9 +225,53 @@ export default {
       return
     }
     this.isTutor = user!['role'] == 2
-    this.load()
+    updateMessageBadge()
+    // 消费收入统计下钻传来的筛选条件（switchTab 不能带 query）
+    const s = uni.getStorageSync('order_filter_status')
+    const st = uni.getStorageSync('order_filter_start')
+    const en = uni.getStorageSync('order_filter_end')
+    const hasIncoming = (s != null && ('' + s) != '') || (st != null && ('' + st) != '') || (en != null && ('' + en) != '')
+    if (hasIncoming) {
+      this.filterStatus = s != null ? '' + s : ''
+      this.filterStart = st != null ? '' + st : ''
+      this.filterEnd = en != null ? '' + en : ''
+      uni.removeStorageSync('order_filter_status')
+      uni.removeStorageSync('order_filter_start')
+      uni.removeStorageSync('order_filter_end')
+    }
+    this.resetAndLoad()
+    this.loadEvaluated()
   },
   methods: {
+    sideLabel(_o: UTSJSONObject): string {
+      return this.isTutor ? '学生' : '老师'
+    },
+    isEvaluated(o: UTSJSONObject): boolean {
+      const id = o['id']
+      if (id == null) return false
+      const oid = id as number
+      for (let i = 0; i < this.evaluatedIds.length; i++) {
+        if (this.evaluatedIds[i] == oid) return true
+      }
+      return false
+    },
+    async loadEvaluated() {
+      if (this.isTutor) return
+      try {
+        const res = await myEvaluatedOrderIds()
+        const raw = res['list']
+        if (raw != null) {
+          const arr: number[] = []
+          const src = raw as any[]
+          for (let i = 0; i < src.length; i++) {
+            arr.push(parseInt('' + src[i]))
+          }
+          this.evaluatedIds = arr
+        }
+      } catch (e) {
+        // 已评价标记失败不影响订单列表展示
+      }
+    },
     fmtStatus(status: number): string {
       return orderStatusLabel(status)
     },
@@ -150,10 +286,143 @@ export default {
       }
       return '已取消'
     },
+    rsNum(o: UTSJSONObject): number {
+      const v = o['rescheduleStatus']
+      if (v == null) return -1
+      return v as number
+    },
+    hasReschedule(o: UTSJSONObject): boolean {
+      return this.rsNum(o) >= 0
+    },
+    rsPending(o: UTSJSONObject): boolean {
+      return this.rsNum(o) == 0
+    },
+    rsApproved(o: UTSJSONObject): boolean {
+      return this.rsNum(o) == 1
+    },
+    rsRejected(o: UTSJSONObject): boolean {
+      return this.rsNum(o) == 2
+    },
+    rsLabel(o: UTSJSONObject): string {
+      const l = o['rescheduleStatusLabel']
+      if (l != null && (l as string) != '') return l as string
+      const n = this.rsNum(o)
+      if (n == 0) return '待处理'
+      if (n == 1) return '已同意'
+      if (n == 2) return '已拒绝'
+      return ''
+    },
+    rsTagClass(o: UTSJSONObject): string {
+      const n = this.rsNum(o)
+      if (n == 0) return 'rs-tag-pending'
+      if (n == 1) return 'rs-tag-ok'
+      return 'rs-tag-reject'
+    },
+    rsOldText(o: UTSJSONObject): string {
+      const d = o['rescheduleOldDate']
+      const s = o['rescheduleOldSlot']
+      return (d == null ? '' : (d as string)) + ' ' + (s == null ? '' : (s as string))
+    },
+    rsNewText(o: UTSJSONObject): string {
+      const d = o['rescheduleNewDate']
+      const s = o['rescheduleNewSlot']
+      return (d == null ? '' : (d as string)) + ' ' + (s == null ? '' : (s as string))
+    },
+    rsRejectReason(o: UTSJSONObject): string {
+      const r = o['rescheduleRejectReason']
+      return r == null || (r as string) == '' ? '老师未填写原因' : (r as string)
+    },
+    hasFilter(): boolean {
+      return this.filterStatus != '' || this.filterStart != '' || this.filterEnd != ''
+    },
+    filterSummary(): string {
+      const parts: string[] = []
+      if (this.filterStatus != '') {
+        parts.push('状态=' + orderStatusLabel(parseInt(this.filterStatus)))
+      }
+      if (this.filterStart != '' || this.filterEnd != '') {
+        parts.push((this.filterStart == '' ? '不限' : this.filterStart) + ' ~ ' + (this.filterEnd == '' ? '不限' : this.filterEnd))
+      }
+      return parts.join('，')
+    },
+    selectStatus(v: string) {
+      this.filterStatus = v
+      this.resetAndLoad()
+    },
+    onStartChange(e: UniPickerChangeEvent) {
+      this.filterStart = e.detail.value as string
+    },
+    onEndChange(e: UniPickerChangeEvent) {
+      this.filterEnd = e.detail.value as string
+    },
+    applyFilter() {
+      if (this.filterStart != '' && this.filterEnd != '' && this.filterStart > this.filterEnd) {
+        uni.showToast({ title: '开始日期不能晚于结束日期', icon: 'none' })
+        return
+      }
+      this.resetAndLoad()
+    },
+    clearFilter() {
+      this.filterStatus = ''
+      this.filterStart = ''
+      this.filterEnd = ''
+      this.resetAndLoad()
+    },
+    resetAndLoad() {
+      this.page = 1
+      this.hasMore = true
+      this.list = [] as UTSJSONObject[]
+      this.load(false)
+    },
+    buildParams(): Map<string, any> {
+      const params = new Map<string, any>()
+      params.set('page', this.page)
+      params.set('size', this.size)
+      if (this.filterStatus != '') params.set('status', parseInt(this.filterStatus))
+      if (this.filterStart != '') params.set('startDate', this.filterStart)
+      if (this.filterEnd != '') params.set('endDate', this.filterEnd)
+      return params
+    },
+    async load(append: boolean) {
+      if (append) {
+        if (this.loading || this.loadingMore || !this.hasMore) return
+        this.loadingMore = true
+      } else {
+        this.loading = true
+      }
+      try {
+        const res = await pageOrders(this.buildParams())
+        const records = res['records'] as UTSJSONObject[]
+        if (append) {
+          const merged: UTSJSONObject[] = this.list
+          for (let i = 0; i < records.length; i++) merged.push(records[i])
+          this.list = merged
+        } else {
+          this.list = records
+        }
+        this.hasMore = records.length >= this.size
+        if (this.hasMore) this.page = this.page + 1
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.loading = false
+        this.loadingMore = false
+      }
+    },
+    loadMore() {
+      if (this.hasMore && !this.loading && !this.loadingMore) {
+        this.load(true)
+      }
+    },
     goIncome() {
       uni.navigateTo({ url: '/pages/tutor/income' })
     },
     goReschedule(o: UTSJSONObject) {
+      if (this.rsPending(o)) {
+        uni.showToast({ title: '已有待处理的调课申请', icon: 'none' })
+        return
+      }
       uni.navigateTo({
         url: '/pages/order/reschedule?orderId=' + o['id'] + '&oldDate=' + o['appointDate'] + '&oldSlot=' + encodeURIComponent(o['timeSlot'] as string)
       })
@@ -166,36 +435,44 @@ export default {
     closeEval() {
       this.evalTargetId = -1
     },
-    openReport(o: UTSJSONObject) {
-      this.reportTargetId = o['id'] as number
-      this.reportMode = 'write'
-      this.reportContent = ''
-    },
-    async viewReport(o: UTSJSONObject) {
-      this.reportTargetId = o['id'] as number
-      this.reportMode = 'view'
-      this.reportContent = ''
-      try {
-        const res = await getReport(o['id'] as number)
-        this.reportContent = res['content'] as string
-      } catch (e) {
-        this.reportContent = '暂无报告'
-      }
-    },
     closeReport() {
       this.reportTargetId = -1
     },
+    async openReport(o: UTSJSONObject, editable: boolean) {
+      this.reportTargetId = o['id'] as number
+      this.reportMode = editable ? 'write' : 'view'
+      this.reportContent = ''
+      this.reportMissing = false
+      this.reportLoading = true
+      try {
+        const res = await getReport(o['id'] as number)
+        const c = res == null ? null : res['content']
+        if (c != null && (c as string) != '') {
+          this.reportContent = c as string
+        } else {
+          this.reportContent = ''
+          this.reportMissing = true
+        }
+      } catch (e) {
+        this.reportContent = ''
+        this.reportMissing = true
+      } finally {
+        this.reportLoading = false
+      }
+    },
     async submitReport(o: UTSJSONObject) {
-      if (this.reportContent == '') {
+      if (this.reportContent.trim() == '') {
         uni.showToast({ title: '请填写报告内容', icon: 'none' })
         return
       }
       try {
         await submitReport(o['id'] as number, this.reportContent)
-        uni.showToast({ title: '报告已提交', icon: 'success' })
+        uni.showToast({ title: '报告已保存', icon: 'success' })
         this.closeReport()
-      } catch (e) {
-        uni.showToast({ title: '提交失败', icon: 'none' })
+        this.load(false)
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '提交失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       }
     },
     async submitEval(o: UTSJSONObject) {
@@ -213,26 +490,15 @@ export default {
         await submitEvaluation(body)
         uni.showToast({ title: '评价成功', icon: 'success' })
         this.closeEval()
-        this.load()
-      } catch (e) {
-        uni.showToast({ title: '评价失败', icon: 'none' })
-      }
-    },
-    async load() {
-      this.loading = true
-      try {
-        const params = new Map<string, any>()
-        params.set('page', 1)
-        params.set('size', 20)
-        const res = await pageOrders(params)
-        this.list = res['records'] as UTSJSONObject[]
-      } catch (e) {
-        uni.showToast({ title: '加载失败', icon: 'none' })
-      } finally {
-        this.loading = false
+        await this.loadEvaluated()
+        this.load(false)
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '评价失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       }
     },
     doAction(o: UTSJSONObject, action: string) {
+      if (this.actionBusy) return
       let title = '确认操作？'
       if (action == 'confirm') title = '确认接单？'
       else if (action == 'reject') title = '确认拒绝该预约？'
@@ -251,6 +517,8 @@ export default {
       })
     },
     async execAction(action: string, id: number) {
+      if (this.actionBusy) return
+      this.actionBusy = true
       try {
         if (action == 'confirm') await confirmOrder(id)
         else if (action == 'reject') await rejectOrder(id)
@@ -260,9 +528,12 @@ export default {
         else if (action == 'rsAccept') await rescheduleAccept(id)
         else if (action == 'rsReject') await rescheduleReject(id)
         uni.showToast({ title: '操作成功', icon: 'success' })
-        this.load()
-      } catch (e) {
-        uni.showToast({ title: '操作失败', icon: 'none' })
+        this.load(false)
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '操作失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.actionBusy = false
       }
     }
   }
@@ -271,19 +542,16 @@ export default {
 
 <style>
 .page {
-  /* 不要用 flex 1 —— UTS/UVUE 不支持，会让 scroll-view 高度异常导致无法滚动
-     注意：padding 加在 scroll-view 上不参与内容高度计算，底部留白改用 .bottom-spacer */
-background: #f5f7fa;
+  background: #f5f7fa;
 }
 .bottom-spacer {
-  /* 注意：display 只支持 flex|none，不能写 block（会编译报错） */
   height: 300rpx;
   font-size: 1px;
   line-height: 300rpx;
 }
 .income-entry {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
   justify-content: space-between;
   align-items: center;
   background: #ffffff;
@@ -299,6 +567,79 @@ background: #f5f7fa;
   font-size: 32rpx;
   color: #c0c4cc;
 }
+.filter-card {
+  background: #ffffff;
+  margin: 20rpx;
+  padding: 20rpx;
+  border-radius: 16rpx;
+}
+.status-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+.status-row {
+  display: flex;
+  flex-direction: row;
+}
+.status-chip {
+  font-size: 24rpx;
+  color: #606266;
+  background: #f0f2f5;
+  padding: 10rpx 24rpx;
+  border-radius: 28rpx;
+  margin-right: 14rpx;
+}
+.status-chip-active {
+  background: #4f6ef7;
+  color: #ffffff;
+}
+.date-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 18rpx;
+}
+.date-box {
+  font-size: 24rpx;
+  color: #4f6ef7;
+  background: #f0f2f5;
+  padding: 12rpx 18rpx;
+  border-radius: 10rpx;
+  min-width: 180rpx;
+  text-align: center;
+}
+.date-sep {
+  font-size: 24rpx;
+  color: #909399;
+  margin: 0 10rpx;
+}
+.query-btn {
+  font-size: 24rpx;
+  color: #ffffff;
+  background: #4f6ef7;
+  padding: 12rpx 24rpx;
+  border-radius: 10rpx;
+  margin-left: 12rpx;
+}
+.filter-active-row {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16rpx;
+  padding-top: 14rpx;
+  border-top-width: 1px;
+  border-top-color: #f0f2f5;
+}
+.filter-active-text {
+  flex: 1;
+  font-size: 22rpx;
+  color: #909399;
+}
+.filter-clear {
+  font-size: 24rpx;
+  color: #f56c6c;
+}
 .card {
   background: #ffffff;
   border-radius: 16rpx;
@@ -307,7 +648,7 @@ background: #f5f7fa;
 }
 .order-head {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
   justify-content: space-between;
   align-items: center;
 }
@@ -315,6 +656,19 @@ background: #f5f7fa;
   font-size: 30rpx;
   font-weight: 600;
   color: #1a1b1c;
+}
+.status-tags {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.status-pending-tag {
+  font-size: 22rpx;
+  color: #ffffff;
+  background: #e6a23c;
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  margin-right: 10rpx;
 }
 .status {
   font-size: 24rpx;
@@ -325,7 +679,7 @@ background: #f5f7fa;
 }
 .row {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
   padding: 8rpx 0;
 }
 .label {
@@ -338,6 +692,11 @@ background: #f5f7fa;
   font-size: 26rpx;
   color: #333;
 }
+.order-no {
+  font-size: 24rpx;
+  color: #606266;
+  word-break: break-all;
+}
 .price {
   color: #f56c6c;
   font-weight: 600;
@@ -345,17 +704,80 @@ background: #f5f7fa;
 .cancel-note {
   color: #f56c6c;
 }
+.rs-box {
+  margin-top: 16rpx;
+  padding: 18rpx;
+  background: #fff7e6;
+  border-radius: 12rpx;
+  border-left-width: 6rpx;
+  border-left-color: #e6a23c;
+}
+.rs-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10rpx;
+}
+.rs-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #303133;
+}
+.rs-tag {
+  font-size: 22rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
+  color: #ffffff;
+}
+.rs-tag-pending {
+  background: #e6a23c;
+}
+.rs-tag-ok {
+  background: #67c23a;
+}
+.rs-tag-reject {
+  background: #f56c6c;
+}
+.rs-line {
+  display: block;
+  font-size: 24rpx;
+  color: #606266;
+  line-height: 38rpx;
+}
+.rs-hint {
+  display: block;
+  font-size: 22rpx;
+  color: #b88230;
+  margin-top: 8rpx;
+  line-height: 34rpx;
+}
+.rs-reject {
+  color: #f56c6c;
+  margin-top: 6rpx;
+}
+.rs-ok {
+  color: #059669;
+  margin-top: 6rpx;
+}
 .order-foot {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
   justify-content: flex-end;
   margin-top: 20rpx;
+}
+.foot-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .btn-sm {
   font-size: 24rpx;
   padding: 12rpx 24rpx;
   border-radius: 8rpx;
   margin-left: 16rpx;
+  margin-bottom: 10rpx;
   height: 60rpx;
   line-height: 60rpx;
 }
@@ -379,6 +801,10 @@ background: #f5f7fa;
   background: #f0f2f5;
   color: #606266;
 }
+.btn-disabled {
+  background: #c0c4cc;
+  color: #ffffff;
+}
 .eval-panel {
   margin-top: 20rpx;
   padding-top: 20rpx;
@@ -387,18 +813,20 @@ background: #f5f7fa;
 }
 .eval-row {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
   align-items: center;
   margin-bottom: 16rpx;
 }
 .eval-label {
+  display: block;
   font-size: 26rpx;
   color: #6b7280;
   margin-right: 20rpx;
+  margin-bottom: 12rpx;
 }
 .stars {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
 }
 .star {
   font-size: 36rpx;
@@ -420,22 +848,51 @@ background: #f5f7fa;
 }
 .eval-actions {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
   justify-content: flex-end;
 }
-.report-view {
-  font-size: 26rpx;
-  color: #333;
-  line-height: 1.8;
-  padding: 16rpx;
+.report-textarea {
+  width: 100%;
+  min-height: 220rpx;
   background: #f5f7fa;
   border-radius: 8rpx;
+  padding: 16rpx;
+  font-size: 26rpx;
+  color: #333;
   margin-bottom: 16rpx;
+}
+.report-view {
+  background: #f5f7fa;
+  border-radius: 8rpx;
+  padding: 20rpx;
+  margin-bottom: 16rpx;
+}
+.report-lines {
+  display: flex;
+  flex-direction: column;
+}
+.report-line {
+  font-size: 26rpx;
+  color: #333;
+  line-height: 44rpx;
+}
+.report-tip {
+  display: block;
+  font-size: 26rpx;
+  color: #909399;
+  padding: 16rpx 0 20rpx;
 }
 .empty {
   text-align: center;
   color: #909399;
   padding: 120rpx 0;
   font-size: 28rpx;
+}
+.load-tip {
+  display: block;
+  text-align: center;
+  color: #c0c4cc;
+  font-size: 24rpx;
+  padding: 20rpx 0;
 }
 </style>

@@ -17,10 +17,11 @@
     </view>
 
     <view class="card">
-      <text class="section-title">选择预约日期</text>
-      <picker mode="date" :start="today" :value="appointDate" @change="onDateChange">
+      <text class="section-title">选择预约日期（今天起 30 天内）</text>
+      <picker mode="date" :start="today" :end="maxDate" :value="appointDate" @change="onDateChange">
         <view class="picker-value">{{ appointDate == '' ? '请选择日期' : appointDate }}</view>
       </picker>
+      <text class="tip">仅支持预约今天起 30 天内的课程，可选时段：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00</text>
     </view>
 
     <view class="card">
@@ -46,6 +47,7 @@ import { getTutor } from '../../api/tutor'
 import { createOrder } from '../../api/order'
 import { TIME_SLOTS } from '../../constants'
 import { avatarSrc } from '../../utils/request'
+import { MAX_ADVANCE_DAYS } from '../../constants'
 
 export default {
   data() {
@@ -70,6 +72,14 @@ export default {
       const m = d.getMonth() + 1
       const day = d.getDate()
       return y + '-' + (m < 10 ? '0' + m : '' + m) + '-' + (day < 10 ? '0' + day : '' + day)
+    },
+    maxDate(): string {
+      const d = new Date()
+      d.setDate(d.getDate() + MAX_ADVANCE_DAYS)
+      const y = d.getFullYear()
+      const m = d.getMonth() + 1
+      const day = d.getDate()
+      return y + '-' + (m < 10 ? '0' + m : '' + m) + '-' + (day < 10 ? '0' + day : '' + day)
     }
   },
   methods: {
@@ -79,8 +89,9 @@ export default {
     async loadTutor() {
       try {
         this.tutor = await getTutor(this.tutorId)
-      } catch (e) {
-        uni.showToast({ title: '加载失败', icon: 'none' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '老师信息加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       }
     },
     onDateChange(e: UniPickerChangeEvent) {
@@ -89,6 +100,10 @@ export default {
     async onSubmit() {
       if (this.appointDate == '') {
         uni.showToast({ title: '请选择日期', icon: 'none' })
+        return
+      }
+      if (this.appointDate < this.today || this.appointDate > this.maxDate) {
+        uni.showToast({ title: '只能预约今天起 30 天内的课程', icon: 'none', duration: 3000 })
         return
       }
       if (this.timeSlot == '') {
@@ -114,7 +129,7 @@ export default {
       } catch (e: any) {
         // UTS 不支持 e instanceof Error，直接取 message
         const msg = (e != null && e.message != null) ? (e.message as string) : '预约失败'
-        uni.showToast({ title: msg, icon: 'none', duration: 3000 })
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
       } finally {
         this.loading = false
       }
@@ -198,6 +213,13 @@ background: #f5f7fa;
   font-size: 28rpx;
   color: #4f6ef7;
   padding: 12rpx 0;
+}
+.tip {
+  display: block;
+  font-size: 22rpx;
+  color: #909399;
+  line-height: 34rpx;
+  margin-top: 8rpx;
 }
 .slot-grid {
   display: flex;

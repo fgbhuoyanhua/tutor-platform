@@ -1,5 +1,6 @@
 <template>
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+    <text class="page-desc">如遇老师爽约、临时加价、骚扰辱骂或信息造假，请如实提交投诉并尽量上传聊天记录、订单截图等证据，管理员会核实处理。</text>
     <!-- 提交投诉 -->
     <view class="card">
       <text class="section-title">投诉举报</text>
@@ -22,21 +23,65 @@
       <text class="sub-label">投诉说明</text>
       <textarea class="textarea" v-model="content" placeholder="请描述发生了什么，便于管理员核实（500字以内）" :maxlength="500" />
 
+      <text class="sub-label">证据图片（选填，最多 1 张）</text>
+      <view v-if="evidenceUrl != ''" class="evidence-box">
+        <image class="evidence-thumb" :src="evidenceDisplay()" mode="aspectFill" @click="previewEvidence" />
+        <view class="evidence-ops">
+          <text class="evidence-tip">已上传证据图片，点击图片可放大</text>
+          <text class="evidence-del" @click="removeEvidence">删除重传</text>
+        </view>
+      </view>
+      <view v-else class="upload-box" @click="chooseEvidence">
+        <text class="upload-plus">＋</text>
+        <text class="upload-text">{{ uploadingEvidence ? '上传中...' : '点击上传证据图片' }}</text>
+      </view>
+
       <button class="btn-primary" :disabled="submitting" @click="submit">提交投诉</button>
       <text class="tip">同一老师同时只能有一条待处理投诉；投诉成立后平台会扣减该老师信用分</text>
     </view>
 
     <!-- 我的投诉 -->
     <view class="card">
-      <text class="section-title">我的投诉（{{ mine.length }}）</text>
-      <text v-if="mine.length == 0" class="empty">还没有提交过投诉</text>
-      <view v-for="(c: UTSJSONObject, i: number) in mine" :key="i" class="claim-item">
+      <text class="section-title">我的投诉（{{ mineAll.length }}）</text>
+      <view class="overview-row">
+        <view class="overview-item">
+          <text class="overview-num">{{ mineAll.length }}</text>
+          <text class="overview-label">全部</text>
+        </view>
+        <view class="overview-item">
+          <text class="overview-num">{{ countStatus(0) }}</text>
+          <text class="overview-label">待处理</text>
+        </view>
+        <view class="overview-item">
+          <text class="overview-num">{{ countStatus(1) }}</text>
+          <text class="overview-label">已成立</text>
+        </view>
+        <view class="overview-item">
+          <text class="overview-num">{{ countStatus(2) }}</text>
+          <text class="overview-label">已驳回</text>
+        </view>
+      </view>
+      <view class="filter-row">
+        <text :class="['filter-chip', mineFilter == 9 ? 'filter-chip-on' : '']" @click="setMineFilter(9)">全部</text>
+        <text :class="['filter-chip', mineFilter == 0 ? 'filter-chip-on' : '']" @click="setMineFilter(0)">待处理</text>
+        <text :class="['filter-chip', mineFilter == 1 ? 'filter-chip-on' : '']" @click="setMineFilter(1)">已成立</text>
+        <text :class="['filter-chip', mineFilter == 2 ? 'filter-chip-on' : '']" @click="setMineFilter(2)">已驳回</text>
+      </view>
+      <text v-if="filteredMine.length == 0" class="empty">{{ mineAll.length == 0 ? '还没有提交过投诉' : '当前筛选条件下没有投诉记录' }}</text>
+      <view v-for="(c: UTSJSONObject, i: number) in filteredMine" :key="i" class="claim-item">
         <view class="claim-head">
           <text class="claim-tutor">{{ c['tutorName'] }} · {{ c['typeLabel'] }}</text>
           <text :class="['claim-status', statusClass(c['status'] as number)]">{{ c['statusLabel'] }}</text>
         </view>
         <text class="claim-content">{{ c['content'] }}</text>
         <text v-if="c['handleNote'] != null && c['handleNote'] != ''" class="claim-note">处理说明：{{ c['handleNote'] }}</text>
+        <image
+          v-if="hasEvidence(c)"
+          class="claim-evidence"
+          :src="evidenceSrc(c)"
+          mode="aspectFill"
+          @click="previewMineEvidence(c)"
+        />
         <text class="claim-time">{{ c['createTime'] }}</text>
       </view>
     </view>
@@ -44,19 +89,35 @@
 </template>
 
 <script lang="uts">
-import { myComplaints, submitComplaint } from '../../api/governance'
+import { myComplaints, submitComplaint, uploadComplaintEvidence } from '../../api/governance'
 import { pageTutors } from '../../api/tutor'
+import { authFileSrc } from '../../utils/request'
 
 export default {
   data() {
     return {
       tutors: [] as UTSJSONObject[],
-      mine: [] as UTSJSONObject[],
+      mineAll: [] as UTSJSONObject[],
+      mineFilter: 9,
       tutorId: 0,
       type: 1,
       content: '',
+      evidenceUrl: '',
+      uploadingEvidence: false,
       submitting: false,
       typeLabels: ['爽约', '私改价格', '骚扰辱骂', '虚假信息', '其他'] as string[]
+    }
+  },
+  computed: {
+    filteredMine(): UTSJSONObject[] {
+      if (this.mineFilter == 9) return this.mineAll
+      const out: UTSJSONObject[] = []
+      for (let i = 0; i < this.mineAll.length; i++) {
+        const c = this.mineAll[i]
+        const st = c['status']
+        if (st != null && (st as number) == this.mineFilter) out.push(c)
+      }
+      return out
     }
   },
   onShow() {
@@ -64,6 +125,76 @@ export default {
     this.loadMine()
   },
   methods: {
+    countStatus(s: number): number {
+      let n = 0
+      for (let i = 0; i < this.mineAll.length; i++) {
+        const st = this.mineAll[i]['status']
+        if (st != null && (st as number) == s) n++
+      }
+      return n
+    },
+    setMineFilter(v: number) {
+      this.mineFilter = v
+    },
+    hasEvidence(c: UTSJSONObject): boolean {
+      const e = c['evidenceUrl']
+      return e != null && (e as string) != ''
+    },
+    evidenceSrc(c: UTSJSONObject): string {
+      const e = c['evidenceUrl']
+      return e == null ? '' : authFileSrc(e as string)
+    },
+    evidenceDisplay(): string {
+      return authFileSrc(this.evidenceUrl)
+    },
+    previewEvidence() {
+      if (this.evidenceUrl == '') return
+      uni.previewImage({ urls: [this.evidenceDisplay()], current: 0 })
+    },
+    previewMineEvidence(c: UTSJSONObject) {
+      if (!this.hasEvidence(c)) return
+      uni.previewImage({ urls: [this.evidenceSrc(c)], current: 0 })
+    },
+    chooseEvidence() {
+      if (this.uploadingEvidence) return
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+        success: (res) => {
+          const paths = res.tempFilePaths as string[]
+          if (paths == null || paths.length == 0) return
+          this.uploadEvidence(paths[0])
+        }
+      })
+    },
+    async uploadEvidence(path: string) {
+      this.uploadingEvidence = true
+      try {
+        const res = await uploadComplaintEvidence(path)
+        const d = res['data']
+        let url = ''
+        if (d != null) url = '' + d
+        if (url == '') {
+          const u = res['url']
+          if (u != null) url = '' + u
+        }
+        if (url == '') {
+          uni.showToast({ title: '上传失败：未返回证据地址', icon: 'none' })
+          return
+        }
+        this.evidenceUrl = url
+        uni.showToast({ title: '证据已上传', icon: 'success' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '证据上传失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.uploadingEvidence = false
+      }
+    },
+    removeEvidence() {
+      this.evidenceUrl = ''
+    },
     statusClass(s: number): string {
       if (s == 1) return 'status-ok'
       if (s == 2) return 'status-off'
@@ -90,9 +221,9 @@ export default {
       try {
         const res = await myComplaints()
         const list = res['list']
-        this.mine = list == null ? [] as UTSJSONObject[] : (list as UTSJSONObject[])
+        this.mineAll = list == null ? [] as UTSJSONObject[] : (list as UTSJSONObject[])
       } catch (e) {
-        this.mine = []
+        this.mineAll = []
       }
     },
     async submit() {
@@ -106,13 +237,14 @@ export default {
       }
       this.submitting = true
       try {
-        await submitComplaint(this.tutorId, this.type, this.content.trim(), 0)
+        await submitComplaint(this.tutorId, this.type, this.content.trim(), 0, this.evidenceUrl)
         uni.showToast({ title: '投诉已提交', icon: 'success' })
         this.content = ''
+        this.evidenceUrl = ''
         this.loadMine()
-      } catch (e) {
-        const err = e as Error
-        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '提交失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 6000 })
       } finally {
         this.submitting = false
       }
@@ -132,6 +264,13 @@ export default {
   padding: 28rpx;
   margin-bottom: 20rpx;
   flex-shrink: 0;
+}
+.page-desc {
+  display: block;
+  font-size: 24rpx;
+  color: #6b7280;
+  line-height: 38rpx;
+  padding: 20rpx 8rpx 0;
 }
 .section-title {
   font-size: 30rpx;
@@ -236,5 +375,103 @@ export default {
   font-size: 22rpx;
   color: #9ca3af;
   margin-top: 6rpx;
+}
+.overview-row {
+  display: flex;
+  flex-direction: row;
+  margin-top: 12rpx;
+  margin-bottom: 16rpx;
+}
+.overview-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #f8fafc;
+  border-radius: 12rpx;
+  padding: 16rpx 0;
+  margin-right: 12rpx;
+}
+.overview-num {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #4f6ef7;
+}
+.overview-label {
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 4rpx;
+}
+.filter-row {
+  display: flex;
+  flex-direction: row;
+  margin-bottom: 12rpx;
+}
+.filter-chip {
+  font-size: 24rpx;
+  color: #606266;
+  background: #f0f2f5;
+  padding: 8rpx 22rpx;
+  border-radius: 26rpx;
+  margin-right: 12rpx;
+}
+.filter-chip-on {
+  background: #4f6ef7;
+  color: #ffffff;
+}
+.evidence-box {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 8rpx;
+}
+.evidence-thumb {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 12rpx;
+  background: #f0f2f5;
+}
+.evidence-ops {
+  flex: 1;
+  margin-left: 20rpx;
+  display: flex;
+  flex-direction: column;
+}
+.evidence-tip {
+  font-size: 24rpx;
+  color: #909399;
+}
+.evidence-del {
+  font-size: 26rpx;
+  color: #f56c6c;
+  margin-top: 14rpx;
+}
+.upload-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 160rpx;
+  border: 1px dashed #c0c4cc;
+  border-radius: 12rpx;
+  background: #fafafa;
+  margin-top: 8rpx;
+}
+.upload-plus {
+  font-size: 48rpx;
+  color: #909399;
+  line-height: 56rpx;
+}
+.upload-text {
+  font-size: 24rpx;
+  color: #909399;
+  margin-top: 6rpx;
+}
+.claim-evidence {
+  width: 180rpx;
+  height: 140rpx;
+  border-radius: 10rpx;
+  background: #f0f2f5;
+  margin-top: 12rpx;
 }
 </style>

@@ -4,6 +4,10 @@ export function pageOrders(params: Map<string, any>): Promise<UTSJSONObject> {
   return get('/appointments', params)
 }
 
+export function getOrderDetail(id: number): Promise<UTSJSONObject> {
+  return get('/appointments/' + id, null)
+}
+
 export function createOrder(body: UTSJSONObject): Promise<UTSJSONObject> {
   return post('/appointments', body)
 }

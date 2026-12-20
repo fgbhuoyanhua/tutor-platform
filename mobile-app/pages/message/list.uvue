@@ -1,20 +1,52 @@
 ﻿<template>
-  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 800px;">
-    <view class="section">
-      <view class="section-head">
-        <text class="section-title">通知</text>
-        <text class="clear-btn" @click="clearRead">删除已读</text>
-      </view>
-      <text v-if="notices.length == 0" class="empty-small">暂无通知</text>
-      <view v-for="(m: UTSJSONObject, i: number) in notices" :key="i" class="notice-item" :class="{ unread: m['isRead'] == 0 }" @click="tapNotice(m)">
-        <text class="notice-content">{{ m['content'] }}</text>
-        <text class="notice-time">{{ m['createTime'] }}</text>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+    <!-- 消息分类 Tab -->
+    <view class="tab-card">
+      <view class="tab-row">
+        <view :class="['tab-item', tab == 'notice' ? 'tab-on' : '']" @click="switchTab('notice')">
+          <text :class="['tab-text', tab == 'notice' ? 'tab-text-on' : '']">通知</text>
+          <text v-if="noticeUnread > 0" class="tab-badge">{{ noticeUnread > 99 ? '99+' : noticeUnread }}</text>
+        </view>
+        <view :class="['tab-item', tab == 'private' ? 'tab-on' : '']" @click="switchTab('private')">
+          <text :class="['tab-text', tab == 'private' ? 'tab-text-on' : '']">私信</text>
+          <text v-if="privateUnread > 0" class="tab-badge">{{ privateUnread > 99 ? '99+' : privateUnread }}</text>
+        </view>
+        <view :class="['tab-item', tab == 'ann' ? 'tab-on' : '']" @click="switchTab('ann')">
+          <text :class="['tab-text', tab == 'ann' ? 'tab-text-on' : '']">公告</text>
+          <text v-if="annUnread > 0" class="tab-badge">{{ annUnread > 99 ? '99+' : annUnread }}</text>
+        </view>
       </view>
     </view>
 
-    <view class="section">
-      <text class="section-title">私信</text>
-      <text v-if="conversations.length == 0" class="empty-small">还没有私信，去老师详情页"发消息"吧</text>
+    <!-- 通知 -->
+    <view v-if="tab == 'notice'" class="section">
+      <view class="section-head">
+        <text class="section-title">通知（{{ notices.length }}）</text>
+        <view class="head-actions">
+          <text class="action-btn" @click="markAllCurrent">全部已读</text>
+          <text class="action-btn action-danger" @click="clearRead">删除已读</text>
+        </view>
+      </view>
+      <text v-if="notices.length == 0" class="empty-small">暂无通知</text>
+      <view v-for="(m: UTSJSONObject, i: number) in visibleNotices" :key="i" class="notice-item" @click="openNotice(m)">
+        <view class="notice-top">
+          <text v-if="noticeUnreadOf(m)" class="dot"></text>
+          <text class="type-tag">{{ typeLabel(m) }}</text>
+          <text class="notice-time">{{ m['createTime'] }}</text>
+        </view>
+        <text :class="['notice-content', noticeUnreadOf(m) ? 'notice-unread' : '']">{{ m['content'] }}</text>
+        <text class="notice-more">点击查看详情 ›</text>
+      </view>
+      <text v-if="notices.length > noticeDisplay" class="load-more" @click="loadMoreNotices">加载更多通知（还有 {{ notices.length - noticeDisplay }} 条）</text>
+    </view>
+
+    <!-- 私信 -->
+    <view v-if="tab == 'private'" class="section">
+      <view class="section-head">
+        <text class="section-title">私信会话（{{ conversations.length }}）</text>
+        <text class="action-btn" @click="contactAdmin">联系管理员</text>
+      </view>
+      <text v-if="conversations.length == 0" class="empty-small">还没有私信，去老师详情页点“发消息”或在“我的”里联系管理员</text>
       <view
         v-for="(c: UTSJSONObject, i: number) in conversations"
         :key="i"
@@ -22,7 +54,7 @@
         @click="goChat(c)"
       >
         <image v-if="c['otherAvatar'] != null && c['otherAvatar'] != ''" class="avatar" :src="avatarUrl(c['otherAvatar'] as string)" mode="aspectFill" />
-        <text v-else class="avatar avatar-text">{{ (c['otherName'] as string).substring(0, 1) }}</text>
+        <text v-else class="avatar avatar-text">{{ initial(c['otherName']) }}</text>
         <view class="conv-meta">
           <view class="conv-top">
             <text class="conv-name">{{ c['otherName'] }}</text>
@@ -33,64 +65,258 @@
         <view v-if="unreadOf(c) > 0" class="badge">{{ unreadOf(c) }}</view>
       </view>
     </view>
+
+    <!-- 公告 -->
+    <view v-if="tab == 'ann'" class="section">
+      <view class="section-head">
+        <text class="section-title">系统公告（{{ announcements.length }}）</text>
+        <text class="action-btn" @click="markAllCurrent">全部已读</text>
+      </view>
+      <text v-if="announcements.length == 0" class="empty-small">暂无公告</text>
+      <view v-for="(a: UTSJSONObject, i: number) in announcements" :key="i" :class="['ann-item', annUnreadOf(a) ? 'ann-unread-bg' : '']" @click="goAnnouncement(a)">
+        <view class="notice-top">
+          <text v-if="annUnreadOf(a)" class="dot"></text>
+          <text v-if="pinned(a)" class="pin">置顶</text>
+          <text class="ann-title">{{ a['title'] }}</text>
+          <text :class="['read-tag', annUnreadOf(a) ? 'read-tag-unread' : '']">{{ annUnreadOf(a) ? '未读' : '已读' }}</text>
+        </view>
+        <text class="ann-preview">{{ a['content'] }}</text>
+        <text class="notice-time">{{ a['createTime'] }}</text>
+      </view>
+    </view>
+
+    <text class="bottom-spacer"> </text>
+
+    <!-- 通知详情弹窗 -->
+    <view v-if="showDetail" class="dialog-mask" @click="closeDetail">
+      <view class="dialog" @click.stop="noop">
+        <view class="dialog-head">
+          <text class="dialog-title">{{ detailType }}</text>
+          <text class="dialog-close" @click="closeDetail">×</text>
+        </view>
+        <text class="dialog-time">{{ detailTime }}</text>
+        <scroll-view class="dialog-body" scroll-y="true" style="max-height: 600px;">
+          <text v-for="(line: string, li: number) in detailLines" :key="li" class="dialog-line">{{ line }}</text>
+        </scroll-view>
+        <text v-if="detailOrderId > 0" class="dialog-order">关联订单 ID：{{ detailOrderId }}</text>
+        <button class="dialog-btn" @click="closeDetail">我知道了</button>
+      </view>
+    </view>
   </scroll-view>
 </template>
 
 <script lang="uts">
-import { listMessages, listConversations, markOneRead, deleteRead } from '../../api/message'
+import { listMessages, listConversations, markOneRead, markRead, deleteRead, unreadCounts } from '../../api/message'
+import { pageAnnouncements, markAllAnnouncementsRead, announcementUnreadCount } from '../../api/waitlist'
+import { getAdminContact } from '../../api/auth'
 import { avatarSrc } from '../../utils/request'
+import { MESSAGE_TYPE_FN } from '../../constants'
+import { updateMessageBadge } from '../../utils/badge'
 
 export default {
   data() {
     return {
+      tab: 'notice',
       notices: [] as UTSJSONObject[],
-      conversations: [] as UTSJSONObject[]
+      noticeDisplay: 20,
+      conversations: [] as UTSJSONObject[],
+      announcements: [] as UTSJSONObject[],
+      noticeUnread: 0,
+      privateUnread: 0,
+      annUnread: 0,
+      showDetail: false,
+      detailType: '通知详情',
+      detailTime: '',
+      detailContent: '',
+      detailOrderId: 0,
+      timer: 0,
+      polling: false
+    }
+  },
+  computed: {
+    visibleNotices(): UTSJSONObject[] {
+      return this.notices.slice(0, this.noticeDisplay)
+    },
+    detailLines(): string[] {
+      if (this.detailContent == '') return ['（无内容）'] as string[]
+      return this.detailContent.split('\n')
     }
   },
   onShow() {
-    this.load()
+    this.loadAll()
+    this.startTimer()
+  },
+  onHide() {
+    this.stopTimer()
+  },
+  onUnload() {
+    this.stopTimer()
   },
   methods: {
     avatarUrl(path: string): string {
       return avatarSrc(path)
     },
+    initial(name: any | null): string {
+      if (name == null) return '?'
+      const s = '' + name
+      return s == '' ? '?' : s.substring(0, 1)
+    },
+    noop() {},
+    startTimer() {
+      this.stopTimer()
+      this.timer = setInterval(() => {
+        this.loadAll()
+      }, 5000)
+    },
+    stopTimer() {
+      if (this.timer != 0) {
+        clearInterval(this.timer)
+        this.timer = 0
+      }
+    },
+    switchTab(t: string) {
+      this.tab = t
+    },
+    typeLabel(m: UTSJSONObject): string {
+      const t = m['type']
+      if (t == null) return '通知'
+      return MESSAGE_TYPE_FN(t as number)
+    },
+    noticeUnreadOf(m: UTSJSONObject): boolean {
+      const r = m['isRead']
+      return r == null || (r as number) == 0
+    },
+    annUnreadOf(a: UTSJSONObject): boolean {
+      const r = a['isRead']
+      return r == null || !(r as boolean)
+    },
+    pinned(a: UTSJSONObject): boolean {
+      const p = a['pinned']
+      return p != null && (p as number) == 1
+    },
     unreadOf(c: UTSJSONObject): number {
       const v = c['unreadCount']
       return v == null ? 0 : (v as number)
     },
-    async load() {
+    async loadAll() {
+      if (this.polling) return
+      this.polling = true
       try {
         const all = await listMessages()
-        const list = all['list'] as UTSJSONObject[]
-        this.notices = list.filter((m: UTSJSONObject) => m['type'] != 4).slice(0, 20)
+        const list = all['list']
+        const arr: UTSJSONObject[] = []
+        if (list != null) {
+          const raw = list as UTSJSONObject[]
+          for (let i = 0; i < raw.length; i++) {
+            const m = raw[i]
+            const tp = m['type']
+            if (tp != null && (tp as number) != 4) arr.push(m)
+          }
+        }
+        this.notices = arr
         const convRes = await listConversations()
-        this.conversations = convRes['list'] as UTSJSONObject[]
-      } catch (e) {
-        uni.showToast({ title: '加载失败', icon: 'none' })
+        const conv = convRes['list']
+        this.conversations = conv == null ? [] as UTSJSONObject[] : (conv as UTSJSONObject[])
+        const annRes = await pageAnnouncements(1, 50)
+        const rec = annRes['records']
+        this.announcements = rec == null ? [] as UTSJSONObject[] : (rec as UTSJSONObject[])
+        try {
+          const counts = await unreadCounts()
+          const nu = counts['noticeUnread']
+          const pu = counts['privateUnread']
+          this.noticeUnread = nu == null ? 0 : (nu as number)
+          this.privateUnread = pu == null ? 0 : (pu as number)
+        } catch (e2) {}
+        try {
+          const ac = await announcementUnreadCount()
+          const d = ac['data']
+          this.annUnread = d == null ? 0 : (d as number)
+        } catch (e3) {}
+        updateMessageBadge()
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.polling = false
       }
     },
-    async tapNotice(m: UTSJSONObject) {
-      try {
-        const id = m['id']
-        if (id != null) {
-          await markOneRead(id as number)
+    loadMoreNotices() {
+      this.noticeDisplay = this.noticeDisplay + 20
+    },
+    async openNotice(m: UTSJSONObject) {
+      this.detailType = this.typeLabel(m) + '通知'
+      const t = m['createTime']
+      this.detailTime = t == null ? '' : ('' + t)
+      const c = m['content']
+      this.detailContent = c == null ? '' : ('' + c)
+      const oid = m['orderId']
+      this.detailOrderId = oid == null ? 0 : (oid as number)
+      this.showDetail = true
+      if (this.noticeUnreadOf(m)) {
+        try {
+          await markOneRead(m['id'] as number)
           m.set('isRead', 1)
+          try {
+            const counts = await unreadCounts()
+            const nu = counts['noticeUnread']
+            this.noticeUnread = nu == null ? 0 : (nu as number)
+          } catch (e2) {}
+          updateMessageBadge()
+        } catch (e) {}
+      }
+    },
+    closeDetail() {
+      this.showDetail = false
+    },
+    async markAllCurrent() {
+      try {
+        if (this.tab == 'ann') {
+          await markAllAnnouncementsRead()
+        } else {
+          await markRead()
+          await markAllAnnouncementsRead()
         }
-      } catch (e) {}
+        uni.showToast({ title: '已全部标为已读', icon: 'success' })
+        await this.loadAll()
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '操作失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      }
     },
     async clearRead() {
       try {
         await deleteRead()
-        uni.showToast({ title: '已删除', icon: 'success' })
-        this.load()
-      } catch (e) {
-        uni.showToast({ title: '删除失败', icon: 'none' })
+        uni.showToast({ title: '已删除已读通知', icon: 'success' })
+        await this.loadAll()
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '删除失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      }
+    },
+    async contactAdmin() {
+      try {
+        const c = await getAdminContact()
+        const id = c['adminId']
+        if (id == null) {
+          uni.showToast({ title: '暂未配置管理员联系方式', icon: 'none' })
+          return
+        }
+        const name = c['adminName'] != null ? (c['adminName'] as string) : '管理员'
+        uni.navigateTo({
+          url: '/pages/message/chat?otherId=' + (id as number) + '&otherName=' + encodeURIComponent(name)
+        })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '获取管理员信息失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       }
     },
     goChat(c: UTSJSONObject) {
       uni.navigateTo({
         url: '/pages/message/chat?otherId=' + c['otherId'] + '&otherName=' + encodeURIComponent(c['otherName'] as string)
       })
+    },
+    goAnnouncement(a: UTSJSONObject) {
+      uni.navigateTo({ url: '/pages/announcement/detail?id=' + (a['id'] as number) })
     }
   }
 }
@@ -98,9 +324,54 @@ export default {
 
 <style>
 .page {
-  /* 不要用 flex 1 —— UTS/UVUE 不支持，会让 scroll-view 高度异常导致无法滚动 */
-background: #f5f7fa;
-  padding-bottom: 300rpx;
+  background: #f5f7fa;
+}
+.bottom-spacer {
+  height: 60rpx;
+  font-size: 1px;
+  line-height: 60rpx;
+}
+.tab-card {
+  background: #ffffff;
+  margin: 20rpx;
+  border-radius: 16rpx;
+  padding: 12rpx;
+}
+.tab-row {
+  display: flex;
+  flex-direction: row;
+}
+.tab-item {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 16rpx 0;
+  border-radius: 12rpx;
+}
+.tab-on {
+  background: #eef2ff;
+}
+.tab-text {
+  font-size: 28rpx;
+  color: #606266;
+}
+.tab-text-on {
+  color: #4f6ef7;
+  font-weight: 600;
+}
+.tab-badge {
+  background: #f56c6c;
+  color: #ffffff;
+  font-size: 18rpx;
+  min-width: 28rpx;
+  height: 28rpx;
+  line-height: 28rpx;
+  text-align: center;
+  border-radius: 14rpx;
+  padding: 0 6rpx;
+  margin-left: 8rpx;
 }
 .section {
   background: #ffffff;
@@ -120,31 +391,75 @@ background: #f5f7fa;
   font-weight: 600;
   color: #1a1b1c;
 }
-.clear-btn {
+.head-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.action-btn {
   font-size: 24rpx;
-  color: #909399;
+  color: #4f6ef7;
+  margin-left: 20rpx;
+}
+.action-danger {
+  color: #f56c6c;
 }
 .notice-item {
-  padding: 16rpx 0;
+  padding: 18rpx 0;
   border-bottom-width: 1px;
   border-bottom-color: #f0f0f0;
 }
-.notice-item.unread .notice-content {
-  font-weight: 600;
-  color: #1a1b1c;
+.notice-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
 }
-.notice-content {
-  font-size: 26rpx;
-  color: #333;
+.dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 7rpx;
+  background: #f56c6c;
+  margin-right: 10rpx;
+}
+.type-tag {
+  font-size: 20rpx;
+  color: #4f6ef7;
+  background: #eef2ff;
+  padding: 2rpx 12rpx;
+  border-radius: 6rpx;
+  margin-right: 12rpx;
 }
 .notice-time {
   font-size: 22rpx;
   color: #909399;
+}
+.notice-content {
+  display: block;
+  font-size: 26rpx;
+  color: #606266;
+  margin-top: 10rpx;
+  line-height: 40rpx;
+}
+.notice-unread {
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.notice-more {
+  display: block;
+  font-size: 22rpx;
+  color: #4f6ef7;
   margin-top: 8rpx;
+}
+.load-more {
+  display: block;
+  text-align: center;
+  font-size: 24rpx;
+  color: #4f6ef7;
+  padding: 20rpx 0 6rpx;
 }
 .conv-item {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
   align-items: center;
   padding: 16rpx 0;
   border-bottom-width: 1px;
@@ -169,7 +484,7 @@ background: #f5f7fa;
 }
 .conv-top {
   display: flex;
-    flex-direction: row;
+  flex-direction: row;
   justify-content: space-between;
 }
 .conv-name {
@@ -197,10 +512,119 @@ background: #f5f7fa;
   border-radius: 16rpx;
   padding: 0 8rpx;
 }
+.ann-item {
+  padding: 18rpx 12rpx;
+  border-bottom-width: 1px;
+  border-bottom-color: #f0f0f0;
+  border-radius: 8rpx;
+}
+.ann-unread-bg {
+  background: #fff8f8;
+}
+.pin {
+  font-size: 20rpx;
+  color: #ffffff;
+  background: #f56c6c;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  margin-right: 10rpx;
+}
+.ann-title {
+  flex: 1;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.read-tag {
+  font-size: 20rpx;
+  color: #909399;
+  background: #f0f2f5;
+  padding: 2rpx 12rpx;
+  border-radius: 6rpx;
+  margin-left: 10rpx;
+}
+.read-tag-unread {
+  color: #ffffff;
+  background: #f56c6c;
+}
+.ann-preview {
+  display: block;
+  font-size: 24rpx;
+  color: #6b7280;
+  margin-top: 8rpx;
+  line-height: 36rpx;
+}
 .empty-small {
   text-align: center;
   color: #909399;
   padding: 40rpx 0;
   font-size: 26rpx;
+}
+.dialog-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.dialog {
+  width: 84%;
+  background-color: #ffffff;
+  border-radius: 20rpx;
+  padding: 32rpx;
+  box-sizing: border-box;
+}
+.dialog-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.dialog-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.dialog-close {
+  font-size: 44rpx;
+  color: #909399;
+  padding: 0 10rpx;
+}
+.dialog-time {
+  display: block;
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 8rpx;
+  margin-bottom: 16rpx;
+}
+.dialog-body {
+  width: 100%;
+  max-height: 600px;
+}
+.dialog-line {
+  display: block;
+  font-size: 28rpx;
+  color: #303133;
+  line-height: 46rpx;
+}
+.dialog-order {
+  display: block;
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 12rpx;
+}
+.dialog-btn {
+  margin-top: 24rpx;
+  background: #4f6ef7;
+  color: #ffffff;
+  border-radius: 12rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  font-size: 28rpx;
 }
 </style>

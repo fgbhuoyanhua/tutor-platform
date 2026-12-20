@@ -1,73 +1,113 @@
 <template>
-  <!-- 实验1：外层 flex 容器撑满 + scroll-view flex:1 + height:1px（社区方案） -->
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
-    <!-- 2026-10-26：padding 不能加在 scroll-view 本身（会导致无法滚动），
-         改由内层 view 承担内边距 -->
     <view class="page-inner">
-    <!-- 统计卡片 2x2 -->
-    <view class="stat-grid">
-      <view class="stat-card">
-        <text class="stat-num">¥{{ dash != null && dash!['totalIncome'] != null ? (dash!['totalIncome'] as number).toFixed(2) : '0.00' }}</text>
-        <text class="stat-label">累计收入</text>
-      </view>
-      <view class="stat-card">
-        <text class="stat-num">{{ dash != null ? dash!['totalOrders'] : 0 }}</text>
-        <text class="stat-label">累计订单</text>
-      </view>
-      <view class="stat-card">
-        <text class="stat-num">{{ dash != null ? dash!['completedOrders'] : 0 }}</text>
-        <text class="stat-label">已完成</text>
-      </view>
-      <view class="stat-card">
-        <text class="stat-num">{{ dash != null ? dash!['pendingOrders'] : 0 }}</text>
-        <text class="stat-label">待确认</text>
-      </view>
-    </view>
-
-    <!-- 收入趋势 -->
-    <view class="card">
-      <text class="card-title">近6个月收入趋势</text>
-      <view v-if="trend.length == 0" class="empty">暂无数据</view>
-      <view v-else class="bar-chart">
-        <view v-for="(item: UTSJSONObject, i: number) in trend" :key="i" class="bar-col">
-          <text class="bar-val">¥{{ item['totalIncome'] != null ? (item['totalIncome'] as number).toFixed(0) : '0' }}</text>
-          <view class="bar-wrap">
-            <view class="bar" :style="{ height: barH(item['totalIncome'] as number) }"></view>
+      <!-- 顶部时间段筛选 -->
+      <view class="filter-card">
+        <text class="filter-title">统计时间段</text>
+        <scroll-view class="preset-scroll" scroll-x="true">
+          <view class="preset-row">
+            <text
+              v-for="(p: UTSJSONObject, i: number) in presets"
+              :key="i"
+              :class="['preset-chip', preset == (p['value'] as string) ? 'preset-chip-on' : '']"
+              @click="selectPreset(p['value'] as string)"
+            >{{ p['label'] }}</text>
           </view>
-          <text class="bar-lbl">{{ item['month'] as string }}</text>
+        </scroll-view>
+        <view v-if="preset == 'custom'" class="custom-row">
+          <picker mode="date" :value="customStart" @change="onStartChange">
+            <view class="date-box">{{ customStart == '' ? '开始日期' : customStart }}</view>
+          </picker>
+          <text class="date-sep">至</text>
+          <picker mode="date" :value="customEnd" @change="onEndChange">
+            <view class="date-box">{{ customEnd == '' ? '结束日期' : customEnd }}</view>
+          </picker>
+          <text class="query-btn" @click="applyCustom">查询</text>
+        </view>
+        <text class="range-text">当前统计区间：{{ appliedStart }} ~ {{ appliedEnd }}</text>
+      </view>
+
+      <view class="all-link" @click="goOrders('')">
+        <text class="all-link-text">查看所选时间段全部订单 ›</text>
+      </view>
+
+      <!-- 统计卡片 2x2，全部可点击下钻 -->
+      <view class="stat-grid">
+        <view class="stat-card" @click="goOrders('')">
+          <text class="stat-num">¥{{ totalIncomeText() }}</text>
+          <text class="stat-label">累计收入</text>
+          <text class="stat-hint">点击看明细 ›</text>
+        </view>
+        <view class="stat-card" @click="goOrders('')">
+          <text class="stat-num">{{ dash != null && dash!['totalOrders'] != null ? dash!['totalOrders'] : 0 }}</text>
+          <text class="stat-label">累计订单</text>
+          <text class="stat-hint">点击看明细 ›</text>
+        </view>
+        <view class="stat-card" @click="goOrders('3')">
+          <text class="stat-num">{{ dash != null && dash!['completedOrders'] != null ? dash!['completedOrders'] : 0 }}</text>
+          <text class="stat-label">已完成</text>
+          <text class="stat-hint">点击看明细 ›</text>
+        </view>
+        <view class="stat-card" @click="goOrders('0')">
+          <text class="stat-num">{{ dash != null && dash!['pendingOrders'] != null ? dash!['pendingOrders'] : 0 }}</text>
+          <text class="stat-label">待确认</text>
+          <text class="stat-hint">点击看明细 ›</text>
         </view>
       </view>
-    </view>
 
-    <!-- 订单状态分布 -->
-    <view class="card">
-      <text class="card-title">订单状态分布</text>
-      <view v-if="statusList.length == 0" class="empty">暂无数据</view>
-      <view v-else>
-        <view v-for="(s: UTSJSONObject, i: number) in statusList" :key="i" class="status-row">
-          <text class="status-name">{{ s['statusName'] as string }}</text>
-          <view class="status-bar-wrap">
-            <view class="status-bar" :style="{ width: statusW(s['count'] as number), background: statusColor(i) }"></view>
+      <!-- 收入趋势 -->
+      <view class="card">
+        <text class="card-title">收入趋势（{{ appliedStart }} ~ {{ appliedEnd }}）</text>
+        <text class="card-sub">按日/按月展示所选时间段内的已完成订单收入</text>
+        <view v-if="trend.length == 0" class="empty">暂无数据</view>
+        <scroll-view v-else class="chart-scroll" scroll-x="true">
+          <view class="bar-chart">
+            <view v-for="(item: UTSJSONObject, i: number) in trend" :key="i" class="bar-col">
+              <text class="bar-val">¥{{ incomeText(item['totalIncome']) }}</text>
+              <view class="bar-wrap">
+                <view class="bar" :style="{ height: barH(item['totalIncome']) }"></view>
+              </view>
+              <text class="bar-lbl">{{ item['month'] }}</text>
+              <text class="bar-cnt">{{ item['orderCount'] }} 单</text>
+            </view>
           </view>
-          <text class="status-count">{{ s['count'] as number }}</text>
+        </scroll-view>
+      </view>
+
+      <!-- 订单状态分布（每行可点击下钻） -->
+      <view class="card">
+        <text class="card-title">订单状态分布</text>
+        <text class="card-sub">点击任意状态查看对应订单明细</text>
+        <view v-if="statusList.length == 0" class="empty">暂无数据</view>
+        <view v-else>
+          <view v-for="(s: UTSJSONObject, i: number) in statusList" :key="i" class="status-row" @click="goOrders('' + s['status'])">
+            <text class="status-name">{{ s['statusName'] }}</text>
+            <view class="status-bar-wrap">
+              <view class="status-bar" :style="{ width: statusW(s['count']), background: statusColor(i) }"></view>
+            </view>
+            <text class="status-count">{{ s['count'] }}</text>
+            <text class="status-arrow">›</text>
+          </view>
         </view>
       </view>
-    </view>
 
-    <!-- 学科收入分布 -->
-    <view class="card">
-      <text class="card-title">学科收入分布</text>
-      <view v-if="subjectList.length == 0" class="empty">暂无数据</view>
-      <view v-else class="bar-chart">
-        <view v-for="(s: UTSJSONObject, i: number) in subjectList" :key="i" class="bar-col">
-          <text class="bar-val">¥{{ s['income'] != null ? (s['income'] as number).toFixed(0) : '0' }}</text>
-          <view class="bar-wrap">
-            <view class="bar bar-subject" :style="{ height: barH(s['income'] as number) }"></view>
+      <!-- 学科收入分布 -->
+      <view class="card">
+        <text class="card-title">学科收入分布</text>
+        <view v-if="subjectList.length == 0" class="empty">暂无数据</view>
+        <scroll-view v-else class="chart-scroll" scroll-x="true">
+          <view class="bar-chart">
+            <view v-for="(s: UTSJSONObject, i: number) in subjectList" :key="i" class="bar-col">
+              <text class="bar-val">¥{{ incomeText(s['income']) }}</text>
+              <view class="bar-wrap">
+                <view class="bar bar-subject" :style="{ height: barH(s['income']) }"></view>
+              </view>
+              <text class="bar-lbl">{{ s['subjectName'] }}</text>
+              <text class="bar-cnt">{{ s['orderCount'] }} 单</text>
+            </view>
           </view>
-          <text class="bar-lbl">{{ s['subjectName'] as string }}</text>
-        </view>
+        </scroll-view>
       </view>
-    </view>
     </view>
   </scroll-view>
 </template>
@@ -83,20 +123,84 @@ export default {
       statusList: [] as UTSJSONObject[],
       subjectList: [] as UTSJSONObject[],
       maxVal: 1 as number,
-      maxStatus: 1 as number
+      maxStatus: 1 as number,
+      preset: '6m',
+      customStart: '',
+      customEnd: '',
+      appliedStart: '',
+      appliedEnd: '',
+      presets: [
+        { label: '最近1月', value: '1m' },
+        { label: '最近3月', value: '3m' },
+        { label: '最近6月', value: '6m' },
+        { label: '最近1年', value: '1y' },
+        { label: '自定义', value: 'custom' }
+      ] as UTSJSONObject[]
     }
   },
   onShow() {
     this.load()
   },
   methods: {
+    totalIncomeText(): string {
+      if (this.dash == null) return '0.00'
+      const v = this.dash!['totalIncome']
+      if (v == null) return '0.00'
+      return (v as number).toFixed(2)
+    },
+    incomeText(v: any | null): string {
+      if (v == null) return '0'
+      const n = v as number
+      if (isNaN(n)) return '0'
+      return n.toFixed(0)
+    },
+    selectPreset(v: string) {
+      this.preset = v
+      if (v == 'custom') return
+      this.load()
+    },
+    onStartChange(e: UniPickerChangeEvent) {
+      this.customStart = e.detail.value as string
+    },
+    onEndChange(e: UniPickerChangeEvent) {
+      this.customEnd = e.detail.value as string
+    },
+    applyCustom() {
+      if (this.customStart == '' || this.customEnd == '') {
+        uni.showToast({ title: '请选择开始日期和结束日期', icon: 'none' })
+        return
+      }
+      if (this.customStart > this.customEnd) {
+        uni.showToast({ title: '开始日期不能晚于结束日期', icon: 'none' })
+        return
+      }
+      this.load()
+    },
+    buildParams(): Map<string, any> | null {
+      if (this.preset == 'custom') {
+        const p = new Map<string, any>()
+        p.set('startDate', this.customStart)
+        p.set('endDate', this.customEnd)
+        return p
+      }
+      if (this.preset == '1m' || this.preset == '3m' || this.preset == '1y') {
+        const p = new Map<string, any>()
+        p.set('range', this.preset)
+        return p
+      }
+      return null
+    },
     async load() {
       try {
-        const res = await getTutorDashboard()
+        const res = await getTutorDashboard(this.buildParams())
         this.dash = res
         this.trend = res['incomeTrend'] as UTSJSONObject[]
         this.statusList = res['statusDistribution'] as UTSJSONObject[]
         this.subjectList = res['subjectIncome'] as UTSJSONObject[]
+        const sd = res['startDate']
+        const ed = res['endDate']
+        this.appliedStart = sd == null ? '' : ('' + sd)
+        this.appliedEnd = ed == null ? '' : ('' + ed)
         let mx = 1
         for (let i = 0; i < this.trend.length; i++) {
           const v = this.trend[i]['totalIncome'] as number
@@ -113,19 +217,27 @@ export default {
           if (c > ms) ms = c
         }
         this.maxStatus = ms
-      } catch (e) {
-        uni.showToast({ title: '加载失败', icon: 'none' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       }
     },
-    barH(v: number): string {
-      // NaN / null 兜底，避免柱状图高度算出 "NaNpx"
-      const val = (v == null || isNaN(v)) ? 0 : v
+    barH(v: any | null): string {
+      let val = 0
+      if (v != null) {
+        const n = v as number
+        if (!isNaN(n)) val = n
+      }
       const mx = this.maxVal > 0 ? this.maxVal : 1
-      const h = Math.max(4, (val / mx) * 120)
+      const h = Math.max(4, (val / mx) * 110)
       return '' + h + 'px'
     },
-    statusW(c: number): string {
-      const val = (c == null || isNaN(c)) ? 0 : c
+    statusW(c: any | null): string {
+      let val = 0
+      if (c != null) {
+        const n = c as number
+        if (!isNaN(n)) val = n
+      }
       const ms = this.maxStatus > 0 ? this.maxStatus : 1
       const w = Math.max(2, (val / ms) * 100)
       return '' + w + '%'
@@ -133,6 +245,12 @@ export default {
     statusColor(i: number): string {
       const colors = ['#3b82f6', '#06b6d4', '#8b5cf6', '#f59e0b', '#10b981', '#ef4444']
       return colors[i % colors.length]
+    },
+    goOrders(status: string) {
+      uni.setStorageSync('order_filter_status', status)
+      uni.setStorageSync('order_filter_start', this.appliedStart)
+      uni.setStorageSync('order_filter_end', this.appliedEnd)
+      uni.switchTab({ url: '/pages/order/list' })
     }
   }
 }
@@ -141,23 +259,92 @@ export default {
 <style>
 .page {
   background: #f5f7fa;
-  /* ⚠️ 不要在这里加 padding-bottom：scroll-view 上的 padding 不参与内容高度，
-     底部留白放内层 .page-inner（见下）。 */
 }
 .page-inner {
   padding: 20rpx;
-  /* 底部留白放内层，绕开 scroll-view 自身 padding 的坑 */
   padding-bottom: 60rpx;
+}
+.filter-card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+}
+.filter-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin-bottom: 16rpx;
+}
+.preset-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+.preset-row {
+  display: flex;
+  flex-direction: row;
+}
+.preset-chip {
+  font-size: 24rpx;
+  color: #606266;
+  background: #f0f2f5;
+  padding: 10rpx 24rpx;
+  border-radius: 28rpx;
+  margin-right: 14rpx;
+}
+.preset-chip-on {
+  background: #4f6ef7;
+  color: #ffffff;
+}
+.custom-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 18rpx;
+}
+.date-box {
+  font-size: 24rpx;
+  color: #4f6ef7;
+  background: #f0f2f5;
+  padding: 12rpx 18rpx;
+  border-radius: 10rpx;
+  min-width: 180rpx;
+  text-align: center;
+}
+.date-sep {
+  font-size: 24rpx;
+  color: #909399;
+  margin: 0 10rpx;
+}
+.query-btn {
+  font-size: 24rpx;
+  color: #ffffff;
+  background: #4f6ef7;
+  padding: 12rpx 24rpx;
+  border-radius: 10rpx;
+  margin-left: 12rpx;
+}
+.range-text {
+  display: block;
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 14rpx;
+}
+.all-link {
+  padding: 6rpx 8rpx 16rpx;
+}
+.all-link-text {
+  font-size: 24rpx;
+  color: #4f6ef7;
 }
 .stat-grid {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
   margin-bottom: 20rpx;
-  /* 不用 gap（uni-app x 不支持，仅 warning 且可能不生效），用 margin 实现 2x2 间距 */
 }
 .stat-card {
-  /* 48% + 左右各 1% 外边距 = 100%，形成两列；需要 box-sizing 保证 padding 不撑破 */
   width: 48%;
   margin-left: 1%;
   margin-right: 1%;
@@ -165,20 +352,25 @@ export default {
   box-sizing: border-box;
   background: #ffffff;
   border-radius: 16rpx;
-  padding: 28rpx 20rpx;
+  padding: 24rpx 20rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 .stat-num {
-  font-size: 40rpx;
+  font-size: 38rpx;
   font-weight: 700;
   color: #1f2d3d;
 }
 .stat-label {
   font-size: 24rpx;
-  color: #909399;
+  color: #606266;
   margin-top: 8rpx;
+}
+.stat-hint {
+  font-size: 20rpx;
+  color: #4f6ef7;
+  margin-top: 6rpx;
 }
 .card {
   background: #ffffff;
@@ -187,10 +379,17 @@ export default {
   margin-bottom: 20rpx;
 }
 .card-title {
+  display: block;
   font-size: 30rpx;
   font-weight: 600;
   color: #1f2d3d;
-  margin-bottom: 20rpx;
+  margin-bottom: 8rpx;
+}
+.card-sub {
+  display: block;
+  font-size: 22rpx;
+  color: #909399;
+  margin-bottom: 16rpx;
 }
 .empty {
   text-align: center;
@@ -198,15 +397,13 @@ export default {
   padding: 60rpx 0;
   font-size: 26rpx;
 }
+.chart-scroll {
+  width: 100%;
+}
 .bar-chart {
   display: flex;
   flex-direction: row;
   align-items: flex-end;
-  /* 不用 gap，用每个 bar-col 的左右 margin 做出间距 */
-  /* ⚠️ 不要在这里写固定 height（如 200px）。
-     2026-10-26 实测：去掉它并不能让本页滚动（已排除为根因），
-     但「父容器固定高度 + 子元素内联 :style 高度」这种组合没有收益，
-     高度交给 .bar-col 自己撑更稳。 */
   padding-top: 10px;
 }
 .bar-col {
@@ -214,10 +411,10 @@ export default {
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* 不用 height:100%（uni-app x 不支持），父级已有固定 200px，这里用固定高度 */
   height: 190px;
   margin-left: 6rpx;
   margin-right: 6rpx;
+  min-width: 110rpx;
 }
 .bar-val {
   font-size: 20rpx;
@@ -227,12 +424,14 @@ export default {
 .bar-wrap {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: flex-end;
+  height: 120px;
   width: 100%;
-  justify-content: center;
+  justify-content: flex-end;
 }
 .bar {
-  width: 40rpx;
+  width: 36rpx;
   background: linear-gradient(180deg, #3b82f6, #06b6d4);
   border-radius: 8rpx 8rpx 0 0;
   min-height: 4px;
@@ -242,8 +441,13 @@ export default {
 }
 .bar-lbl {
   font-size: 20rpx;
-  color: #909399;
+  color: #606266;
   margin-top: 8rpx;
+}
+.bar-cnt {
+  font-size: 18rpx;
+  color: #909399;
+  margin-top: 2rpx;
 }
 .status-row {
   display: flex;
@@ -265,7 +469,6 @@ export default {
   overflow: hidden;
 }
 .status-bar {
-  /* 不用 height:100%（uni-app x 不支持），父级 status-bar-wrap 固定 16rpx，这里写同值 */
   height: 16rpx;
   border-radius: 8rpx;
 }
@@ -274,5 +477,10 @@ export default {
   font-size: 24rpx;
   color: #1f2d3d;
   text-align: right;
+}
+.status-arrow {
+  font-size: 28rpx;
+  color: #c0c4cc;
+  margin-left: 8rpx;
 }
 </style>

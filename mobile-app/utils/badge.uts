@@ -1,0 +1,22 @@
+import { unreadCounts } from '../api/message'
+import { announcementUnreadCount } from '../api/waitlist'
+import { getToken } from './storage'
+
+/** 刷新底部 tabBar“消息”角标：私信 + 通知 + 未读公告总数（失败静默） */
+export async function updateMessageBadge(): Promise<void> {
+  if (getToken() == '') return
+  try {
+    let total = 0
+    const c = await unreadCounts()
+    const t = c['total']
+    if (t != null) total += (t as number)
+    const a = await announcementUnreadCount()
+    const d = a['data']
+    if (d != null) total += (d as number)
+    if (total > 0) {
+      uni.setTabBarBadge({ index: 1, text: total > 99 ? '99+' : '' + total })
+    } else {
+      uni.removeTabBarBadge({ index: 1 })
+    }
+  } catch (e) {}
+}

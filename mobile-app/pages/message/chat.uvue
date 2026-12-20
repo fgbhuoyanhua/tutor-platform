@@ -1,16 +1,25 @@
 ﻿<template>
   <view class="page">
-    <scroll-view class="chat-list" scroll-y :scroll-top="scrollTop">
+    <view class="top-tip">
+      <text class="top-tip-text">与 {{ otherName == '' ? '对方' : otherName }} 的对话（每 5 秒自动刷新，长按或点 ⋯ 可撤回/删除自己的消息）</text>
+    </view>
+    <scroll-view class="chat-list" scroll-y="true" :scroll-top="scrollTop">
       <view
         v-for="(m: UTSJSONObject, i: number) in list"
         :key="i"
-        :class="['msg-row', m['isMine'] == true ? 'mine' : 'theirs']"
+        :class="['msg-row', isMine(m) ? 'mine' : 'theirs']"
       >
-        <view :class="['bubble', m['isMine'] == true ? 'bubble-mine' : 'bubble-theirs']">
-          <text>{{ m['content'] }}</text>
+        <text v-if="isMine(m) && !isRecalled(m)" class="more-btn" @click="openMenu(m)">⋯</text>
+        <view
+          :class="['bubble', isMine(m) ? 'bubble-mine' : 'bubble-theirs', isRecalled(m) ? 'bubble-recalled' : '']"
+          @longpress="onBubbleLongPress(m)"
+        >
+          <text v-if="isRecalled(m)" class="recalled-text">消息已撤回</text>
+          <text v-else class="bubble-text">{{ m['content'] }}</text>
         </view>
       </view>
-      <text v-if="list.length == 0" class="empty">开始聊天吧</text>
+      <text v-if="list.length == 0" class="empty">还没有消息，开始聊天吧</text>
+      <view style="height: 20rpx;"></view>
     </scroll-view>
 
     <view class="input-bar">
@@ -21,13 +30,23 @@
         confirm-type="send"
         @confirm="send"
       />
-      <button class="send-btn" @click="send">发送</button>
+      <button class="send-btn" :loading="sending" :disabled="sending" @click="send">发送</button>
+    </view>
+
+    <!-- 消息操作菜单：长按或点 ⋯ 弹出 -->
+    <view v-if="menuVisible" class="menu-mask" @click="closeMenu">
+      <view class="menu-sheet" @click.stop="noop">
+        <text class="menu-title">消息操作</text>
+        <button v-if="menuCanRecall" class="menu-btn menu-btn-primary" @click="menuRecall">撤回消息（2 分钟内）</button>
+        <button class="menu-btn" @click="menuDelete">删除消息（仅对自己隐藏）</button>
+        <button class="menu-btn menu-btn-cancel" @click="closeMenu">取消</button>
+      </view>
     </view>
   </view>
 </template>
 
 <script lang="uts">
-import { getConversation, sendMessage } from '../../api/message'
+import { getConversation, sendMessage, recallMessage, deleteMessage } from '../../api/message'
 import { getUser } from '../../utils/storage'
 
 export default {
@@ -38,7 +57,15 @@ export default {
       myId: 0,
       list: [] as UTSJSONObject[],
       input: '',
-      scrollTop: 0
+      scrollTop: 0,
+      sending: false,
+      timer: 0,
+      polling: false,
+      lastKey: '',
+      loadedOnce: false,
+      menuVisible: false,
+      menuTargetId: -1,
+      menuCanRecall: true
     }
   },
   onLoad(query: OnLoadOptions) {
@@ -49,46 +76,177 @@ export default {
     this.otherName = decodeURIComponent(raw).toString()
     const me = getUser()
     this.myId = me != null ? (me['userId'] as number) : 0
-    this.load()
+    if (this.otherName != '') {
+      uni.setNavigationBarTitle({ title: this.otherName })
+    }
+  },
+  onShow() {
+    this.load(true)
+    this.startTimer()
+  },
+  onHide() {
+    this.stopTimer()
+  },
+  onUnload() {
+    this.stopTimer()
   },
   methods: {
     isMine(m: UTSJSONObject): boolean {
       const fid = m['fromId']
       if (fid == null) return false
-      return fid == this.myId
+      return (fid as number) == this.myId
     },
-    async load() {
+    isRecalled(m: UTSJSONObject): boolean {
+      const r = m['recalled']
+      return r != null && (r as boolean)
+    },
+    startTimer() {
+      this.stopTimer()
+      this.timer = setInterval(() => {
+        this.load(false)
+      }, 5000)
+    },
+    stopTimer() {
+      if (this.timer != 0) {
+        clearInterval(this.timer)
+        this.timer = 0
+      }
+    },
+    async load(showError: boolean) {
+      if (this.polling) return
+      this.polling = true
       try {
         const res = await getConversation(this.otherId)
-        const raw = res['list'] as UTSJSONObject[]
+        const raw = res['list']
+        const src: UTSJSONObject[] = raw == null ? [] as UTSJSONObject[] : (raw as UTSJSONObject[])
         const arr: UTSJSONObject[] = []
-        for (let i = 0; i < raw.length; i++) {
-          const m = raw[i]
+        for (let i = 0; i < src.length; i++) {
+          const m = src[i]
           const fid = m['fromId']
           const isMe = fid != null && (fid as number) == this.myId
           m.set('isMine', isMe)
           arr.push(m)
         }
-        this.list = arr
-        this.scrollToBottom()
-      } catch (e) {
-        uni.showToast({ title: '加载失败', icon: 'none' })
+        // 计算全部消息内容指纹，任一条撤回/删除/新增都能触发刷新（避免只盯最后一条漏掉前面消息撤回）
+        let key = '' + arr.length
+        for (let i = 0; i < arr.length; i++) {
+          const m = arr[i]
+          const mid = m['id'] == null ? '' : '' + m['id']
+          const mc = m['content'] == null ? '' : '' + m['content']
+          const r = m['recalled']
+          const rf = r != null && (r as boolean) ? '1' : '0'
+          key += '|' + mid + ':' + rf + ':' + mc
+        }
+        if (key != this.lastKey) {
+          this.lastKey = key
+          this.list = arr
+          this.scrollToBottom()
+        }
+      } catch (e: any) {
+        if (showError) {
+          const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+          uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+        }
+      } finally {
+        this.polling = false
       }
     },
     scrollToBottom() {
       setTimeout(() => {
-        this.scrollTop = 99999
-      }, 100)
+        this.scrollTop = this.scrollTop == 99999 ? 99998 : 99999
+      }, 120)
+    },
+    withinTwoMin(m: UTSJSONObject): boolean {
+      const tv = m['createTime']
+      if (tv == null) return true
+      const s = '' + tv
+      if (s.length < 19) return true
+      try {
+        const y = parseInt(s.substring(0, 4))
+        const mo = parseInt(s.substring(5, 7))
+        const d = parseInt(s.substring(8, 10))
+        const h = parseInt(s.substring(11, 13))
+        const mi = parseInt(s.substring(14, 16))
+        const se = parseInt(s.substring(17, 19))
+        const t = new Date(y, mo - 1, d, h, mi, se).getTime()
+        return Date.now() - t <= 120000
+      } catch (e) {
+        return true
+      }
+    },
+    onBubbleLongPress(m: UTSJSONObject) {
+      if (!this.isMine(m)) return
+      this.openMenu(m)
+    },
+    openMenu(m: UTSJSONObject) {
+      if (this.isRecalled(m)) return
+      const id = m['id']
+      if (id == null) return
+      this.menuTargetId = id as number
+      this.menuCanRecall = this.withinTwoMin(m)
+      this.menuVisible = true
+    },
+    closeMenu() {
+      this.menuVisible = false
+    },
+    noop() {
+    },
+    menuRecall() {
+      const id = this.menuTargetId
+      this.menuVisible = false
+      if (id > 0) this.doRecall(id)
+    },
+    menuDelete() {
+      const id = this.menuTargetId
+      this.menuVisible = false
+      if (id > 0) this.doDelete(id)
+    },
+    async doRecall(id: number) {
+      try {
+        await recallMessage(id)
+        uni.showToast({ title: '已撤回', icon: 'success' })
+        await this.load(true)
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '撤回失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      }
+    },
+    doDelete(id: number) {
+      uni.showModal({
+        title: '删除消息',
+        content: '删除后仅你自己看不到这条消息，对方仍可见，确认删除？',
+        success: (r) => {
+          if (r.confirm) this.execDelete(id)
+        }
+      })
+    },
+    async execDelete(id: number) {
+      try {
+        await deleteMessage(id)
+        uni.showToast({ title: '已删除', icon: 'success' })
+        await this.load(true)
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '删除失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      }
     },
     async send() {
+      if (this.sending) return
       const content = this.input.trim()
       if (content == '') return
-      this.input = ''
+      const original = this.input
+      this.sending = true
       try {
         await sendMessage(this.otherId, content)
-        await this.load()
-      } catch (e) {
-        uni.showToast({ title: '发送失败', icon: 'none' })
+        this.input = ''
+        await this.load(true)
+      } catch (e: any) {
+        // 发送失败保留输入内容，避免用户重打
+        this.input = original
+        const msg = (e != null && e.message != null) ? (e.message as string) : '发送失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.sending = false
       }
     }
   }
@@ -99,24 +257,45 @@ export default {
 .page {
   height: 700px;
   background: #f5f7fa;
-  padding-bottom: 120rpx;
+}
+.top-tip {
+  padding: 12rpx 20rpx;
+  background: #eef2ff;
+}
+.top-tip-text {
+  font-size: 20rpx;
+  color: #6b7280;
+  line-height: 30rpx;
 }
 .chat-list {
-  height:520px;
+  height: 580px;
   padding: 20rpx;
+  box-sizing: border-box;
 }
 .msg-row {
   display: flex;
   flex-direction: row;
+  align-items: center;
   margin-bottom: 20rpx;
+  width: 100%;
 }
 .msg-row.mine {
   justify-content: flex-end;
 }
+.msg-row.theirs {
+  justify-content: flex-start;
+}
+.more-btn {
+  font-size: 32rpx;
+  color: #909399;
+  padding: 6rpx 14rpx;
+  margin-right: 4rpx;
+}
 .bubble {
-  max-width: 500rpx;
-  padding: 16rpx 24rpx;
-  border-radius: 16rpx;
+  max-width: 70%;
+  padding: 18rpx 24rpx;
+  border-radius: 18rpx;
+  flex-shrink: 0;
 }
 .bubble-mine {
   background: #4f6ef7;
@@ -124,7 +303,22 @@ export default {
 }
 .bubble-theirs {
   background: #ffffff;
-  color: #333;
+  color: #303133;
+}
+.bubble-recalled {
+  background: #e5e7eb;
+  color: #909399;
+}
+.bubble-text {
+  font-size: 28rpx;
+  line-height: 42rpx;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.recalled-text {
+  font-size: 24rpx;
+  color: #909399;
+  line-height: 36rpx;
 }
 .empty {
   text-align: center;
@@ -159,5 +353,50 @@ export default {
   line-height: 64rpx;
   font-size: 26rpx;
   min-width: 120rpx;
+}
+.menu-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 99;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.menu-sheet {
+  background: #ffffff;
+  border-top-left-radius: 24rpx;
+  border-top-right-radius: 24rpx;
+  padding: 24rpx 24rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+}
+.menu-title {
+  text-align: center;
+  font-size: 24rpx;
+  color: #909399;
+  padding: 12rpx 0 20rpx;
+}
+.menu-btn {
+  background: #f5f7fa;
+  color: #303133;
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  margin-top: 16rpx;
+  width: 100%;
+}
+.menu-btn-primary {
+  background: #eef2ff;
+  color: #4f6ef7;
+}
+.menu-btn-cancel {
+  background: #ffffff;
+  color: #606266;
+  border: 2rpx solid #e5e7eb;
 }
 </style>

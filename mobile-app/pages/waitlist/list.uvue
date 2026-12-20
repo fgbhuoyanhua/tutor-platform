@@ -9,6 +9,11 @@
         <text class="status">{{ w['statusLabel'] }}</text>
       </view>
       <text class="slot">{{ w['appointDate'] }} {{ w['timeSlot'] }}</text>
+      <view v-if="queuePosition(w) > 0" class="queue-row">
+        <text class="queue-label">排队位置</text>
+        <text class="queue-value">当前排第 {{ queuePosition(w) }} 位</text>
+      </view>
+      <text v-if="statusNum(w) == 1" class="notified-tip">名额已释放，请在截止时间前完成下单，逾期候补失效</text>
       <text v-if="w['notifiedAt'] != null" class="time">通知时间：{{ w['notifiedAt'] }}</text>
       <text v-if="w['expireTime'] != null" class="time">截止时间：{{ w['expireTime'] }}</text>
       <view class="actions">
@@ -38,6 +43,10 @@ export default {
       const s = w['status']
       return s == null ? -1 : (s as number)
     },
+    queuePosition(w: UTSJSONObject): number {
+      const p = w['queuePosition']
+      return p == null ? 0 : (p as number)
+    },
     canCancel(w: UTSJSONObject): boolean {
       const s = this.statusNum(w)
       return s == 0 || s == 1
@@ -47,8 +56,9 @@ export default {
       try {
         const res = await myWaitlist()
         this.list = res['list'] as UTSJSONObject[]
-      } catch (e) {
-        uni.showToast({ title: '加载失败', icon: 'none' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
       } finally {
         this.loading = false
       }
@@ -75,9 +85,9 @@ export default {
         await cancelWaitlist(id)
         uni.showToast({ title: '已取消', icon: 'success' })
         this.load()
-      } catch (e) {
-        const err = e as Error
-        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '取消失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 6000 })
       }
     }
   }
@@ -130,6 +140,32 @@ export default {
   font-size: 24rpx;
   color: #909399;
   margin-top: 8rpx;
+}
+.queue-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 12rpx;
+}
+.queue-label {
+  font-size: 24rpx;
+  color: #909399;
+  width: 130rpx;
+}
+.queue-value {
+  font-size: 26rpx;
+  color: #e6a23c;
+  font-weight: 600;
+}
+.notified-tip {
+  display: block;
+  margin-top: 12rpx;
+  padding: 12rpx 16rpx;
+  background: #f0f9eb;
+  color: #529b2e;
+  font-size: 24rpx;
+  border-radius: 8rpx;
+  line-height: 36rpx;
 }
 .actions {
   display: flex;

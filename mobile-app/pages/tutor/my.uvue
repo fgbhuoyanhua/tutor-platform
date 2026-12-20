@@ -70,7 +70,8 @@
 </template>
 
 <script lang="uts">
-import { get, post, put } from '../../utils/request'
+import { get } from '../../utils/request'
+import { getMyTutor, publishTutor, updateTutor, offlineTutor, onlineTutor } from '../../api/tutor'
 
 export default {
   data() {
@@ -85,6 +86,7 @@ export default {
       city: '',
       price: '',
       introduce: '',
+      ongoingCount: 0,
       subjects: [] as UTSJSONObject[]
     }
   },
@@ -118,14 +120,17 @@ export default {
           // 科目加载失败不阻塞表单
         }
         // 找自己的家教信息：专用接口，不筛状态（待审核/驳回也要能继续编辑）
-        const d = await get('/tutors/mine', null)
+        const d = await getMyTutor()
         const idVal = d['id']
         if (idVal == null) {
           this.tutorId = 0
+          this.ongoingCount = 0
         } else {
           this.tutorId = idVal as number
           const st = d['status']
           this.status = st == null ? 0 : (st as number)
+          const oc = d['ongoingCount']
+          this.ongoingCount = oc == null ? 0 : (oc as number)
           const sid = d['subjectId']
           this.subjectId = sid == null ? 0 : (sid as number)
           const g = d['grade']
@@ -137,9 +142,9 @@ export default {
           const intro = d['introduce']
           this.introduce = intro == null ? '' : (intro as string)
         }
-      } catch (e) {
-        const err = e as Error
-        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+      } catch (e: any) {
+        const errMsg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: errMsg, icon: 'none', duration: 6000 })
       } finally {
         this.loading = false
       }
@@ -153,9 +158,13 @@ export default {
         uni.showToast({ title: '请选择授课科目', icon: 'none' })
         return
       }
+      if (this.grade.trim() == '') {
+        uni.showToast({ title: '请填写辅导学段', icon: 'none' })
+        return
+      }
       const priceNum = parseFloat(this.price)
-      if (isNaN(priceNum) || priceNum <= 0) {
-        uni.showToast({ title: '请填写正确的时薪', icon: 'none' })
+      if (isNaN(priceNum) || priceNum < 1) {
+        uni.showToast({ title: '请填写正确的时薪（1-9999元）', icon: 'none' })
         return
       }
       if (priceNum > 9999) {
@@ -179,16 +188,16 @@ export default {
         m.set('price', priceNum)
         m.set('introduce', this.introduce.trim())
         if (this.tutorId == 0) {
-          await post('/tutors', m)
+          await publishTutor(m)
           uni.showToast({ title: '已发布，等待管理员审核', icon: 'none', duration: 3000 })
         } else {
-          await put('/tutors/' + this.tutorId, m)
+          await updateTutor(this.tutorId, m)
           uni.showToast({ title: '已保存，等待重新审核', icon: 'none', duration: 3000 })
         }
-        this.load()
-      } catch (e) {
-        const err = e as Error
-        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+        await this.load()
+      } catch (e: any) {
+        const errMsg = (e != null && e.message != null) ? (e.message as string) : '保存失败'
+        uni.showToast({ title: errMsg, icon: 'none', duration: 6000 })
       } finally {
         this.saving = false
       }
@@ -203,11 +212,13 @@ export default {
     },
     confirmToggle() {
       const isOffline = this.status == 1
+      let content = isOffline ? '确定下架你的家教信息？下架后学生端将不再展示新的家教信息。' : '重新上架后学生端会恢复展示，确定上架？'
+      if (isOffline && this.ongoingCount > 0) {
+        content = '你还有 ' + this.ongoingCount + ' 个进行中订单，下架后不再展示给新学生，但已预约订单仍需正常完成，确认下架吗？'
+      }
       uni.showModal({
         title: isOffline ? '确认下架' : '重新上架',
-        content: isOffline
-          ? '下架后学生端将看不到你的家教信息，确定下架？'
-          : '重新上架后学生端会恢复展示，确定上架？',
+        content: content,
         success: (res) => {
           if (!res.confirm) return
           if (isOffline) {
@@ -219,29 +230,30 @@ export default {
       })
     },
     async doOffline() {
+      if (this.statusSaving) return
       this.statusSaving = true
       try {
-        const m = new Map<string, any>()
-        await put('/tutors/' + this.tutorId + '/offline', m)
-        uni.showToast({ title: '已下架，学生端不再展示', icon: 'none', duration: 3000 })
+        await offlineTutor(this.tutorId)
+        const suffix = this.ongoingCount > 0 ? '，' + this.ongoingCount + ' 个进行中订单继续履约' : ''
+        uni.showToast({ title: '已下架，学生端不再展示新预约' + suffix, icon: 'none', duration: 3500 })
         await this.load()
-      } catch (e) {
-        const err = e as Error
-        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+      } catch (e: any) {
+        const errMsg = (e != null && e.message != null) ? (e.message as string) : '下架失败'
+        uni.showToast({ title: errMsg, icon: 'none', duration: 6000 })
       } finally {
         this.statusSaving = false
       }
     },
     async doOnline() {
+      if (this.statusSaving) return
       this.statusSaving = true
       try {
-        const m = new Map<string, any>()
-        await put('/tutors/' + this.tutorId + '/online', m)
+        await onlineTutor(this.tutorId)
         uni.showToast({ title: '已重新上架', icon: 'none', duration: 3000 })
         await this.load()
-      } catch (e) {
-        const err = e as Error
-        uni.showToast({ title: err.message, icon: 'none', duration: 6000 })
+      } catch (e: any) {
+        const errMsg = (e != null && e.message != null) ? (e.message as string) : '上架失败'
+        uni.showToast({ title: errMsg, icon: 'none', duration: 6000 })
       } finally {
         this.statusSaving = false
       }

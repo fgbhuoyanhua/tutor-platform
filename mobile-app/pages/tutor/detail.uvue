@@ -43,22 +43,33 @@
         <button class="btn btn-primary" @click="goBook">立即预约</button>
       </view>
 
-      <!-- 候补入口：仅学生可见 -->
+      <!-- 候补入口：仅学生可见，直接列出已约满可候补时段 -->
       <view v-if="role == 1" class="card">
         <text class="section-title">时段约满了？加入候补</text>
-        <text class="wait-tip">仅当所选时段已被占用时可候补；时段释放后按排队顺序通知，收到通知后请在 30 分钟内下单。</text>
-        <picker mode="date" :start="today" :value="appointDate" @change="onDateChange">
-          <view class="picker-value">{{ appointDate == '' ? '请选择候补日期' : appointDate }}</view>
-        </picker>
-        <view class="slot-grid">
-          <text
-            v-for="(s: string, i: number) in slots"
+        <text class="wait-tip">点击下方可候补时段选择并提交；候补仅对已被约满的时段开放，加入后系统自动排队，释放时按顺序通知，30 分钟内下单有效。</text>
+        <text v-if="waitLoading" class="empty-small">正在查询可候补时段...</text>
+        <template v-else-if="!waitLoaded">
+          <button class="btn btn-wait wait-load-btn" @click="loadWaitSlots">查看可候补时段</button>
+        </template>
+        <template v-else-if="waitSlots.length == 0">
+          <text class="empty-small">该老师当前没有可候补的已满时段，可直接预约</text>
+          <button class="btn btn-primary" @click="goBook">立即预约</button>
+        </template>
+        <template v-else>
+          <view
+            v-for="(s: UTSJSONObject, i: number) in waitSlots"
             :key="i"
-            :class="['slot-item', timeSlot == s ? 'active' : '']"
-            @click="timeSlot = s"
-          >{{ s }}</text>
-        </view>
-        <button class="btn btn-wait" :loading="waitSubmitting" @click="joinWait">加入候补</button>
+            :class="['wait-slot', (appointDate == (s['appointDate'] as string) && timeSlot == (s['timeSlot'] as string)) ? 'wait-slot-active' : '']"
+            @click="selectWaitSlot(s)"
+          >
+            <view class="wait-slot-top">
+              <text class="wait-slot-time">{{ s['appointDate'] }} {{ s['timeSlot'] }}</text>
+              <text class="wait-slot-count">已排 {{ s['queueLength'] }} 人</text>
+            </view>
+            <text class="wait-slot-sub">加入后预计排第 {{ (s['queueLength'] as number) + 1 }} 位</text>
+          </view>
+          <button class="btn btn-wait" :loading="waitSubmitting" @click="joinWait">加入候补</button>
+        </template>
       </view>
 
       <!-- 评价列表 -->
@@ -82,9 +93,8 @@
 import { getTutor } from '../../api/tutor'
 import { tutorEvaluations } from '../../api/evaluation'
 import { addFavorite, removeFavorite, listFavorites } from '../../api/favorite'
-import { joinWaitlist } from '../../api/waitlist'
+import { joinWaitlist, availableWaitlistSlots } from '../../api/waitlist'
 import { getToken, getUser } from '../../utils/storage'
-import { TIME_SLOTS } from '../../constants'
 import { avatarSrc } from '../../utils/request'
 
 export default {
@@ -98,17 +108,10 @@ export default {
       role: 0,
       appointDate: '',
       timeSlot: '',
-      slots: TIME_SLOTS as string[],
+      waitSlots: [] as UTSJSONObject[],
+      waitLoaded: false,
+      waitLoading: false,
       waitSubmitting: false
-    }
-  },
-  computed: {
-    today(): string {
-      const d = new Date()
-      const y = d.getFullYear()
-      const m = d.getMonth() + 1
-      const day = d.getDate()
-      return y + '-' + (m < 10 ? '0' + m : '' + m) + '-' + (day < 10 ? '0' + day : '' + day)
     }
   },
   onLoad(query: OnLoadOptions) {
@@ -141,16 +144,30 @@ export default {
       const r = t['restricted']
       return r != null && (r as boolean) ? '限制接单中' : ''
     },
-    onDateChange(e: UniPickerChangeEvent) {
-      this.appointDate = (e.detail.value as string)
+    async loadWaitSlots() {
+      this.waitLoading = true
+      try {
+        const res = await availableWaitlistSlots(this.tutorId)
+        this.waitSlots = res['list'] as UTSJSONObject[]
+        this.waitLoaded = true
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '查询候补时段失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.waitLoading = false
+      }
+    },
+    selectWaitSlot(s: UTSJSONObject) {
+      this.appointDate = s['appointDate'] as string
+      this.timeSlot = s['timeSlot'] as string
     },
     async joinWait() {
       if (this.appointDate == '') {
-        uni.showToast({ title: '请选择候补日期', icon: 'none' })
+        uni.showToast({ title: '请先选择可候补时段', icon: 'none' })
         return
       }
       if (this.timeSlot == '') {
-        uni.showToast({ title: '请选择候补时段', icon: 'none' })
+        uni.showToast({ title: '请先选择可候补时段', icon: 'none' })
         return
       }
       this.waitSubmitting = true
@@ -483,5 +500,40 @@ background: #f5f7fa;
 .btn-wait {
   background: #e6a23c;
   color: #ffffff;
+}
+.wait-load-btn {
+  width: 100%;
+}
+.wait-slot {
+  border: 1px solid #e4e7ed;
+  border-radius: 12rpx;
+  padding: 18rpx;
+  margin-bottom: 14rpx;
+  background: #ffffff;
+}
+.wait-slot-active {
+  border-color: #e6a23c;
+  background: #fdf6ec;
+}
+.wait-slot-top {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.wait-slot-time {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #303133;
+}
+.wait-slot-count {
+  font-size: 24rpx;
+  color: #e6a23c;
+  font-weight: 600;
+}
+.wait-slot-sub {
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 6rpx;
 }
 </style>

@@ -1,8 +1,8 @@
 // 后端地址：真机/模拟器调本机后端时用局域网 IP（IP 会变，测试前先 ipconfig 确认）
-// 当前本机无线 IP：192.168.30.49（2026-12-13 更新）
+// 当前本机无线 IP：192.168.30.45（2026-12-20 更新）
 // ⚠️ 微信开发者工具默认走 127.0.0.1；手机预览/真机调试才需要局域网 IP。
-//    如果 DHCP 又变了，只改下面这一行即可（历史：.36 → .33 → .49）。
-const DEFAULT_BASE_URL = 'http://192.168.30.49:8080/api'
+//    如果 DHCP 又变了，只改下面这一行即可（历史：.36 → .33 → .49 → .45）。
+const DEFAULT_BASE_URL = 'http://192.168.30.45:8080/api'
 
 /** 允许编译时通过环境变量覆盖，避免每次 DHCP 变化都改源码 */
 const ENV_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | null) ?? ''
@@ -142,6 +142,17 @@ export function getBaseUrl(): string {
 
 /** 头像相对路径（/api/users/avatar/...）→ 可加载 URL；图片标签带不了请求头，用 token 查询参数 */
 export function avatarSrc(path: string): string {
+  if (path == null || path == '') return ''
+  if (path.substring(0, 4) == 'http') return path
+  const token = getToken()
+  if (token == '') return path
+  const origin = BASE_URL.substring(0, BASE_URL.length - 4)
+  const sep = path.indexOf('?') >= 0 ? '&' : '?'
+  return origin + path + sep + 'token=' + encodeURIComponent(token)
+}
+
+/** 私有文件（头像/认证材料/投诉证据）通用可加载 URL：拼后端域名并带 token 查询参数 */
+export function authFileSrc(path: string): string {
   if (path == null || path == '') return ''
   if (path.substring(0, 4) == 'http') return path
   const token = getToken()

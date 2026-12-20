@@ -17,6 +17,7 @@
       <input class="input" v-model="username" placeholder="用户名（登录用）" placeholder-class="ph" />
       <input class="input" v-model="realName" placeholder="真实姓名" placeholder-class="ph" />
       <input class="input" v-model="phone" placeholder="手机号" placeholder-class="ph" type="number" />
+      <input class="input" v-model="region" placeholder="所在地区/城市（如：苏州，选填）" placeholder-class="ph" />
       <input class="input" v-model="password" password placeholder="密码（至少6位）" placeholder-class="ph" />
       <input class="input" v-model="confirmPwd" password placeholder="确认密码" placeholder-class="ph" confirm-type="send" @confirm="doRegister" />
 
@@ -47,6 +48,7 @@ export default {
       username: '',
       realName: '',
       phone: '',
+      region: '',
       password: '',
       confirmPwd: '',
       role: 1,
@@ -81,13 +83,14 @@ export default {
       }
       this.loading = true
       try {
-        await register(this.username.trim(), this.password, this.role, this.realName.trim(), this.phone.trim())
+        await register(this.username.trim(), this.password, this.role, this.realName.trim(), this.phone.trim(), this.region.trim())
         uni.showToast({ title: '注册成功，请登录', icon: 'success' })
         setTimeout(() => {
           uni.navigateBack()
         }, 800)
-      } catch (e) {
-        uni.showToast({ title: '注册失败', icon: 'none' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '注册失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
       } finally {
         this.loading = false
       }

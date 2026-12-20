@@ -30,3 +30,18 @@ export function markOneRead(id: number): Promise<UTSJSONObject> {
 export function deleteRead(): Promise<UTSJSONObject> {
   return del('/messages/read')
 }
+
+/** 未读数分开：noticeUnread / privateUnread / total */
+export function unreadCounts(): Promise<UTSJSONObject> {
+  return get('/messages/unread-counts', null)
+}
+
+/** 撤回自己的私信（2 分钟内） */
+export function recallMessage(id: number): Promise<UTSJSONObject> {
+  return post('/messages/' + id + '/recall', new Map<string, any>())
+}
+
+/** 单条删除（双方各自逻辑删除） */
+export function deleteMessage(id: number): Promise<UTSJSONObject> {
+  return del('/messages/' + id)
+}
