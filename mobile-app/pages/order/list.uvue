@@ -89,7 +89,7 @@
           <button class="btn-sm btn-danger" @click="doAction(o, 'reject')">拒绝</button>
         </view>
         <view v-if="isTutor && o['status'] == 1" class="foot-row">
-          <button class="btn-sm btn-primary" @click="doAction(o, 'start')">开始授课</button>
+          <button v-if="!rsPending(o)" class="btn-sm btn-primary" @click="doAction(o, 'start')">开始授课</button>
           <template v-if="rsPending(o)">
             <button class="btn-sm btn-success" @click="doAction(o, 'rsAccept')">同意调课</button>
             <button class="btn-sm btn-warning" @click="doAction(o, 'rsReject')">拒绝调课</button>

@@ -185,6 +185,54 @@ class OrderServiceRescheduleTest {
     }
 
     @Test
+    @DisplayName("学生申请调课：新时间与原时间完全相同 → 拒绝无意义调课")
+    void requestRejectsSameTimeAsOriginal() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+
+        assertBiz("新时间与原上课时间相同，无需申请调课",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, OLD_DATE.toString(), OLD_SLOT));
+
+        verify(rescheduleMapper, never()).insert(any(RescheduleEntity.class));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：目标时段老师已被占用 → 申请时即拒绝")
+    void requestRejectsTutorOccupiedSlot() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        when(appointmentMapper.countConflict(TUTOR_ID, NEW_DATE, NEW_SLOT)).thenReturn(1L);
+
+        assertBiz("新时段已被其他预约占用，请选择其他时间",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT));
+
+        verify(rescheduleMapper, never()).insert(any(RescheduleEntity.class));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：目标时段学生自己已有其他课 → 申请时即拒绝")
+    void requestRejectsStudentOccupiedSlot() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        when(appointmentMapper.countConflict(TUTOR_ID, NEW_DATE, NEW_SLOT)).thenReturn(0L);
+        when(appointmentMapper.countStudentConflict(STUDENT_ID, NEW_DATE, NEW_SLOT, ORDER_ID)).thenReturn(1L);
+
+        assertBiz("你在这个时段已有其他课程，请选择其他时间",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT));
+
+        verify(rescheduleMapper, never()).insert(any(RescheduleEntity.class));
+    }
+
+    @Test
+    @DisplayName("老师开始授课：订单有待处理调课申请 → 先处理调课再开始")
+    void startRejectsWhenPendingRescheduleExists() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        when(rescheduleMapper.selectCount(any())).thenReturn(1L);
+
+        assertBiz("该订单有待处理的调课申请，请先同意或拒绝后再开始授课",
+                () -> orderService.start(ORDER_ID, TUTOR_ID));
+
+        verify(appointmentMapper, never()).updateStatusIf(anyLong(), anyInt(), anyInt(), anyLong());
+    }
+
+    @Test
     @DisplayName("学生申请调课：已有待处理申请 → 拒绝重复提交且不发消息")
     void requestRejectsWhenPendingExists() {
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));

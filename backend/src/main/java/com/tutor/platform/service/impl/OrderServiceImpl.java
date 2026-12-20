@@ -269,6 +269,15 @@ public class OrderServiceImpl implements OrderService {
         AppointmentEntity order = requireOwnedOrder(orderId, operatorId, operatorType);
         // 状态机校验：非法流转直接抛异常
         OrderDomain.next(order.getStatus(), operatorType, action);
+        // 有待处理调课申请时先让老师处理调课，再开始授课，避免授课中订单仍挂待处理调课
+        if ("start".equals(action)) {
+            Long pendingRs = rescheduleMapper.selectCount(new LambdaQueryWrapper<RescheduleEntity>()
+                    .eq(RescheduleEntity::getOrderId, orderId)
+                    .eq(RescheduleEntity::getStatus, 0));
+            if (pendingRs != null && pendingRs > 0) {
+                throw new BizException(409, "该订单有待处理的调课申请，请先同意或拒绝后再开始授课");
+            }
+        }
         int rows = appointmentMapper.updateStatusIf(orderId, order.getStatus(), expectStatus, operatorId);
         if (rows == 0) {
             throw new BizException("订单状态已变化或无权操作");
@@ -767,6 +776,18 @@ public class OrderServiceImpl implements OrderService {
         }
         parsedNewDate = BookingRules.requireValidDate(parsedNewDate);
         String parsedNewSlot = BookingRules.requireValidSlot(newSlot);
+        // 新时间与原时间相同：无意义调课直接拒绝
+        if (parsedNewDate.equals(order.getAppointDate()) && parsedNewSlot.equals(order.getTimeSlot())) {
+            throw new BizException("新时间与原上课时间相同，无需申请调课");
+        }
+        // 申请时就校验目标时段冲突：老师已有其他课程 / 学生自己已有其他课程。
+        // 同意时仍会在锁订单、锁学生、锁老师后再次校验，防止申请后到同意前时段被抢占。
+        if (appointmentMapper.countConflict(order.getTutorId(), parsedNewDate, parsedNewSlot) > 0) {
+            throw new BizException("新时段已被其他预约占用，请选择其他时间");
+        }
+        if (appointmentMapper.countStudentConflict(order.getStudentId(), parsedNewDate, parsedNewSlot, orderId) > 0) {
+            throw new BizException(STUDENT_SLOT_CONFLICT_MSG);
+        }
         // 已有待处理申请不重复提交
         Long pending = rescheduleMapper.selectCount(new LambdaQueryWrapper<RescheduleEntity>()
                 .eq(RescheduleEntity::getOrderId, orderId)

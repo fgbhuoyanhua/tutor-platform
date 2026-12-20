@@ -108,7 +108,7 @@
               <el-button v-if="row.status === 0" link type="success" size="small" @click="doAction(row, 'confirm')">接单</el-button>
               <el-button v-if="row.status === 0" link type="danger" size="small" @click="doAction(row, 'reject')">拒绝</el-button>
               <template v-if="row.status === 1">
-                <el-button link type="primary" size="small" @click="doAction(row, 'start')">开始授课</el-button>
+                <el-button v-if="row.status === 1 && row.rescheduleStatus !== 0" link type="primary" size="small" @click="doAction(row, 'start')">开始授课</el-button>
                 <template v-if="row.rescheduleStatus === 0">
                   <el-button link type="success" size="small" @click="doAction(row, 'rsAccept')">同意调课</el-button>
                   <el-button link type="warning" size="small" @click="doAction(row, 'rsReject')">拒绝调课</el-button>
