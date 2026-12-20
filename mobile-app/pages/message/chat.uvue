@@ -1,19 +1,15 @@
 ﻿<template>
   <view class="page">
-    <view class="top-tip">
-      <text class="top-tip-text">与 {{ otherName == '' ? '对方' : otherName }} 的对话（长按头像看资料，每 5 秒自动刷新，点 ⋯ 可撤回/删除）</text>
-    </view>
     <scroll-view class="chat-list" scroll-y="true" :scroll-top="scrollTop">
       <view
         v-for="(m: UTSJSONObject, i: number) in list"
         :key="i"
         :class="['msg-row', isMine(m) ? 'mine' : 'theirs']"
       >
-        <view v-if="!isMine(m)" class="chat-avatar" @longpress="openProfile(otherId)">
+        <view v-if="!isMine(m)" class="chat-avatar" @click="openProfile(otherId)">
           <image v-if="otherAvatar != ''" class="chat-avatar-img" :src="avatarUrl(otherAvatar)" mode="aspectFill" />
           <text v-else class="chat-avatar-text">{{ initialOf(otherName) }}</text>
         </view>
-        <text v-if="isMine(m) && !isRecalled(m)" class="more-btn" @click="openMenu(m)">⋯</text>
         <view
           :class="['bubble', isMine(m) ? 'bubble-mine' : 'bubble-theirs', isRecalled(m) ? 'bubble-recalled' : '']"
           @longpress="onBubbleLongPress(m)"
@@ -21,7 +17,7 @@
           <text v-if="isRecalled(m)" class="recalled-text">消息已撤回</text>
           <text v-else class="bubble-text">{{ m['content'] }}</text>
         </view>
-        <view v-if="isMine(m)" class="chat-avatar" @longpress="openProfile(myId)">
+        <view v-if="isMine(m)" class="chat-avatar" @click="openProfile(myId)">
           <image v-if="myAvatar != ''" class="chat-avatar-img" :src="avatarUrl(myAvatar)" mode="aspectFill" />
           <text v-else class="chat-avatar-text">{{ initialOf(myName) }}</text>
         </view>
@@ -109,7 +105,7 @@
       </view>
     </view>
 
-    <!-- 消息操作菜单：长按或点 ⋯ 弹出 -->
+    <!-- 消息操作菜单：长按消息弹出 -->
     <view v-if="menuVisible" class="menu-mask" @click="closeMenu">
       <view class="menu-sheet" @click.stop="noop">
         <text class="menu-title">消息操作</text>
@@ -376,7 +372,6 @@ export default {
       }
     },
     onBubbleLongPress(m: UTSJSONObject) {
-      if (!this.isMine(m)) return
       this.openMenu(m)
     },
     openMenu(m: UTSJSONObject) {
@@ -384,7 +379,7 @@ export default {
       const id = m['id']
       if (id == null) return
       this.menuTargetId = id as number
-      this.menuCanRecall = this.withinTwoMin(m)
+      this.menuCanRecall = this.isMine(m) && this.withinTwoMin(m)
       this.menuVisible = true
     },
     closeMenu() {
@@ -459,15 +454,6 @@ export default {
   height: 700px;
   background: #f5f7fa;
 }
-.top-tip {
-  padding: 12rpx 20rpx;
-  background: #eef2ff;
-}
-.top-tip-text {
-  font-size: 20rpx;
-  color: #6b7280;
-  line-height: 30rpx;
-}
 .chat-list {
   height: 580px;
   padding: 20rpx;
@@ -513,12 +499,6 @@ export default {
 }
 .msg-row.theirs {
   justify-content: flex-start;
-}
-.more-btn {
-  font-size: 32rpx;
-  color: #909399;
-  padding: 6rpx 14rpx;
-  margin-right: 4rpx;
 }
 .bubble {
   max-width: 70%;

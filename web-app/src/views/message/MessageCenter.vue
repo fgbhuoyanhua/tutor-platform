@@ -60,12 +60,12 @@
                 class="chat-avatar"
                 :size="34"
                 :src="avatarUrl(peerAvatar)"
-                title="右键查看资料"
-                @contextmenu.prevent="openPeerProfile(activeOtherId)"
+                title="点击查看资料"
+                @click="openPeerProfile(activeOtherId)"
               >
                 {{ (activeName || '对').slice(0, 1) }}
               </el-avatar>
-              <div class="bubble">
+              <div class="bubble" @contextmenu.prevent="openMsgContextMenu($event, m)">
                 <template v-if="m.recalled">
                   <div class="bubble-content recalled">消息已撤回</div>
                 </template>
@@ -73,8 +73,6 @@
                   <div class="bubble-content">{{ m.content }}</div>
                   <div class="bubble-actions">
                     <span class="bubble-time">{{ formatDateTime(m.createTime) }}</span>
-                    <el-button v-if="mine(m) && canRecall(m)" link type="primary" size="small" @click="recallClick(m)">撤回</el-button>
-                    <el-button link type="danger" size="small" @click="deleteMsgClick(m)">删除</el-button>
                   </div>
                 </template>
                 <div v-if="m.recalled" class="bubble-time">{{ formatDateTime(m.createTime) }}</div>
@@ -84,8 +82,8 @@
                 class="chat-avatar"
                 :size="34"
                 :src="avatarUrl(userStore.user?.avatar)"
-                title="右键查看资料"
-                @contextmenu.prevent="openPeerProfile(userStore.user?.userId)"
+                title="点击查看资料"
+                @click="openPeerProfile(userStore.user?.userId)"
               >
                 {{ (userStore.user?.realName || '我').slice(0, 1) }}
               </el-avatar>
@@ -263,6 +261,23 @@
         <el-button type="primary" @click="annDetailVisible = false">关闭</el-button>
       </template>
     </el-dialog>
+
+    <!-- 消息右键菜单 -->
+    <div
+      v-if="msgMenu.visible"
+      class="msg-menu-mask"
+      @click="closeMsgMenu"
+      @contextmenu.prevent="closeMsgMenu"
+    >
+      <div
+        class="msg-context-menu"
+        :style="{ left: msgMenu.x + 'px', top: msgMenu.y + 'px' }"
+        @click.stop
+      >
+        <button v-if="msgMenu.canRecall" class="msg-context-item" @click="contextRecall">撤回消息</button>
+        <button class="msg-context-item danger" @click="contextDelete">删除消息</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -314,6 +329,13 @@ const peerDetail = ref<PeerProfileVO | null>(null);
 const peerDialogVisible = ref(false);
 const draftInput = ref<{ focus: () => void } | null>(null);
 const draft = ref('');
+const msgMenu = ref<{
+  visible: boolean;
+  x: number;
+  y: number;
+  target: MessageEntity | null;
+  canRecall: boolean;
+}>({ visible: false, x: 0, y: 0, target: null, canRecall: false });
 const sending = ref(false);
 const loadingMsgs = ref(false);
 const streamRef = ref<HTMLElement | null>(null);
@@ -514,6 +536,34 @@ async function deleteMsgClick(m: MessageEntity) {
     if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
   }
+}
+
+function openMsgContextMenu(e: MouseEvent, m: MessageEntity) {
+  if (m.recalled) return;
+  msgMenu.value = {
+    visible: true,
+    x: Math.min(e.clientX, Math.max(8, window.innerWidth - 140)),
+    y: Math.min(e.clientY, Math.max(8, window.innerHeight - 108)),
+    target: m,
+    canRecall: mine(m) && canRecall(m),
+  };
+}
+
+function closeMsgMenu() {
+  msgMenu.value.visible = false;
+  msgMenu.value.target = null;
+}
+
+async function contextRecall() {
+  const target = msgMenu.value.target;
+  closeMsgMenu();
+  if (target) await recallClick(target);
+}
+
+async function contextDelete() {
+  const target = msgMenu.value.target;
+  closeMsgMenu();
+  if (target) await deleteMsgClick(target);
 }
 
 function backToList() {
@@ -939,6 +989,31 @@ onUnmounted(() => {
 .peer-card-empty { text-align: center; color: #909399; font-size: 13px; padding: 6px 0; }
 .peer-card-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .peer-card-actions .el-button + .el-button { margin-left: 0; }
+.msg-menu-mask { position: fixed; inset: 0; z-index: 3000; }
+.msg-context-menu {
+  position: fixed;
+  min-width: 128px;
+  padding: 5px 0;
+  background: #fff;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+}
+.msg-context-item {
+  width: 100%;
+  padding: 9px 16px;
+  border: none;
+  background: transparent;
+  color: #303133;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.msg-context-item:hover { background: #f5f7fa; color: #4f6ef7; }
+.msg-context-item.danger { color: #f56c6c; }
+.msg-context-item.danger:hover { background: #fef0f0; color: #f56c6c; }
 
 @media (max-width: 768px) {
   .session-pane { width: 100%; flex-basis: auto; }
