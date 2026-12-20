@@ -12,6 +12,10 @@ export function getConversation(otherId: number): Promise<UTSJSONObject> {
   return get('/messages/conversation/' + otherId, null)
 }
 
+export function getPeerProfile(userId: number): Promise<UTSJSONObject> {
+  return get('/messages/peer/' + userId, null)
+}
+
 export function sendMessage(otherId: number, content: string): Promise<UTSJSONObject> {
   const body = new Map<string, any>()
   body.set('toId', otherId)

@@ -2,6 +2,7 @@ package com.tutor.platform.service;
 
 import com.tutor.platform.entity.MessageEntity;
 import com.tutor.platform.vo.ConversationVO;
+import com.tutor.platform.vo.PeerProfileVO;
 
 import java.util.List;
 
@@ -17,6 +18,9 @@ public interface MessageService {
 
     /** 我的私信会话列表（按最近消息排序） */
     List<ConversationVO> conversations(Long uid);
+
+    /** 私聊头像资料卡（公开展示字段） */
+    PeerProfileVO peerProfile(Long uid, Long otherId);
 
     List<MessageEntity> listByUser(Long uid);
 

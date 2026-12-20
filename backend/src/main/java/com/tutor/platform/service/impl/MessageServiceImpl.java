@@ -4,11 +4,16 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.entity.MessageEntity;
+import com.tutor.platform.entity.SubjectEntity;
+import com.tutor.platform.entity.TutorEntity;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.MessageMapper;
+import com.tutor.platform.mapper.SubjectMapper;
+import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.MessageService;
 import com.tutor.platform.vo.ConversationVO;
+import com.tutor.platform.vo.PeerProfileVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -33,6 +38,8 @@ public class MessageServiceImpl implements MessageService {
 
     private final MessageMapper messageMapper;
     private final UserMapper userMapper;
+    private final TutorMapper tutorMapper;
+    private final SubjectMapper subjectMapper;
 
     @Override
     public void send(Long fromId, Long toId, Integer type, String content) {
@@ -107,11 +114,67 @@ public class MessageServiceImpl implements MessageService {
         }
         List<Long> ids = new ArrayList<>(map.keySet());
         if (!ids.isEmpty()) {
-            Map<Long, String> names = userMapper.selectBatchIds(ids).stream()
-                    .collect(Collectors.toMap(UserEntity::getId, u -> u.getRealName() != null ? u.getRealName() : "用户" + u.getId()));
-            map.forEach((k, v) -> v.setOtherName(names.getOrDefault(k, "用户" + k)));
+            Map<Long, UserEntity> users = userMapper.selectBatchIds(ids).stream()
+                    .collect(Collectors.toMap(UserEntity::getId, u -> u, (a, b) -> a));
+            map.forEach((k, v) -> {
+                UserEntity u = users.get(k);
+                if (u == null) {
+                    v.setOtherName("用户" + k);
+                    v.setOtherAvatar(null);
+                } else {
+                    v.setOtherName(u.getRealName() != null ? u.getRealName() : "用户" + k);
+                    v.setOtherAvatar(u.getAvatar());
+                }
+            });
         }
         return new ArrayList<>(map.values());
+    }
+
+    @Override
+    public PeerProfileVO peerProfile(Long uid, Long otherId) {
+        if (otherId == null) {
+            throw new BizException(400, "用户不存在");
+        }
+        UserEntity u = userMapper.selectById(otherId);
+        if (u == null) {
+            throw new BizException(404, "用户不存在");
+        }
+        int role = u.getRole() == null ? 0 : u.getRole();
+        String roleLabel = role == 1 ? "学生" : role == 2 ? "老师" : role == 3 ? "管理员" : "用户";
+        String realName = u.getRealName();
+        String name = realName != null && !realName.trim().isEmpty() ? realName : "用户" + u.getId();
+        String region = u.getRegion();
+        PeerProfileVO.PeerProfileVOBuilder b = PeerProfileVO.builder()
+                .userId(u.getId())
+                .name(name)
+                .role(role)
+                .roleLabel(roleLabel)
+                .avatar(u.getAvatar())
+                .region(region);
+        if (role == 2) {
+            TutorEntity tutor = tutorMapper.selectOne(new LambdaQueryWrapper<TutorEntity>()
+                    .eq(TutorEntity::getUserId, otherId)
+                    .last("limit 1"));
+            if (tutor != null) {
+                SubjectEntity subject = tutor.getSubjectId() == null ? null : subjectMapper.selectById(tutor.getSubjectId());
+                boolean certified = tutor.getCertStatus() != null && tutor.getCertStatus() == 2;
+                if ((region == null || region.trim().isEmpty()) && tutor.getCity() != null && !tutor.getCity().trim().isEmpty()) {
+                    region = tutor.getCity();
+                }
+                b.region(region)
+                        .subjectName(subject == null ? null : subject.getName())
+                        .grade(tutor.getGrade())
+                        .price(tutor.getPrice())
+                        .rating(tutor.getRating())
+                        .city(tutor.getCity())
+                        .school(certified ? tutor.getSchool() : null)
+                        .major(certified ? tutor.getMajor() : null)
+                        .gradeLevel(certified ? tutor.getGradeLevel() : null)
+                        .introduce(tutor.getIntroduce())
+                        .certStatus(tutor.getCertStatus());
+            }
+        }
+        return b.build();
     }
 
     /** 通知正文中的订单号写法：订单号：20261220102047160406、（订单 2026...）、订单 2026...（兼容半角冒号、空格与括号） */

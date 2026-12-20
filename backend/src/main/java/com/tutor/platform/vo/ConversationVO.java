@@ -14,6 +14,8 @@ public class ConversationVO {
 
     private String otherName;
 
+    private String otherAvatar;
+
     private String lastContent;
 
     private LocalDateTime lastTime;

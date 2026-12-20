@@ -31,7 +31,7 @@
           :class="{ active: s.otherId === activeOtherId }"
           @click="openSession(s)"
         >
-          <el-avatar :size="32">{{ (s.otherName || '?')[0] }}</el-avatar>
+          <el-avatar :size="32" :src="avatarUrl(s.otherAvatar)">{{ (s.otherName || '?')[0] }}</el-avatar>
           <div class="session-body">
             <div class="session-top">
               <span class="session-name">{{ s.otherName }}</span>
@@ -55,6 +55,16 @@
           <div class="msg-stream" ref="streamRef">
             <div v-if="msgs.length === 0" class="empty">开始你们的第一次对话吧</div>
             <div v-for="m in msgs" :key="m.id" class="msg-row" :class="mine(m) ? 'me' : 'other'">
+              <el-avatar
+                v-if="!mine(m)"
+                class="chat-avatar"
+                :size="34"
+                :src="avatarUrl(peerAvatar)"
+                title="点击查看资料"
+                @click="openPeerProfile(activeOtherId)"
+              >
+                {{ (activeName || '对').slice(0, 1) }}
+              </el-avatar>
               <div class="bubble">
                 <template v-if="m.recalled">
                   <div class="bubble-content recalled">消息已撤回</div>
@@ -69,6 +79,16 @@
                 </template>
                 <div v-if="m.recalled" class="bubble-time">{{ formatDateTime(m.createTime) }}</div>
               </div>
+              <el-avatar
+                v-if="mine(m)"
+                class="chat-avatar"
+                :size="34"
+                :src="avatarUrl(userStore.user?.avatar)"
+                title="点击查看资料"
+                @click="openPeerProfile(userStore.user?.userId)"
+              >
+                {{ (userStore.user?.realName || '我').slice(0, 1) }}
+              </el-avatar>
             </div>
           </div>
           <div class="chat-input">
@@ -165,6 +185,56 @@
       </template>
     </el-dialog>
 
+    <!-- 头像资料卡 -->
+    <el-dialog v-model="peerDialogVisible" title="个人资料" width="420px">
+      <div v-if="peerDetail" class="peer-card">
+        <el-avatar :size="76" :src="avatarUrl(peerDetail.avatar)" class="peer-card-avatar">
+          {{ (peerDetail.name || '?').slice(0, 1) }}
+        </el-avatar>
+        <div class="peer-card-name">{{ peerDetail.name }}</div>
+        <el-tag
+          size="small"
+          :type="peerDetail.role === 3 ? 'danger' : peerDetail.role === 2 ? 'warning' : 'primary'"
+        >{{ peerDetail.roleLabel }}</el-tag>
+        <div class="peer-card-rows">
+          <div v-if="peerDetail.region" class="peer-card-row">
+            <span>地区</span><b>{{ peerDetail.region }}</b>
+          </div>
+          <template v-if="peerDetail.role === 2">
+            <div v-if="peerDetail.subjectName" class="peer-card-row">
+              <span>所教学科</span><b>{{ peerDetail.subjectName }}</b>
+            </div>
+            <div v-if="peerDetail.grade" class="peer-card-row">
+              <span>授课年级</span><b>{{ peerDetail.grade }}</b>
+            </div>
+            <div v-if="peerDetail.price != null" class="peer-card-row">
+              <span>课时费</span><b>¥{{ peerDetail.price }} / 小时</b>
+            </div>
+            <div v-if="peerDetail.city" class="peer-card-row">
+              <span>所在城市</span><b>{{ peerDetail.city }}</b>
+            </div>
+            <div v-if="peerDetail.rating != null" class="peer-card-row">
+              <span>综合评分</span><b>{{ peerDetail.rating }}</b>
+            </div>
+            <div v-if="peerDetail.school" class="peer-card-row">
+              <span>就读院校</span><b>{{ peerDetail.school }}{{ peerDetail.major ? ' · ' + peerDetail.major : '' }}</b>
+            </div>
+            <div v-if="peerDetail.gradeLevel" class="peer-card-row">
+              <span>年级</span><b>{{ peerDetail.gradeLevel }}</b>
+            </div>
+            <div v-if="peerDetail.introduce" class="peer-card-intro">
+              <span>个人简介</span>
+              <p>{{ peerDetail.introduce }}</p>
+            </div>
+          </template>
+          <div v-if="!peerDetail.region && peerDetail.role !== 2" class="peer-card-empty">暂未填写更多资料</div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="peerDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 公告详情弹窗 -->
     <el-dialog v-model="annDetailVisible" :title="annDetail?.title || '公告详情'" width="620px">
       <div v-if="annDetail">
@@ -203,9 +273,12 @@ import {
   messageTypeLabel,
   formatDateTime,
   getAdminContact,
+  getPeerProfile,
+  avatarUrl,
   type ConversationVO,
   type MessageEntity,
   type AnnouncementEntity,
+  type PeerProfileVO,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
@@ -220,6 +293,9 @@ const sessions = ref<ConversationVO[]>([]);
 const activeOtherId = ref<number | null>(null);
 const activeName = ref('');
 const msgs = ref<MessageEntity[]>([]);
+const peerAvatar = ref('');
+const peerDetail = ref<PeerProfileVO | null>(null);
+const peerDialogVisible = ref(false);
 const draft = ref('');
 const sending = ref(false);
 const loadingMsgs = ref(false);
@@ -282,10 +358,34 @@ async function loadSessions() {
   sessions.value = await listConversations();
 }
 
+async function loadPeerAvatar(uid: number) {
+  try {
+    const p = await getPeerProfile(uid);
+    if (activeOtherId.value === uid) {
+      peerAvatar.value = p.avatar || '';
+      if (p.name) activeName.value = p.name;
+    }
+  } catch { /* 头像加载失败时保留文字头像，不打断聊天 */ }
+}
+
+async function openPeerProfile(uid?: number | null) {
+  if (!uid) return;
+  try {
+    const p = await getPeerProfile(uid);
+    peerDetail.value = p;
+    peerDialogVisible.value = true;
+    if (uid === activeOtherId.value) peerAvatar.value = p.avatar || '';
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  }
+}
+
 async function openSession(s: ConversationVO) {
   activeOtherId.value = s.otherId;
   activeName.value = s.otherName;
+  peerAvatar.value = s.otherAvatar || '';
   await loadMsgs();
+  loadPeerAvatar(s.otherId);
 }
 
 function msgsFingerprint(list: MessageEntity[]): string {
@@ -389,6 +489,7 @@ async function deleteMsgClick(m: MessageEntity) {
 function backToList() {
   activeOtherId.value = null;
   activeName.value = '';
+  peerAvatar.value = '';
 }
 
 /** 通知/公告/私信读完或全部已读后，立即通知顶部布局刷新红点，避免等 30 秒轮询 */
@@ -444,7 +545,9 @@ async function contactAdmin() {
     activeTab.value = 'chat';
     activeOtherId.value = c.adminId;
     activeName.value = c.adminName || '管理员';
+    peerAvatar.value = '';
     await loadMsgs();
+    loadPeerAvatar(c.adminId);
   } catch (e) {
     ElMessage.error((e as Error).message);
   }
@@ -571,7 +674,9 @@ onMounted(async () => {
     activeTab.value = 'chat';
     activeOtherId.value = uid;
     activeName.value = (route.query.name as string) || `用户${uid}`;
+    peerAvatar.value = '';
     await loadMsgs();
+    loadPeerAvatar(uid);
   }
   startChatPoll();
 });
@@ -681,8 +786,17 @@ onUnmounted(() => {
   padding: 16px;
   background: #f7f8fa;
 }
-.msg-row { display: flex; margin-bottom: 12px; }
+.msg-row { display: flex; margin-bottom: 12px; align-items: flex-start; gap: 8px; }
 .msg-row.me { justify-content: flex-end; }
+.chat-avatar {
+  flex-shrink: 0;
+  cursor: pointer;
+  background: #e8eefc;
+  color: #4f6ef7;
+  font-weight: 600;
+  transition: opacity 0.15s;
+}
+.chat-avatar:hover { opacity: 0.82; }
 .bubble {
   max-width: 65%;
   display: flex;
@@ -774,6 +888,25 @@ onUnmounted(() => {
 .notice-tag { flex-shrink: 0; }
 .detail-meta { color: #94a3b8; font-size: 13px; margin-bottom: 12px; }
 .detail-content { white-space: pre-wrap; line-height: 1.8; color: #374151; font-size: 14px; }
+.peer-card { display: flex; flex-direction: column; align-items: center; padding: 4px 0 8px; }
+.peer-card-avatar { background: #e8eefc; color: #4f6ef7; font-size: 28px; font-weight: 600; }
+.peer-card-name { margin-top: 10px; font-size: 18px; font-weight: 700; color: #1f2937; }
+.peer-card-rows {
+  width: 100%;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f2f5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.peer-card-row { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; line-height: 1.6; }
+.peer-card-row span { color: #909399; flex-shrink: 0; }
+.peer-card-row b { color: #374151; font-weight: 500; text-align: right; word-break: break-word; }
+.peer-card-intro { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.peer-card-intro span { color: #909399; }
+.peer-card-intro p { margin: 0; color: #374151; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.peer-card-empty { text-align: center; color: #909399; font-size: 13px; padding: 6px 0; }
 
 @media (max-width: 768px) {
   .session-pane { width: 100%; flex-basis: auto; }

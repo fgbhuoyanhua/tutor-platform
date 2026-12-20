@@ -236,9 +236,30 @@ export interface MessageEntity {
 export interface ConversationVO {
   otherId: number;
   otherName: string;
+  otherAvatar?: string | null;
   lastContent: string | null;
   lastTime: string | null;
   unread: number;
+}
+
+/** 私聊头像资料卡（公开展示字段） */
+export interface PeerProfileVO {
+  userId: number;
+  name: string;
+  role: number;
+  roleLabel: string;
+  avatar?: string | null;
+  region?: string | null;
+  subjectName?: string | null;
+  grade?: string | null;
+  price?: number | null;
+  rating?: number | null;
+  city?: string | null;
+  school?: string | null;
+  major?: string | null;
+  gradeLevel?: string | null;
+  introduce?: string | null;
+  certStatus?: number | null;
 }
 
 /** 平台统计（管理员） */

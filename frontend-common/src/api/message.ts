@@ -1,5 +1,5 @@
 import { get, post, put, del } from './request';
-import type { MessageEntity, ConversationVO, UnreadCountsVO } from '../models';
+import type { MessageEntity, ConversationVO, UnreadCountsVO, PeerProfileVO } from '../models';
 
 /** 我的消息列表（通知+私信） */
 export function listMessages(): Promise<MessageEntity[]> {
@@ -54,4 +54,9 @@ export function listConversation(otherId: number): Promise<MessageEntity[]> {
 /** 我的私信会话列表 */
 export function listConversations(): Promise<ConversationVO[]> {
   return get<ConversationVO[]>('/messages/conversations');
+}
+
+/** 私聊头像资料卡（公开展示字段） */
+export function getPeerProfile(userId: number): Promise<PeerProfileVO> {
+  return get<PeerProfileVO>(`/messages/peer/${userId}`);
 }

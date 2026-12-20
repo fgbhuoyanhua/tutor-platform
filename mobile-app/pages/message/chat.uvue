@@ -1,7 +1,7 @@
 ﻿<template>
   <view class="page">
     <view class="top-tip">
-      <text class="top-tip-text">与 {{ otherName == '' ? '对方' : otherName }} 的对话（每 5 秒自动刷新，长按或点 ⋯ 可撤回/删除自己的消息）</text>
+      <text class="top-tip-text">与 {{ otherName == '' ? '对方' : otherName }} 的对话（点头像看资料，每 5 秒自动刷新，点 ⋯ 可撤回/删除）</text>
     </view>
     <scroll-view class="chat-list" scroll-y="true" :scroll-top="scrollTop">
       <view
@@ -9,6 +9,10 @@
         :key="i"
         :class="['msg-row', isMine(m) ? 'mine' : 'theirs']"
       >
+        <view v-if="!isMine(m)" class="chat-avatar" @click="openProfile(otherId)">
+          <image v-if="otherAvatar != ''" class="chat-avatar-img" :src="avatarUrl(otherAvatar)" mode="aspectFill" />
+          <text v-else class="chat-avatar-text">{{ initialOf(otherName) }}</text>
+        </view>
         <text v-if="isMine(m) && !isRecalled(m)" class="more-btn" @click="openMenu(m)">⋯</text>
         <view
           :class="['bubble', isMine(m) ? 'bubble-mine' : 'bubble-theirs', isRecalled(m) ? 'bubble-recalled' : '']"
@@ -16,6 +20,10 @@
         >
           <text v-if="isRecalled(m)" class="recalled-text">消息已撤回</text>
           <text v-else class="bubble-text">{{ m['content'] }}</text>
+        </view>
+        <view v-if="isMine(m)" class="chat-avatar" @click="openProfile(myId)">
+          <image v-if="myAvatar != ''" class="chat-avatar-img" :src="avatarUrl(myAvatar)" mode="aspectFill" />
+          <text v-else class="chat-avatar-text">{{ initialOf(myName) }}</text>
         </view>
       </view>
       <text v-if="list.length == 0" class="empty">还没有消息，开始聊天吧</text>
@@ -33,6 +41,60 @@
       <button class="send-btn" :loading="sending" :disabled="sending" @click="send">发送</button>
     </view>
 
+    <!-- 头像资料卡 -->
+    <view v-if="profileVisible" class="profile-mask" @click="closeProfile">
+      <view class="profile-card" @click.stop="noop">
+        <view class="profile-head">
+          <view class="profile-avatar">
+            <image v-if="pfAvatar != ''" class="profile-avatar-img" :src="avatarUrl(pfAvatar)" mode="aspectFill" />
+            <text v-else class="profile-avatar-text">{{ initialOf(pfName) }}</text>
+          </view>
+          <text class="profile-name">{{ pfName }}</text>
+          <text class="profile-role">{{ pfRoleLabel }}</text>
+        </view>
+        <scroll-view class="profile-body" scroll-y="true" style="max-height: 700px;">
+          <view v-if="pfRegion != ''" class="profile-row">
+            <text class="profile-label">地区</text>
+            <text class="profile-val">{{ pfRegion }}</text>
+          </view>
+          <view v-if="pfRole == 2 && pfSubject != ''" class="profile-row">
+            <text class="profile-label">所教学科</text>
+            <text class="profile-val">{{ pfSubject }}</text>
+          </view>
+          <view v-if="pfRole == 2 && pfGrade != ''" class="profile-row">
+            <text class="profile-label">授课年级</text>
+            <text class="profile-val">{{ pfGrade }}</text>
+          </view>
+          <view v-if="pfRole == 2 && pfPrice != ''" class="profile-row">
+            <text class="profile-label">课时费</text>
+            <text class="profile-val">¥{{ pfPrice }} / 小时</text>
+          </view>
+          <view v-if="pfRole == 2 && pfCity != ''" class="profile-row">
+            <text class="profile-label">所在城市</text>
+            <text class="profile-val">{{ pfCity }}</text>
+          </view>
+          <view v-if="pfRole == 2 && pfRating != ''" class="profile-row">
+            <text class="profile-label">综合评分</text>
+            <text class="profile-val">{{ pfRating }}</text>
+          </view>
+          <view v-if="pfRole == 2 && pfSchool != ''" class="profile-row">
+            <text class="profile-label">就读院校</text>
+            <text class="profile-val">{{ pfSchool }}</text>
+          </view>
+          <view v-if="pfRole == 2 && pfGradeLevel != ''" class="profile-row">
+            <text class="profile-label">年级</text>
+            <text class="profile-val">{{ pfGradeLevel }}</text>
+          </view>
+          <view v-if="pfRole == 2 && pfIntroduce != ''" class="profile-intro">
+            <text class="profile-label">个人简介</text>
+            <text class="profile-intro-text">{{ pfIntroduce }}</text>
+          </view>
+          <text v-if="pfRegion == '' && pfSubject == '' && pfIntroduce == ''" class="profile-empty">暂未填写更多资料</text>
+        </scroll-view>
+        <button class="profile-close-btn" @click="closeProfile">关闭</button>
+      </view>
+    </view>
+
     <!-- 消息操作菜单：长按或点 ⋯ 弹出 -->
     <view v-if="menuVisible" class="menu-mask" @click="closeMenu">
       <view class="menu-sheet" @click.stop="noop">
@@ -46,7 +108,9 @@
 </template>
 
 <script lang="uts">
-import { getConversation, sendMessage, recallMessage, deleteMessage } from '../../api/message'
+import { getConversation, sendMessage, recallMessage, deleteMessage, getPeerProfile } from '../../api/message'
+import { getProfile } from '../../api/user'
+import { avatarSrc } from '../../utils/request'
 import { getUser } from '../../utils/storage'
 
 export default {
@@ -54,7 +118,10 @@ export default {
     return {
       otherId: 0,
       otherName: '',
+      otherAvatar: '',
       myId: 0,
+      myName: '我',
+      myAvatar: '',
       list: [] as UTSJSONObject[],
       input: '',
       scrollTop: 0,
@@ -65,7 +132,21 @@ export default {
       loadedOnce: false,
       menuVisible: false,
       menuTargetId: -1,
-      menuCanRecall: true
+      menuCanRecall: true,
+      profileVisible: false,
+      pfName: '',
+      pfRoleLabel: '',
+      pfRole: 0,
+      pfAvatar: '',
+      pfRegion: '',
+      pfSubject: '',
+      pfGrade: '',
+      pfPrice: '',
+      pfCity: '',
+      pfRating: '',
+      pfSchool: '',
+      pfGradeLevel: '',
+      pfIntroduce: ''
     }
   },
   onLoad(query: OnLoadOptions) {
@@ -76,11 +157,19 @@ export default {
     this.otherName = decodeURIComponent(raw).toString()
     const me = getUser()
     this.myId = me != null ? (me['userId'] as number) : 0
+    if (me != null) {
+      const av = me['avatar']
+      this.myAvatar = av != null ? '' + av : ''
+      const rn = me['realName']
+      this.myName = rn != null ? '' + rn : '我'
+    }
     if (this.otherName != '') {
       uni.setNavigationBarTitle({ title: this.otherName })
     }
   },
   onShow() {
+    this.syncMyProfile()
+    this.loadPeerInfo()
     this.load(true)
     this.startTimer()
   },
@@ -91,6 +180,80 @@ export default {
     this.stopTimer()
   },
   methods: {
+    avatarUrl(path: string): string {
+      return avatarSrc(path)
+    },
+    initialOf(name: string): string {
+      return name == '' ? '?' : name.substring(0, 1)
+    },
+    async syncMyProfile() {
+      try {
+        const p = await getProfile()
+        const av = p['avatar']
+        if (av != null) this.myAvatar = '' + av
+        const rn = p['realName']
+        if (rn != null && '' + rn != '') this.myName = '' + rn
+      } catch (e: any) {
+      }
+    },
+    async loadPeerInfo() {
+      try {
+        const p = await getPeerProfile(this.otherId)
+        const av = p['avatar']
+        if (av != null) this.otherAvatar = '' + av
+        const nm = p['name']
+        if (nm != null && '' + nm != '') {
+          this.otherName = '' + nm
+          uni.setNavigationBarTitle({ title: this.otherName })
+        }
+      } catch (e: any) {
+      }
+    },
+    async openProfile(uid: number) {
+      if (uid <= 0) return
+      try {
+        const p = await getPeerProfile(uid)
+        const nm = p['name']
+        this.pfName = nm != null && '' + nm != '' ? '' + nm : '用户'
+        const av = p['avatar']
+        this.pfAvatar = av != null ? '' + av : ''
+        const rv = p['role']
+        this.pfRole = rv != null ? (rv as number) : 0
+        let roleLabel = '用户'
+        if (this.pfRole == 1) roleLabel = '学生'
+        if (this.pfRole == 2) roleLabel = '老师'
+        if (this.pfRole == 3) roleLabel = '管理员'
+        const rl = p['roleLabel']
+        this.pfRoleLabel = rl != null && '' + rl != '' ? '' + rl : roleLabel
+        const region = p['region']
+        this.pfRegion = region != null ? '' + region : ''
+        const subject = p['subjectName']
+        this.pfSubject = subject != null ? '' + subject : ''
+        const grade = p['grade']
+        this.pfGrade = grade != null ? '' + grade : ''
+        const price = p['price']
+        this.pfPrice = price != null ? '' + price : ''
+        const rating = p['rating']
+        this.pfRating = rating != null ? '' + rating : ''
+        const city = p['city']
+        this.pfCity = city != null ? '' + city : ''
+        const gl = p['gradeLevel']
+        this.pfGradeLevel = gl != null ? '' + gl : ''
+        const intro = p['introduce']
+        this.pfIntroduce = intro != null ? '' + intro : ''
+        const school = p['school'] != null ? '' + p['school'] : ''
+        const major = p['major'] != null ? '' + p['major'] : ''
+        this.pfSchool = major != '' ? school + ' · ' + major : school
+        this.profileVisible = true
+        if (uid == this.otherId && this.pfAvatar != '') this.otherAvatar = this.pfAvatar
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '资料加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      }
+    },
+    closeProfile() {
+      this.profileVisible = false
+    },
     isMine(m: UTSJSONObject): boolean {
       const fid = m['fromId']
       if (fid == null) return false
@@ -275,9 +438,37 @@ export default {
 .msg-row {
   display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: flex-start;
   margin-bottom: 20rpx;
   width: 100%;
+}
+.chat-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 32rpx;
+  overflow: hidden;
+  background: #e8eefc;
+  flex-shrink: 0;
+  margin-top: 4rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.chat-avatar-img {
+  width: 100%;
+  height: 100%;
+}
+.chat-avatar-text {
+  font-size: 26rpx;
+  color: #4f6ef7;
+  font-weight: 600;
+}
+.msg-row.mine .chat-avatar {
+  margin-left: 12rpx;
+}
+.msg-row.theirs .chat-avatar {
+  margin-right: 12rpx;
 }
 .msg-row.mine {
   justify-content: flex-end;
@@ -398,5 +589,117 @@ export default {
   background: #ffffff;
   color: #606266;
   border: 2rpx solid #e5e7eb;
+}
+.profile-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.profile-card {
+  width: 620rpx;
+  background: #ffffff;
+  border-radius: 28rpx;
+  padding: 36rpx 32rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.profile-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.profile-avatar {
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 64rpx;
+  overflow: hidden;
+  background: #e8eefc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+}
+.profile-avatar-text {
+  font-size: 48rpx;
+  color: #4f6ef7;
+  font-weight: 600;
+}
+.profile-name {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1f2937;
+  margin-top: 16rpx;
+}
+.profile-role {
+  font-size: 24rpx;
+  color: #4f6ef7;
+  margin-top: 6rpx;
+}
+.profile-body {
+  width: 100%;
+  margin-top: 24rpx;
+  display: flex;
+  flex-direction: column;
+}
+.profile-row {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 16rpx 0;
+  border-bottom: 1px solid #f0f2f5;
+}
+.profile-label {
+  font-size: 26rpx;
+  color: #909399;
+  flex-shrink: 0;
+  margin-right: 20rpx;
+}
+.profile-val {
+  font-size: 26rpx;
+  color: #374151;
+  text-align: right;
+}
+.profile-intro {
+  display: flex;
+  flex-direction: column;
+  padding: 16rpx 0;
+}
+.profile-intro-text {
+  font-size: 26rpx;
+  color: #374151;
+  line-height: 42rpx;
+  margin-top: 8rpx;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.profile-empty {
+  font-size: 26rpx;
+  color: #909399;
+  text-align: center;
+  padding: 24rpx 0;
+}
+.profile-close-btn {
+  width: 100%;
+  height: 76rpx;
+  line-height: 76rpx;
+  border-radius: 38rpx;
+  background: #4f6ef7;
+  color: #ffffff;
+  font-size: 28rpx;
+  margin-top: 24rpx;
 }
 </style>

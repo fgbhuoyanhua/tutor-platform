@@ -11,6 +11,7 @@ import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.MessageService;
 import com.tutor.platform.vo.ConversationVO;
+import com.tutor.platform.vo.PeerProfileVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -105,6 +106,12 @@ public class MessageController {
     @GetMapping("/conversation/{otherId}")
     public ApiResponse<List<MessageEntity>> conversation(@PathVariable Long otherId) {
         return ApiResponse.ok(messageService.conversation(UserContext.getUid(), otherId));
+    }
+
+    @Operation(summary = "私聊头像资料卡（公开展示字段）")
+    @GetMapping("/peer/{userId}")
+    public ApiResponse<PeerProfileVO> peerProfile(@PathVariable Long userId) {
+        return ApiResponse.ok(messageService.peerProfile(UserContext.getUid(), userId));
     }
 
     @Operation(summary = "我的消息列表")
