@@ -60,8 +60,8 @@
                 class="chat-avatar"
                 :size="34"
                 :src="avatarUrl(peerAvatar)"
-                title="点击查看资料"
-                @click="openPeerProfile(activeOtherId)"
+                title="右键查看资料"
+                @contextmenu.prevent="openPeerProfile(activeOtherId)"
               >
                 {{ (activeName || '对').slice(0, 1) }}
               </el-avatar>
@@ -84,8 +84,8 @@
                 class="chat-avatar"
                 :size="34"
                 :src="avatarUrl(userStore.user?.avatar)"
-                title="点击查看资料"
-                @click="openPeerProfile(userStore.user?.userId)"
+                title="右键查看资料"
+                @contextmenu.prevent="openPeerProfile(userStore.user?.userId)"
               >
                 {{ (userStore.user?.realName || '我').slice(0, 1) }}
               </el-avatar>

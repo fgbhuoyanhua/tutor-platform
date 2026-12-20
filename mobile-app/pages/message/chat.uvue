@@ -1,7 +1,7 @@
 ﻿<template>
   <view class="page">
     <view class="top-tip">
-      <text class="top-tip-text">与 {{ otherName == '' ? '对方' : otherName }} 的对话（点头像看资料，每 5 秒自动刷新，点 ⋯ 可撤回/删除）</text>
+      <text class="top-tip-text">与 {{ otherName == '' ? '对方' : otherName }} 的对话（长按头像看资料，每 5 秒自动刷新，点 ⋯ 可撤回/删除）</text>
     </view>
     <scroll-view class="chat-list" scroll-y="true" :scroll-top="scrollTop">
       <view
@@ -9,7 +9,7 @@
         :key="i"
         :class="['msg-row', isMine(m) ? 'mine' : 'theirs']"
       >
-        <view v-if="!isMine(m)" class="chat-avatar" @click="openProfile(otherId)">
+        <view v-if="!isMine(m)" class="chat-avatar" @longpress="openProfile(otherId)">
           <image v-if="otherAvatar != ''" class="chat-avatar-img" :src="avatarUrl(otherAvatar)" mode="aspectFill" />
           <text v-else class="chat-avatar-text">{{ initialOf(otherName) }}</text>
         </view>
@@ -21,7 +21,7 @@
           <text v-if="isRecalled(m)" class="recalled-text">消息已撤回</text>
           <text v-else class="bubble-text">{{ m['content'] }}</text>
         </view>
-        <view v-if="isMine(m)" class="chat-avatar" @click="openProfile(myId)">
+        <view v-if="isMine(m)" class="chat-avatar" @longpress="openProfile(myId)">
           <image v-if="myAvatar != ''" class="chat-avatar-img" :src="avatarUrl(myAvatar)" mode="aspectFill" />
           <text v-else class="chat-avatar-text">{{ initialOf(myName) }}</text>
         </view>
