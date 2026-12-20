@@ -111,9 +111,11 @@ body,
   font-weight: 500;
 }
 
-/* 弹窗 */
+/* 弹窗：窄视口下限制最大宽度，避免固定宽度弹窗右侧溢出、关闭按钮被裁掉 */
 .el-dialog {
   border-radius: 16px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
 }
 .el-dialog__header {
   border-bottom: 1px solid var(--border);

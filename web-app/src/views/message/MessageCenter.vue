@@ -50,7 +50,7 @@
           <div class="chat-header">
             <span class="back" @click="backToList">← 会话列表</span>
             <span class="chat-title">与 {{ activeName }} 的对话</span>
-            <el-button v-if="route.query.from === 'tutors'" link type="primary" size="small" @click="backToTutors">返回老师列表</el-button>
+            <el-button v-if="route.query.from === 'tutors'" link type="primary" size="small" @click="backToTutors">返回老师详情</el-button>
           </div>
           <div class="msg-stream" ref="streamRef">
             <div v-if="msgs.length === 0" class="empty">开始你们的第一次对话吧</div>
@@ -252,13 +252,26 @@ function shortTime(t: string | null): string {
   return formatDateTime(t).substring(5, 16);
 }
 
+/** 兼容后端 ISO（2026-12-20T17:55:52）与空格格式，返回毫秒时间戳 */
+function parseDateTimeMs(value: unknown): number {
+  if (!value) return NaN;
+  const s = String(value).trim().replace(' ', 'T');
+  let ts = new Date(s).getTime();
+  if (Number.isNaN(ts)) {
+    ts = new Date(s.replace('T', ' ').replace(/-/g, '/')).getTime();
+  }
+  return ts;
+}
+
 /** 发送者可在 2 分钟内撤回私信 */
 function canRecall(m: MessageEntity): boolean {
   if (m.type !== 4 || m.recalled) return false;
   if (!m.createTime) return false;
-  const ts = new Date(m.createTime.replace(/-/g, '/')).getTime();
+  const ts = parseDateTimeMs(m.createTime);
   if (Number.isNaN(ts)) return false;
-  return Date.now() - ts <= 2 * 60 * 1000;
+  const diff = Date.now() - ts;
+  // 兼容服务器与浏览器存在少量时钟偏差，未来时间 30 秒内也允许撤回
+  return diff >= -30 * 1000 && diff <= 2 * 60 * 1000;
 }
 
 async function loadSessions() {
@@ -392,7 +405,12 @@ async function contactAdmin() {
 }
 
 function backToTutors() {
-  router.push('/tutors');
+  const tid = Number(route.query.tid);
+  if (tid && !Number.isNaN(tid)) {
+    router.push({ path: '/tutors', query: { openTutor: String(tid) } });
+  } else {
+    router.push('/tutors');
+  }
 }
 
 async function switchToNotice() {

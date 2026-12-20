@@ -246,10 +246,21 @@ async function unfreeze(row: UserEntity) {
   }
 }
 
+/** 兼容后端 ISO（2026-12-25T00:00:00）与空格日期时间格式 */
+function parseDateTimeMs(value: unknown): number {
+  if (!value) return NaN;
+  const s = String(value).trim().replace(' ', 'T');
+  let ts = new Date(s).getTime();
+  if (Number.isNaN(ts)) {
+    ts = new Date(s.replace('T', ' ').replace(/-/g, '/')).getTime();
+  }
+  return ts;
+}
+
 /** 当前确实处于限制接单：限制期未到，或因处罚被强制下架；仅残留 penaltyOffline 标记但已正常上架的不显示按钮 */
 function isRestricted(row: UserEntity): boolean {
   if (row.restrictUntil) {
-    const ts = new Date(String(row.restrictUntil).replace(/-/g, '/')).getTime();
+    const ts = parseDateTimeMs(row.restrictUntil);
     if (!Number.isNaN(ts) && ts > Date.now()) return true;
   }
   return !!row.penaltyOffline && row.tutorStatus === 2;

@@ -495,7 +495,7 @@ function fromDetailOrder() {
 function goChat() {
   if (!detailTutor.value) return;
   detailVisible.value = false;
-  router.push({ path: '/messages', query: { uid: detailTutor.value.userId, name: detailTutor.value.tutorName, from: 'tutors' } });
+  router.push({ path: '/messages', query: { uid: detailTutor.value.userId, name: detailTutor.value.tutorName, from: 'tutors', tid: String(detailTutor.value.id) } });
 }
 
 /** 仅允许今天起 30 天内（与后端 BookingRules 一致） */
@@ -523,6 +523,14 @@ onMounted(async () => {
       openOrder(t);
       if (route.query.date) orderForm.appointDate = String(route.query.date);
       if (route.query.slot) orderForm.timeSlot = String(route.query.slot);
+    } catch { /* 老师可能已下架，忽略定位 */ }
+  }
+  // 从私信“返回老师详情”时重新打开对应老师详情抽屉
+  const openTutorId = Number(route.query.openTutor);
+  if (openTutorId && !Number.isNaN(openTutorId)) {
+    try {
+      const t = await getTutor(openTutorId);
+      openDetail(t);
     } catch { /* 老师可能已下架，忽略定位 */ }
   }
 });
