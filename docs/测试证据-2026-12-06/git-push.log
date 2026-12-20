@@ -1,0 +1,8 @@
+﻿git : To ssh://ssh.github.com:443/fgbhuoyanhua/tutor-platform.git
+所在位置 行:1 字符: 33
++ Set-Location 'E:\毕业设计\project'; git push origin main 2>&1 | Out-File  ...
++                                 ~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (To ssh://ssh.gi...or-platform.git:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   8424f6a..bf058f0  main -> main

@@ -1,0 +1,1699 @@
+{
+  "time": "2026-12-20T17:29:00.765424",
+  "total": 338,
+  "passed": 338,
+  "failed": 0,
+  "failed_items": [],
+  "records": [
+    {
+      "name": "登录新增账号 tutor_t01",
+      "pass": true,
+      "detail": "userId=160 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t02",
+      "pass": true,
+      "detail": "userId=161 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t03",
+      "pass": true,
+      "detail": "userId=162 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t04",
+      "pass": true,
+      "detail": "userId=163 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t05",
+      "pass": true,
+      "detail": "userId=164 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t06",
+      "pass": true,
+      "detail": "userId=165 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t07",
+      "pass": true,
+      "detail": "userId=166 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t08",
+      "pass": true,
+      "detail": "userId=167 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t09",
+      "pass": true,
+      "detail": "userId=168 role=2"
+    },
+    {
+      "name": "登录新增账号 tutor_t10",
+      "pass": true,
+      "detail": "userId=169 role=2"
+    },
+    {
+      "name": "登录新增账号 student_t01",
+      "pass": true,
+      "detail": "userId=170 role=1"
+    },
+    {
+      "name": "登录新增账号 student_t02",
+      "pass": true,
+      "detail": "userId=171 role=1"
+    },
+    {
+      "name": "登录新增账号 student_t03",
+      "pass": true,
+      "detail": "userId=172 role=1"
+    },
+    {
+      "name": "登录新增账号 student_t04",
+      "pass": true,
+      "detail": "userId=173 role=1"
+    },
+    {
+      "name": "登录新增账号 student_t05",
+      "pass": true,
+      "detail": "userId=174 role=1"
+    },
+    {
+      "name": "登录新增账号 admin_t01",
+      "pass": true,
+      "detail": "userId=175 role=3"
+    },
+    {
+      "name": "新增管理员角色为3",
+      "pass": true,
+      "detail": "175"
+    },
+    {
+      "name": "16个新增账号全部登录成功",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "获取短信验证码接口",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "错误密码登录被拒绝",
+      "pass": true,
+      "detail": "http=400 body={'code': 400, 'message': '用户名或密码错误，还可尝试4次', 'data': None}"
+    },
+    {
+      "name": "注册临时学生(含地区)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "临时注册账号登录且region=苏州",
+      "pass": true,
+      "detail": "{'token': 'eyJhbGciOiJIUzM4NCJ9.eyJ1aWQiOjE3Niwicm9sZSI6MSwiaWF0IjoxNzk3NzU4ODcwLCJleHAiOjE3OTgzNjM2NzB9.UtpkmtfhB_fQFiKyNzVIE1IT28yvWwHta915WbfI7MjgEF3keXq8vceGm5KeNPN7', 'userId': 176, 'username': 'tmp_reg_20261220', 'realName': '临时注册', 'role': 1, 'avatar': None, 'region': '苏州'}"
+    },
+    {
+      "name": "重复用户名注册被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"用户名已存在\", \"data\": null}"
+    },
+    {
+      "name": "注册角色3(管理员)被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"注册角色仅支持学生(1)或老师(2)\", \"data\": null}"
+    },
+    {
+      "name": "获取个人资料",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 170, \"username\": \"student_t01\", \"role\": 1, \"realName\": \"林同学\", \"phone\": \"13800000101\", \"avatar\": null, \"region\": \"苏州\", \"status\": 1, \"freezeUntil\": null, \"createTime\": \"2026-12-20T16:39:27\"}}"
+    },
+    {
+      "name": "student_t01资料含region=苏州",
+      "pass": true,
+      "detail": "{'id': 170, 'username': 'student_t01', 'role': 1, 'realName': '林同学', 'phone': '13800000101', 'avatar': None, 'region': '苏州', 'status': 1, 'freezeUntil': None, 'createTime': '2026-12-20T16:39:27'}"
+    },
+    {
+      "name": "修改资料设置地区",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "修改后读取资料",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 170, \"username\": \"student_t01\", \"role\": 1, \"realName\": \"林同学\", \"phone\": \"13800000101\", \"avatar\": null, \"region\": \"无锡\", \"status\": 1, \"freezeUntil\": null, \"createTime\": \"2026-12-20T16:39:27\"}}"
+    },
+    {
+      "name": "资料地区已更新为无锡",
+      "pass": true,
+      "detail": "{'id': 170, 'username': 'student_t01', 'role': 1, 'realName': '林同学', 'phone': '13800000101', 'avatar': None, 'region': '无锡', 'status': 1, 'freezeUntil': None, 'createTime': '2026-12-20T16:39:27'}"
+    },
+    {
+      "name": "资料地区改回苏州",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "临时账号修改密码",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "旧密码登录被拒绝",
+      "pass": true,
+      "detail": "http=400 body={'code': 400, 'message': '用户名或密码错误，还可尝试4次', 'data': None}"
+    },
+    {
+      "name": "上传小头像成功(≤5MB)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": \"/api/users/avatar/170/56529e1392d74c11a62502beeee42238.png\"}"
+    },
+    {
+      "name": "上传超过5MB头像被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"头像不能超过 5MB\", \"data\": null}"
+    },
+    {
+      "name": "未登录访问订单列表返回401",
+      "pass": true,
+      "detail": "http=401 body={\"code\": 401, \"message\": \"未登录或登录已过期\", \"data\": null}"
+    },
+    {
+      "name": "学生越权访问老师收入统计被拒绝",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权限访问\", \"data\": null}"
+    },
+    {
+      "name": "学生越权访问管理端统计被拒绝",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权限访问\", \"data\": null}"
+    },
+    {
+      "name": "老师越权访问管理端用户列表被拒绝",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权限访问\", \"data\": null}"
+    },
+    {
+      "name": "未登录可访问老师列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 11, \"page\": 1, \"size\": 5, \"records\": [{\"id\": 607, \"userId\": 165, \"tutorName\": \"孙老师\", \"avatar\": null, \"subjectId\": 6, \"subjectName\": \"编程\", \"grade\": \"大学/高中\", \"price\": 260.0, \"rating\": 4.95, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】浙江大学软件工程研究生，擅长 Python/Java 编程入门与算法竞赛辅导。\", \"status\": 1, \"school\": \"浙江大学\", \"major\": \"软件工程\", \"gradeLevel\": \"研二\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"杭州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 604, \"userId\": 162, \"tutorName\": \"赵老师\", \"avatar\": null, \"subjectId\": 4, \"subjectName\": \"物理\", \"grade\": \"高中\", \"price\": 210.0, \"rating\": 4.9, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"intr"
+    },
+    {
+      "name": "分页查询老师列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 11, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 607, \"userId\": 165, \"tutorName\": \"孙老师\", \"avatar\": null, \"subjectId\": 6, \"subjectName\": \"编程\", \"grade\": \"大学/高中\", \"price\": 260.0, \"rating\": 4.95, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】浙江大学软件工程研究生，擅长 Python/Java 编程入门与算法竞赛辅导。\", \"status\": 1, \"school\": \"浙江大学\", \"major\": \"软件工程\", \"gradeLevel\": \"研二\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"杭州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 604, \"userId\": 162, \"tutorName\": \"赵老师\", \"avatar\": null, \"subjectId\": 4, \"subjectName\": \"物理\", \"grade\": \"高中\", \"price\": 210.0, \"rating\": 4.9, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"int"
+    },
+    {
+      "name": "老师列表至少12条有效上架老师",
+      "pass": true,
+      "detail": "total=11 records=11"
+    },
+    {
+      "name": "上架老师覆盖全部6个学科",
+      "pass": true,
+      "detail": "[1, 2, 3, 4, 5, 6]"
+    },
+    {
+      "name": "关键词搜索“陈老师”",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 1, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}]}}"
+    },
+    {
+      "name": "关键词“陈老师”命中结果合理",
+      "pass": true,
+      "detail": "n=1 first=[{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "关键词搜索“刘老师”",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 1, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 603, \"userId\": 161, \"tutorName\": \"刘老师\", \"avatar\": null, \"subjectId\": 3, \"subjectName\": \"英语\", \"grade\": \"高中\", \"price\": 200.0, \"rating\": 4.75, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】南京大学英语专业，高考英语 138 分，擅长语法与阅读写作提分。\", \"status\": 1, \"school\": \"南京大学\", \"major\": \"英语\", \"gradeLevel\": \"大四\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"南京\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}]}}"
+    },
+    {
+      "name": "关键词“刘老师”命中结果合理",
+      "pass": true,
+      "detail": "n=1 first=[{'id': 603, 'userId': 161, 'tutorName': '刘老师', 'avatar': None, 'subjectId': 3, 'subjectName': '英语', 'grade': '高中', 'price': 200.0, 'rating': 4.75, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】南京大学英语专业，高考英语 138 分，擅长语法与阅读写作提分。', 'status': 1, 'school': '南京大学', 'major': '英语', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '南京', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "关键词搜索“数学”",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 3, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 608, \"userId\": 166, \"tutorName\": \"郑老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"高中\", \"price\": 220.0, \"rating\": 4.88, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"统计学\", \"gradeLevel\": \"大四\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测"
+    },
+    {
+      "name": "关键词“数学”命中结果合理",
+      "pass": true,
+      "detail": "n=3 first=[{'id': 608, 'userId': 166, 'tutorName': '郑老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '高中', 'price': 220.0, 'rating': 4.88, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。', 'status': 1, 'school': '苏州大学', 'major': '统计学', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:2"
+    },
+    {
+      "name": "关键词搜索“物理”",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 2, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 604, \"userId\": 162, \"tutorName\": \"赵老师\", \"avatar\": null, \"subjectId\": 4, \"subjectName\": \"物理\", \"grade\": \"高中\", \"price\": 210.0, \"rating\": 4.9, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】江南大学物理学研究生，擅长高中物理力学与电磁学专题突破。\", \"status\": 1, \"school\": \"江南大学\", \"major\": \"物理学\", \"gradeLevel\": \"研一\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"无锡\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 610, \"userId\": 168, \"tutorName\": \"褚老师\", \"avatar\": null, \"subjectId\": 4, \"subjectName\": \"物理\", \"grade\": \"初中\", \"price\": 185.0, \"rating\": 4.78, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账"
+    },
+    {
+      "name": "关键词“物理”命中结果合理",
+      "pass": true,
+      "detail": "n=2 first=[{'id': 604, 'userId': 162, 'tutorName': '赵老师', 'avatar': None, 'subjectId': 4, 'subjectName': '物理', 'grade': '高中', 'price': 210.0, 'rating': 4.9, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】江南大学物理学研究生，擅长高中物理力学与电磁学专题突破。', 'status': 1, 'school': '江南大学', 'major': '物理学', 'gradeLevel': '研一', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '无锡', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 610, 'userId': 168, 'tutorName': '褚老师', 'avatar': None, 'subjectId': 4, 'subjectName': '物理', 'grade': '初中', 'price': 185.0, 'rating': 4.78, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州科技大学应用物理专业，擅长初中物理声光热与电路基础。', 'status': 1, 'school': '苏州科技大学', 'major': '应用物理', 'gradeLevel': '大二', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39"
+    },
+    {
+      "name": "按学科筛选 数学",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 3, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 608, \"userId\": 166, \"tutorName\": \"郑老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"高中\", \"price\": 220.0, \"rating\": 4.88, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"统计学\", \"gradeLevel\": \"大四\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测"
+    },
+    {
+      "name": "学科数学筛选全部匹配",
+      "pass": true,
+      "detail": "[{'id': 608, 'userId': 166, 'tutorName': '郑老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '高中', 'price': 220.0, 'rating': 4.88, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。', 'status': 1, 'school': '苏州大学', 'major': '统计学', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "按学科筛选 英语",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 2, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 603, \"userId\": 161, \"tutorName\": \"刘老师\", \"avatar\": null, \"subjectId\": 3, \"subjectName\": \"英语\", \"grade\": \"高中\", \"price\": 200.0, \"rating\": 4.75, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】南京大学英语专业，高考英语 138 分，擅长语法与阅读写作提分。\", \"status\": 1, \"school\": \"南京大学\", \"major\": \"英语\", \"gradeLevel\": \"大四\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"南京\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 609, \"userId\": 167, \"tutorName\": \"冯老师\", \"avatar\": null, \"subjectId\": 3, \"subjectName\": \"英语\", \"grade\": \"初中\", \"price\": 170.0, \"rating\": 4.72, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩"
+    },
+    {
+      "name": "学科英语筛选全部匹配",
+      "pass": true,
+      "detail": "[{'id': 603, 'userId': 161, 'tutorName': '刘老师', 'avatar': None, 'subjectId': 3, 'subjectName': '英语', 'grade': '高中', 'price': 200.0, 'rating': 4.75, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】南京大学英语专业，高考英语 138 分，擅长语法与阅读写作提分。', 'status': 1, 'school': '南京大学', 'major': '英语', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '南京', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 609, 'userId': 167, 'tutorName': '冯老师', 'avatar': None, 'subjectId': 3, 'subjectName': '英语', 'grade': '初中', 'price': 170.0, 'rating': 4.72, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】南京师范大学英语专业，擅长初中英语词汇记忆与完形填空技巧。', 'status': 1, 'school': '南京师范大学', 'major': '英语', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '南京', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "按学科筛选 物理",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 2, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 604, \"userId\": 162, \"tutorName\": \"赵老师\", \"avatar\": null, \"subjectId\": 4, \"subjectName\": \"物理\", \"grade\": \"高中\", \"price\": 210.0, \"rating\": 4.9, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】江南大学物理学研究生，擅长高中物理力学与电磁学专题突破。\", \"status\": 1, \"school\": \"江南大学\", \"major\": \"物理学\", \"gradeLevel\": \"研一\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"无锡\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 610, \"userId\": 168, \"tutorName\": \"褚老师\", \"avatar\": null, \"subjectId\": 4, \"subjectName\": \"物理\", \"grade\": \"初中\", \"price\": 185.0, \"rating\": 4.78, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账"
+    },
+    {
+      "name": "学科物理筛选全部匹配",
+      "pass": true,
+      "detail": "[{'id': 604, 'userId': 162, 'tutorName': '赵老师', 'avatar': None, 'subjectId': 4, 'subjectName': '物理', 'grade': '高中', 'price': 210.0, 'rating': 4.9, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】江南大学物理学研究生，擅长高中物理力学与电磁学专题突破。', 'status': 1, 'school': '江南大学', 'major': '物理学', 'gradeLevel': '研一', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '无锡', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 610, 'userId': 168, 'tutorName': '褚老师', 'avatar': None, 'subjectId': 4, 'subjectName': '物理', 'grade': '初中', 'price': 185.0, 'rating': 4.78, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州科技大学应用物理专业，擅长初中物理声光热与电路基础。', 'status': 1, 'school': '苏州科技大学', 'major': '应用物理', 'gradeLevel': '大二', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "按学科筛选 化学",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 1, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 605, \"userId\": 163, \"tutorName\": \"周老师\", \"avatar\": null, \"subjectId\": 5, \"subjectName\": \"化学\", \"grade\": \"初中\", \"price\": 190.0, \"rating\": 4.7, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】常州大学应用化学专业，擅长初中化学方程式与实验题讲解。\", \"status\": 1, \"school\": \"常州大学\", \"major\": \"应用化学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"常州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}]}}"
+    },
+    {
+      "name": "学科化学筛选全部匹配",
+      "pass": true,
+      "detail": "[{'id': 605, 'userId': 163, 'tutorName': '周老师', 'avatar': None, 'subjectId': 5, 'subjectName': '化学', 'grade': '初中', 'price': 190.0, 'rating': 4.7, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】常州大学应用化学专业，擅长初中化学方程式与实验题讲解。', 'status': 1, 'school': '常州大学', 'major': '应用化学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '常州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "按学科筛选 语文",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 1, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 606, \"userId\": 164, \"tutorName\": \"吴老师\", \"avatar\": null, \"subjectId\": 1, \"subjectName\": \"语文\", \"grade\": \"小学\", \"price\": 160.0, \"rating\": 4.85, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】上海师范大学汉语言文学专业，擅长小学语文阅读与作文启蒙。\", \"status\": 1, \"school\": \"上海师范大学\", \"major\": \"汉语言文学\", \"gradeLevel\": \"大二\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"上海\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}]}}"
+    },
+    {
+      "name": "学科语文筛选全部匹配",
+      "pass": true,
+      "detail": "[{'id': 606, 'userId': 164, 'tutorName': '吴老师', 'avatar': None, 'subjectId': 1, 'subjectName': '语文', 'grade': '小学', 'price': 160.0, 'rating': 4.85, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】上海师范大学汉语言文学专业，擅长小学语文阅读与作文启蒙。', 'status': 1, 'school': '上海师范大学', 'major': '汉语言文学', 'gradeLevel': '大二', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '上海', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "按学科筛选 编程",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 2, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 607, \"userId\": 165, \"tutorName\": \"孙老师\", \"avatar\": null, \"subjectId\": 6, \"subjectName\": \"编程\", \"grade\": \"大学/高中\", \"price\": 260.0, \"rating\": 4.95, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】浙江大学软件工程研究生，擅长 Python/Java 编程入门与算法竞赛辅导。\", \"status\": 1, \"school\": \"浙江大学\", \"major\": \"软件工程\", \"gradeLevel\": \"研二\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"杭州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 611, \"userId\": 169, \"tutorName\": \"卫老师\", \"avatar\": null, \"subjectId\": 6, \"subjectName\": \"编程\", \"grade\": \"初中\", \"price\": 230.0, \"rating\": 4.82, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"int"
+    },
+    {
+      "name": "学科编程筛选全部匹配",
+      "pass": true,
+      "detail": "[{'id': 607, 'userId': 165, 'tutorName': '孙老师', 'avatar': None, 'subjectId': 6, 'subjectName': '编程', 'grade': '大学/高中', 'price': 260.0, 'rating': 4.95, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】浙江大学软件工程研究生，擅长 Python/Java 编程入门与算法竞赛辅导。', 'status': 1, 'school': '浙江大学', 'major': '软件工程', 'gradeLevel': '研二', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '杭州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 611, 'userId': 169, 'tutorName': '卫老师', 'avatar': None, 'subjectId': 6, 'subjectName': '编程', 'grade': '初中', 'price': 230.0, 'rating': 4.82, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】江南大学计算机科学专业，擅长青少年编程启蒙与信息学入门。', 'status': 1, 'school': '江南大学', 'major': '计算机科学', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '无锡', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T"
+    },
+    {
+      "name": "城市筛选 苏州",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 4, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 608, \"userId\": 166, \"tutorName\": \"郑老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"高中\", \"price\": 220.0, \"rating\": 4.88, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"统计学\", \"gradeLevel\": \"大四\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测"
+    },
+    {
+      "name": "城市=苏州结果非空且均为苏州",
+      "pass": true,
+      "detail": "[{'id': 608, 'userId': 166, 'tutorName': '郑老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '高中', 'price': 220.0, 'rating': 4.88, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。', 'status': 1, 'school': '苏州大学', 'major': '统计学', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "城市模糊筛选 苏",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 4, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 608, \"userId\": 166, \"tutorName\": \"郑老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"高中\", \"price\": 220.0, \"rating\": 4.88, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"统计学\", \"gradeLevel\": \"大四\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测"
+    },
+    {
+      "name": "城市=苏能模糊匹配到苏州老师",
+      "pass": true,
+      "detail": "[{'id': 608, 'userId': 166, 'tutorName': '郑老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '高中', 'price': 220.0, 'rating': 4.88, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。', 'status': 1, 'school': '苏州大学', 'major': '统计学', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "城市输入联想 苏",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [\"苏州\"]}"
+    },
+    {
+      "name": "城市联想返回苏州",
+      "pass": true,
+      "detail": "['苏州']"
+    },
+    {
+      "name": "学科+城市+关键词组合筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 1, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}]}}"
+    },
+    {
+      "name": "组合筛选命中陈老师",
+      "pass": true,
+      "detail": "[{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "智能推荐列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 608, \"userId\": 166, \"tutorName\": \"郑老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"高中\", \"price\": 220.0, \"rating\": 4.88, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"统计学\", \"gradeLevel\": \"大四\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。\", \"status\": 1,"
+    },
+    {
+      "name": "智能推荐有结果",
+      "pass": true,
+      "detail": "[{'id': 608, 'userId': 166, 'tutorName': '郑老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '高中', 'price': 220.0, 'rating': 4.88, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。', 'status': 1, 'school': '苏州大学', 'major': '统计学', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "智能推荐排序版",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": 0.79, \"recommendReason\": \"已认证教师 · 好评 4.8 · 信用 100\", \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}, {\"id\": 608, \"userId\": 166, \"tutorName\": \"郑老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"高中\", \"price\": 220.0, \"rating\": 4.88, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题"
+    },
+    {
+      "name": "推荐排序版有结果",
+      "pass": true,
+      "detail": "[{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': 0.79, 'recommendReason': '已认证教师 · 好评 4.8 · 信用 100', 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}, {'id': 608, 'userId': 166, 'tutorName': '郑老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '高中', 'price': 220.0, 'rating': 4.88, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。', 'status': 1, 'school': '苏州大学', 'major': '统计学', 'gradeLevel': '大四', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': 0.79, 'recommendReason': '已认证教师 · 好评 4.88 · 信用 100', 'ongoingCount': None, "
+    },
+    {
+      "name": "推荐权重说明",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"cert\": 0.35, \"rating\": 0.25, \"finish\": 0.2, \"credit\": 0.2}}"
+    },
+    {
+      "name": "热门家教榜",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"tutorId\": 607, \"name\": \"孙老师\", \"subjectName\": \"编程\", \"price\": 260.0, \"rating\": 4.95, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"浙江大学\", \"certStatus\": 2, \"gradeLevel\": \"研二\"}, {\"tutorId\": 604, \"name\": \"赵老师\", \"subjectName\": \"物理\", \"price\": 210.0, \"rating\": 4.9, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"江南大学\", \"certStatus\": 2, \"gradeLevel\": \"研一\"}, {\"tutorId\": 608, \"name\": \"郑老师\", \"subjectName\": \"数学\", \"price\": 220.0, \"rating\": 4.88, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"苏州大学\", \"certStatus\": 2, \"gradeLevel\": \"大四\"}, {\"tutorId\": 606, \"name\": \"吴老师\", \"subjectName\": \"语文\", \"price\": 160.0, \"rating\": 4.85, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"上海师范大学\", \"certStatus\": 2, \"gradeLevel\": \"大二\"}, {\"tutorId\": 611, \"name\": \"卫老师\", \"subjectNa"
+    },
+    {
+      "name": "热门家教榜有结果",
+      "pass": true,
+      "detail": "10"
+    },
+    {
+      "name": "热门家教榜按订单排序",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"tutorId\": 1, \"name\": \"王老师\", \"subjectName\": \"数学\", \"price\": 500.0, \"rating\": 4.17, \"completedOrders\": 7, \"favoriteCount\": 0, \"creditScore\": 81, \"school\": null, \"certStatus\": 0, \"gradeLevel\": null}, {\"tutorId\": 607, \"name\": \"孙老师\", \"subjectName\": \"编程\", \"price\": 260.0, \"rating\": 4.95, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"浙江大学\", \"certStatus\": 2, \"gradeLevel\": \"研二\"}, {\"tutorId\": 604, \"name\": \"赵老师\", \"subjectName\": \"物理\", \"price\": 210.0, \"rating\": 4.9, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"江南大学\", \"certStatus\": 2, \"gradeLevel\": \"研一\"}, {\"tutorId\": 608, \"name\": \"郑老师\", \"subjectName\": \"数学\", \"price\": 220.0, \"rating\": 4.88, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"苏州大学\", \"certStatus\": 2, \"gradeLevel\": \"大四\"}, {\"tutorId\": 606, \"name\": \"吴老师\", \"subjectName\": \"语"
+    },
+    {
+      "name": "热门家教榜按收藏排序",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"tutorId\": 607, \"name\": \"孙老师\", \"subjectName\": \"编程\", \"price\": 260.0, \"rating\": 4.95, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"浙江大学\", \"certStatus\": 2, \"gradeLevel\": \"研二\"}, {\"tutorId\": 604, \"name\": \"赵老师\", \"subjectName\": \"物理\", \"price\": 210.0, \"rating\": 4.9, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"江南大学\", \"certStatus\": 2, \"gradeLevel\": \"研一\"}, {\"tutorId\": 608, \"name\": \"郑老师\", \"subjectName\": \"数学\", \"price\": 220.0, \"rating\": 4.88, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"苏州大学\", \"certStatus\": 2, \"gradeLevel\": \"大四\"}, {\"tutorId\": 606, \"name\": \"吴老师\", \"subjectName\": \"语文\", \"price\": 160.0, \"rating\": 4.85, \"completedOrders\": 0, \"favoriteCount\": 0, \"creditScore\": 100, \"school\": \"上海师范大学\", \"certStatus\": 2, \"gradeLevel\": \"大二\"}, {\"tutorId\": 611, \"name\": \"卫老师\", \"subjectNa"
+    },
+    {
+      "name": "公开老师详情",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}}"
+    },
+    {
+      "name": "陈老师详情含学校/专业/城市",
+      "pass": true,
+      "detail": "{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLeve"
+    },
+    {
+      "name": "查询不存在老师返回错误",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"家教信息不存在或未上架\", \"data\": null}"
+    },
+    {
+      "name": "收藏陈老师",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "收藏列表包含陈老师",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}]}"
+    },
+    {
+      "name": "收藏列表存在id=602",
+      "pass": true,
+      "detail": "[{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLev"
+    },
+    {
+      "name": "取消收藏陈老师",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "取消后收藏列表不含陈老师",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": []}"
+    },
+    {
+      "name": "收藏已取消",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "预约昨天被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"预约日期不能早于今天\", \"data\": null}"
+    },
+    {
+      "name": "预约超过30天(第31天)被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅支持预约今天起 30 天内的课程（最晚 2027-01-19）\", \"data\": null}"
+    },
+    {
+      "name": "预约旧时段08:00-10:00被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"时间段不合法，仅支持：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00\", \"data\": null}"
+    },
+    {
+      "name": "预约午休时段11:00-13:00被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"时间段不合法，仅支持：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00\", \"data\": null}"
+    },
+    {
+      "name": "候补昨天被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"预约日期不能早于今天\", \"data\": null}"
+    },
+    {
+      "name": "候补超过30天被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅支持预约今天起 30 天内的课程（最晚 2027-01-19）\", \"data\": null}"
+    },
+    {
+      "name": "候补旧时段被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"时间段不合法，仅支持：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00\", \"data\": null}"
+    },
+    {
+      "name": "候补空闲时段被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"该时段当前可预约，请直接下单，无需候补\", \"data\": null}"
+    },
+    {
+      "name": "第30天边界预约允许",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1568}"
+    },
+    {
+      "name": "取消30天边界测试订单",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生s01预约陈老师D3 13:00-15:00",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1569}"
+    },
+    {
+      "name": "同一学生跨老师同日期同时段冲突被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"你在这个时段已有其他课程，请选择其他时间\", \"data\": null}"
+    },
+    {
+      "name": "清理跨老师冲突前置订单",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "满课构造1/4:陈老师D1 09:00-11:00",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1570}"
+    },
+    {
+      "name": "满课构造2/4:陈老师D1 13:00-15:00",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1571}"
+    },
+    {
+      "name": "满课构造3/4:陈老师D1 16:00-18:00",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1572}"
+    },
+    {
+      "name": "满课构造4/4:陈老师D1 19:00-21:00",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1573}"
+    },
+    {
+      "name": "四档时段全部占满成功",
+      "pass": true,
+      "detail": "[1570, 1571, 1572, 1573]"
+    },
+    {
+      "name": "老师该时段已满时s05直接预约09:00-11:00被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"该时段已被预约，请选择其他时段\", \"data\": null}"
+    },
+    {
+      "name": "老师该时段已满时s05直接预约19:00-21:00被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"该时段已被预约，请选择其他时段\", \"data\": null}"
+    },
+    {
+      "name": "查询陈老师可候补时段列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"tutorId\": 602, \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"waitCount\": 0, \"queueLength\": 0}, {\"tutorId\": 602, \"appointDate\": \"2026-12-21\", \"timeSlot\": \"13:00-15:00\", \"waitCount\": 0, \"queueLength\": 0}, {\"tutorId\": 602, \"appointDate\": \"2026-12-21\", \"timeSlot\": \"16:00-18:00\", \"waitCount\": 0, \"queueLength\": 0}, {\"tutorId\": 602, \"appointDate\": \"2026-12-21\", \"timeSlot\": \"19:00-21:00\", \"waitCount\": 0, \"queueLength\": 0}]}"
+    },
+    {
+      "name": "可候补列表包含D1满课时段",
+      "pass": true,
+      "detail": "[{'tutorId': 602, 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'waitCount': 0, 'queueLength': 0}, {'tutorId': 602, 'appointDate': '2026-12-21', 'timeSlot': '13:00-15:00', 'waitCount': 0, 'queueLength': 0}, {'tutorId': 602, 'appointDate': '2026-12-21', 'timeSlot': '16:00-18:00', 'waitCount': 0, 'queueLength': 0}, {'tutorId': 602, 'appointDate': '2026-12-21', 'timeSlot': '19:00-21:00', 'w"
+    },
+    {
+      "name": "s05加入D1 09:00-11:00候补",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 83}"
+    },
+    {
+      "name": "s02加入D1 09:00-11:00候补排第二",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 84}"
+    },
+    {
+      "name": "两名学生候补排队成功",
+      "pass": true,
+      "detail": "[83, 84]"
+    },
+    {
+      "name": "s05我的候补列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 83, \"tutorId\": 602, \"tutorUserId\": 160, \"tutorName\": \"陈老师\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:27:53\", \"notifiedAt\": null, \"studentId\": 174, \"studentName\": null, \"expireTime\": null, \"queuePosition\": 1}]}"
+    },
+    {
+      "name": "s05候补排队序号=1",
+      "pass": true,
+      "detail": "{'id': 83, 'tutorId': 602, 'tutorUserId': 160, 'tutorName': '陈老师', 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'status': 0, 'statusLabel': '等待中', 'createTime': '2026-12-20T17:27:53', 'notifiedAt': None, 'studentId': 174, 'studentName': None, 'expireTime': None, 'queuePosition': 1}"
+    },
+    {
+      "name": "s02我的候补列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 84, \"tutorId\": 602, \"tutorUserId\": 160, \"tutorName\": \"陈老师\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:27:53\", \"notifiedAt\": null, \"studentId\": 171, \"studentName\": null, \"expireTime\": null, \"queuePosition\": 2}]}"
+    },
+    {
+      "name": "s02候补排队序号=2（前面还有1人）",
+      "pass": true,
+      "detail": "{'id': 84, 'tutorId': 602, 'tutorUserId': 160, 'tutorName': '陈老师', 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'status': 0, 'statusLabel': '等待中', 'createTime': '2026-12-20T17:27:53', 'notifiedAt': None, 'studentId': 171, 'studentName': None, 'expireTime': None, 'queuePosition': 2}"
+    },
+    {
+      "name": "老师端候补队列列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 83, \"tutorId\": 602, \"tutorUserId\": 160, \"tutorName\": \"陈老师\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:27:53\", \"notifiedAt\": null, \"studentId\": 174, \"studentName\": \"高同学\", \"expireTime\": null, \"queuePosition\": 1}, {\"id\": 84, \"tutorId\": 602, \"tutorUserId\": 160, \"tutorName\": \"陈老师\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:27:53\", \"notifiedAt\": null, \"studentId\": 171, \"studentName\": \"黄同学\", \"expireTime\": null, \"queuePosition\": 2}]}"
+    },
+    {
+      "name": "老师端能看到候补学生队列",
+      "pass": true,
+      "detail": "[{'id': 83, 'tutorId': 602, 'tutorUserId': 160, 'tutorName': '陈老师', 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'status': 0, 'statusLabel': '等待中', 'createTime': '2026-12-20T17:27:53', 'notifiedAt': None, 'studentId': 174, 'studentName': '高同学', 'expireTime': None, 'queuePosition': 1}, {'id': 84, 'tutorId': 602, 'tutorUserId': 160, 'tutorName': '陈老师', 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'status': 0, 'statusLabel': '等待中', 'cr"
+    },
+    {
+      "name": "学生取消候补w2",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "取消后s02候补列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 84, \"tutorId\": 602, \"tutorUserId\": 160, \"tutorName\": \"陈老师\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"status\": 3, \"statusLabel\": \"已取消\", \"createTime\": \"2026-12-20T17:27:53\", \"notifiedAt\": null, \"studentId\": 171, \"studentName\": null, \"expireTime\": null, \"queuePosition\": null}]}"
+    },
+    {
+      "name": "w2候补已取消或不再排队",
+      "pass": true,
+      "detail": "[{'id': 84, 'tutorId': 602, 'tutorUserId': 160, 'tutorName': '陈老师', 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'status': 3, 'statusLabel': '已取消', 'createTime': '2026-12-20T17:27:53', 'notifiedAt': None, 'studentId': 171, 'studentName': None, 'expireTime': None, 'que"
+    },
+    {
+      "name": "取消o1释放D1 09:00-11:00时段",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "释放后s05候补列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 83, \"tutorId\": 602, \"tutorUserId\": 160, \"tutorName\": \"陈老师\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"status\": 1, \"statusLabel\": \"已通知\", \"createTime\": \"2026-12-20T17:27:53\", \"notifiedAt\": \"2026-12-20T17:27:53\", \"studentId\": 174, \"studentName\": null, \"expireTime\": \"2026-12-20T17:57:53\", \"queuePosition\": 1}]}"
+    },
+    {
+      "name": "释放时段后队首w1变为已通知(status=1)",
+      "pass": true,
+      "detail": "{'id': 83, 'tutorId': 602, 'tutorUserId': 160, 'tutorName': '陈老师', 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'status': 1, 'statusLabel': '已通知', 'createTime': '2026-12-20T17:27:53', 'notifiedAt': '2026-12-20T17:27:53', 'studentId': 174, 'studentName': None, 'expireTime': '2026-12-20T17:57:53', 'queuePosition': 1}"
+    },
+    {
+      "name": "候补通知转正：s05下单D1 09:00-11:00",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1574}"
+    },
+    {
+      "name": "候补转正订单创建成功",
+      "pass": true,
+      "detail": "1574"
+    },
+    {
+      "name": "转正后s05候补状态",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 83, \"tutorId\": 602, \"tutorUserId\": 160, \"tutorName\": \"陈老师\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"status\": 2, \"statusLabel\": \"已转化\", \"createTime\": \"2026-12-20T17:27:53\", \"notifiedAt\": \"2026-12-20T17:27:53\", \"studentId\": 174, \"studentName\": null, \"expireTime\": \"2026-12-20T17:57:53\", \"queuePosition\": null}]}"
+    },
+    {
+      "name": "候补w1已转化(status=2)",
+      "pass": true,
+      "detail": "{'id': 83, 'tutorId': 602, 'tutorUserId': 160, 'tutorName': '陈老师', 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'status': 2, 'statusLabel': '已转化', 'createTime': '2026-12-20T17:27:53', 'notifiedAt': '2026-12-20T17:27:53', 'studentId': 174, 'studentName': None, 'expireTime': '2026-12-20T17:57:53', 'queuePosition': None}"
+    },
+    {
+      "name": "已占满时段再次预约被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"该时段已被预约，请选择其他时段\", \"data\": null}"
+    },
+    {
+      "name": "学生订单列表(分页)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 3, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 1570, \"orderNo\": \"20261220172752951063\", \"studentId\": 170, \"studentName\": \"林同学\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"subjectId\": 2, \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"totalPrice\": 180.0, \"status\": 4, \"statusName\": \"已取消\", \"createTime\": \"2026-12-20T17:27:53\", \"remindCount\": 0, \"lastRemindTime\": null, \"cancelReason\": \"student\", \"cancelReasonLabel\": \"学生取消\", \"cancelNote\": null, \"rejectReason\": null, \"rescheduleId\": null, \"rescheduleStatus\": null, \"rescheduleStatusLabel\": null, \"rescheduleOldDate\": null, \"rescheduleOldSlot\": null, \"rescheduleNewDate\": null, \"rescheduleNewSlot\": null, \"rescheduleApplyTime\": null, \"rescheduleHandleTime\": null, \"rescheduleRejectReason\": null}, {\"id\": 1569, \"orderNo\": \"20261220172752933980\", \"studentId\": 170, \"studentName\":"
+    },
+    {
+      "name": "学生订单列表分页结构正确",
+      "pass": true,
+      "detail": "{'total': 3, 'page': 1, 'size': 50, 'records': [{'id': 1570, 'orderNo': '20261220172752951063', 'studentId': 170, 'studentName': '林同学', 'tutorId': 160, 'tutorName': '陈老师', 'subjectId': 2, 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'totalPrice': 180.0, 'status': 4, '"
+    },
+    {
+      "name": "老师拒绝o2",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "o2拒绝后DB状态已拒绝(status=5)",
+      "pass": true,
+      "detail": "{'status': 5}"
+    },
+    {
+      "name": "老师同意o4",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师同意o3",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生s03申请调课o3->D2 09:00-11:00",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师订单列表含调课申请",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 7, \"page\": 1, \"size\": 100, \"records\": [{\"id\": 1574, \"orderNo\": \"20261220172754194990\", \"studentId\": 174, \"studentName\": \"高同学\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"subjectId\": 2, \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"totalPrice\": 180.0, \"status\": 0, \"statusName\": \"待确认\", \"createTime\": \"2026-12-20T17:27:54\", \"remindCount\": 0, \"lastRemindTime\": null, \"cancelReason\": null, \"cancelReasonLabel\": null, \"cancelNote\": null, \"rejectReason\": null, \"rescheduleId\": null, \"rescheduleStatus\": null, \"rescheduleStatusLabel\": null, \"rescheduleOldDate\": null, \"rescheduleOldSlot\": null, \"rescheduleNewDate\": null, \"rescheduleNewSlot\": null, \"rescheduleApplyTime\": null, \"rescheduleHandleTime\": null, \"rescheduleRejectReason\": null}, {\"id\": 1573, \"orderNo\": \"20261220172752263605\", \"studentId\": 173, \"studentName\": \"朱同学\""
+    },
+    {
+      "name": "老师订单列表o3含待处理调课标识与新旧时间",
+      "pass": true,
+      "detail": "{'id': 1572, 'orderNo': '20261220172752412330', 'studentId': 172, 'studentName': '徐同学', 'tutorId': 160, 'tutorName': '陈老师', 'subjectId': 2, 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '16:00-18:00', 'totalPrice': 180.0, 'status': 1, 'statusName': '已预约', 'createTime': '2026-12-20T17:27:53', 'remindCount': 0, 'lastRemindTime': None, 'cancelReason': None, 'cancelReasonLabel': None, 'cancelNote': None, 'rejectReason': None, 'rescheduleId': 55, 'rescheduleStatus': 0, 'rescheduleStatusLabel': '待处理', 'rescheduleOldDate': '2026-12-21', 'rescheduleOldSlot': '16:00-18:00', 'rescheduleN"
+    },
+    {
+      "name": "学生s03订单列表含调课申请",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 1, \"page\": 1, \"size\": 100, \"records\": [{\"id\": 1572, \"orderNo\": \"20261220172752412330\", \"studentId\": 172, \"studentName\": \"徐同学\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"subjectId\": 2, \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"16:00-18:00\", \"totalPrice\": 180.0, \"status\": 1, \"statusName\": \"已预约\", \"createTime\": \"2026-12-20T17:27:53\", \"remindCount\": 0, \"lastRemindTime\": null, \"cancelReason\": null, \"cancelReasonLabel\": null, \"cancelNote\": null, \"rejectReason\": null, \"rescheduleId\": 55, \"rescheduleStatus\": 0, \"rescheduleStatusLabel\": \"待处理\", \"rescheduleOldDate\": \"2026-12-21\", \"rescheduleOldSlot\": \"16:00-18:00\", \"rescheduleNewDate\": \"2026-12-22\", \"rescheduleNewSlot\": \"09:00-11:00\", \"rescheduleApplyTime\": \"2026-12-20T17:27:54\", \"rescheduleHandleTime\": null, \"rescheduleRejectReason\": null}]}}"
+    },
+    {
+      "name": "学生订单列表o3含待处理调课标识",
+      "pass": true,
+      "detail": "{'id': 1572, 'orderNo': '20261220172752412330', 'studentId': 172, 'studentName': '徐同学', 'tutorId': 160, 'tutorName': '陈老师', 'subjectId': 2, 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '16:00-18:00', 'totalPrice': 180.0, 'status': 1, 'statusName': '已预约', 'createTime': '2026-12-20T17:27:53', 'remindCount': 0, 'lastRemindTime': None, 'cancelReason': None, 'cancelReasonLabel': None, 'cancelNote': None, 'rejectReason': None, 'rescheduleId': 55, 'rescheduleStatus': 0, 'rescheduleStat"
+    },
+    {
+      "name": "调课冲突：s03改到已被占用的D1 19:00-21:00被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"新时段已被其他预约占用，请选择其他时间\", \"data\": null}"
+    },
+    {
+      "name": "老师同意o3调课",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "调课同意后订单日期时段变为D2 09:00-11:00",
+      "pass": true,
+      "detail": "{'status': 1, 'appoint_date': datetime.date(2026, 12, 22), 'time_slot': '09:00-11:00'}"
+    },
+    {
+      "name": "构造调课拒绝订单o5",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1575}"
+    },
+    {
+      "name": "郑老师同意o5",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "s03申请调课o5->D2 16:00-18:00",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "郑老师拒绝o5调课",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "调课被拒后原时间不变",
+      "pass": true,
+      "detail": "{'appoint_date': datetime.date(2026, 12, 22), 'time_slot': '13:00-15:00'}"
+    },
+    {
+      "name": "调课申请记录状态为已拒绝(2)",
+      "pass": true,
+      "detail": "{'status': 2}"
+    },
+    {
+      "name": "已确认订单学生不能自助取消(仅待确认可取消)",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅待确认状态可取消\", \"data\": null}"
+    },
+    {
+      "name": "老师开始授课o4",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师开始授课o3",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生s03完成o3",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生s04完成o4",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师同意w1转正订单",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师开始w1转正订单",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生s05完成w1转正订单",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "三笔订单已完成",
+      "pass": true,
+      "detail": "[{'id': 1572, 'status': 3}, {'id': 1573, 'status': 3}, {'id': 1574, 'status': 3}]"
+    },
+    {
+      "name": "构造进行中订单用于下架验证",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1576}"
+    },
+    {
+      "name": "老师有进行中订单时仍可下架(不硬拦)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "下架后tutor.status=2",
+      "pass": true,
+      "detail": "{'status': 2}"
+    },
+    {
+      "name": "老师重新上架",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "重新上架后tutor.status恢复为1",
+      "pass": true,
+      "detail": "{'status': 1}"
+    },
+    {
+      "name": "取消进行中订单清理",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师确认不存在订单返回错误",
+      "pass": true,
+      "detail": "http=404 body={\"code\": 404, \"message\": \"订单不存在\", \"data\": null}"
+    },
+    {
+      "name": "未完成/不存在订单提交报告被拒",
+      "pass": true,
+      "detail": "http=404 body={\"code\": 404, \"message\": \"订单不存在\", \"data\": null}"
+    },
+    {
+      "name": "老师为已完成订单提交学习报告",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生查看学习报告",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 13, \"orderId\": 1574, \"teacherId\": 160, \"studentId\": 174, \"content\": \"第一版学习报告：函数与方程掌握良好。\", \"createTime\": \"2026-12-20T17:27:55\", \"updateTime\": \"2026-12-20T17:27:55\"}}"
+    },
+    {
+      "name": "学生能看到完整报告内容",
+      "pass": true,
+      "detail": "{'id': 13, 'orderId': 1574, 'teacherId': 160, 'studentId': 174, 'content': '第一版学习报告：函数与方程掌握良好。', 'createTime': '2026-12-20T17:27:55', 'updateTime': '2026-12-20T17:27:55'}"
+    },
+    {
+      "name": "老师回填修改学习报告(覆盖更新)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生再次查看学习报告为最新内容",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 13, \"orderId\": 1574, \"teacherId\": 160, \"studentId\": 174, \"content\": \"第二版学习报告：补充错题订正与下次计划。\", \"createTime\": \"2026-12-20T17:27:55\", \"updateTime\": \"2026-12-20T17:27:55\"}}"
+    },
+    {
+      "name": "其他学生越权查看学习报告被拒",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权查看该学习报告\", \"data\": null}"
+    },
+    {
+      "name": "管理员查看全平台订单学习报告",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 13, \"orderId\": 1574, \"teacherId\": 160, \"studentId\": 174, \"content\": \"第二版学习报告：补充错题订正与下次计划。\", \"createTime\": \"2026-12-20T17:27:55\", \"updateTime\": \"2026-12-20T17:27:55\"}}"
+    },
+    {
+      "name": "管理员可看报告",
+      "pass": true,
+      "detail": "{'id': 13, 'orderId': 1574, 'teacherId': 160, 'studentId': 174, 'content': '第二版学习报告：补充错题订正与下次计划。', 'createTime': '2026-12-20T17:27:55', 'updateTime': '2026-12-20T17:27:55'}"
+    },
+    {
+      "name": "学生提交评价",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "重复评价被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"该订单已评价，请勿重复提交\", \"data\": null}"
+    },
+    {
+      "name": "按老师查评价列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 1, \"page\": 1, \"size\": 10, \"records\": [{\"id\": 17, \"orderId\": 1574, \"studentId\": 174, \"studentName\": \"高同学\", \"score\": 5, \"content\": \"讲得很清楚，收获很大\", \"reply\": null, \"createTime\": \"2026-12-20T17:27:55\"}]}}"
+    },
+    {
+      "name": "评价列表包含新评价",
+      "pass": true,
+      "detail": "{'total': 1, 'page': 1, 'size': 10, 'records': [{'id': 17, 'orderId': 1574, 'studentId': 174, 'studentName': '高同学', 'score': 5, 'content': '讲得很清楚，收获很大', 'reply': None, 'createTime': '2026-12-20T17:27:55'}]}"
+    },
+    {
+      "name": "学生已评价订单ID列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [1574]}"
+    },
+    {
+      "name": "已评价订单ID包含该订单",
+      "pass": true,
+      "detail": "[1574]"
+    },
+    {
+      "name": "老师回复评价",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "其他老师回复评价被拒绝",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权回复该评价\", \"data\": null}"
+    },
+    {
+      "name": "老师数据看板默认",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"totalIncome\": 0, \"totalOrders\": 0, \"completedOrders\": 0, \"pendingOrders\": 0, \"incomeTrend\": [{\"month\": \"2026-07\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-08\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-09\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-10\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12\", \"orderCount\": 0, \"totalIncome\": 0}], \"subjectIncome\": [], \"statusDistribution\": [{\"status\": 0, \"statusName\": \"待确认\", \"count\": 0}, {\"status\": 1, \"statusName\": \"已预约\", \"count\": 0}, {\"status\": 2, \"statusName\": \"授课中\", \"count\": 0}, {\"status\": 3, \"statusName\": \"已完成\", \"count\": 0}, {\"status\": 4, \"statusName\": \"已取消\", \"count\": 0}, {\"status\": 5, \"statusName\": \"已拒绝\", \"count\": 0}], \"startDate\": \"2026-07-01\", \"endDate\": \"2026-12-20\", \"range\": null}}"
+    },
+    {
+      "name": "老师数据看板时间段 1m",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"totalIncome\": 0, \"totalOrders\": 0, \"completedOrders\": 0, \"pendingOrders\": 0, \"incomeTrend\": [{\"month\": \"2026-11-21\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-22\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-23\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-24\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-25\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-26\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-27\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-28\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-29\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-30\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-01\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-02\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-03\", \"orderCount\": 0, "
+    },
+    {
+      "name": "老师数据看板时间段 3m",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"totalIncome\": 0, \"totalOrders\": 0, \"completedOrders\": 0, \"pendingOrders\": 0, \"incomeTrend\": [{\"month\": \"2026-09\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-10\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12\", \"orderCount\": 0, \"totalIncome\": 0}], \"subjectIncome\": [], \"statusDistribution\": [{\"status\": 0, \"statusName\": \"待确认\", \"count\": 0}, {\"status\": 1, \"statusName\": \"已预约\", \"count\": 0}, {\"status\": 2, \"statusName\": \"授课中\", \"count\": 0}, {\"status\": 3, \"statusName\": \"已完成\", \"count\": 0}, {\"status\": 4, \"statusName\": \"已取消\", \"count\": 0}, {\"status\": 5, \"statusName\": \"已拒绝\", \"count\": 0}], \"startDate\": \"2026-09-21\", \"endDate\": \"2026-12-20\", \"range\": \"3m\"}}"
+    },
+    {
+      "name": "老师数据看板时间段 1y",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"totalIncome\": 0, \"totalOrders\": 0, \"completedOrders\": 0, \"pendingOrders\": 0, \"incomeTrend\": [{\"month\": \"2025-12\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-01\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-02\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-03\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-04\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-05\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-06\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-07\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-08\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-09\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-10\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12\", \"orderCount\": 0, \"totalIncome\": 0}], \"subjectIncome\": []"
+    },
+    {
+      "name": "老师数据看板自定义日期",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"totalIncome\": 0, \"totalOrders\": 0, \"completedOrders\": 0, \"pendingOrders\": 0, \"incomeTrend\": [{\"month\": \"2026-12-01\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-02\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-03\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-04\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-05\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-06\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-07\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-08\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-09\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-10\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-11\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-12\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-13\", \"orderCount\": 0, "
+    },
+    {
+      "name": "老师按月收入统计",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"month\": \"2026-12\", \"orderCount\": 3, \"totalIncome\": 540.0}}"
+    },
+    {
+      "name": "老师收入统计有已完成订单金额",
+      "pass": true,
+      "detail": "{'month': '2026-12', 'orderCount': 3, 'totalIncome': 540.0}"
+    },
+    {
+      "name": "老师收入趋势默认",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"month\": \"2026-07\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-08\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-09\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-10\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12\", \"orderCount\": 0, \"totalIncome\": 0}]}"
+    },
+    {
+      "name": "老师收入趋势range=1m",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"month\": \"2026-11-21\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-22\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-23\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-24\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-25\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-26\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-27\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-28\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-29\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11-30\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-01\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-02\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-03\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12-04\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026"
+    },
+    {
+      "name": "老师收入趋势自定义日期",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"month\": \"2026-01\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-02\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-03\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-04\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-05\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-06\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-07\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-08\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-09\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-10\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-11\", \"orderCount\": 0, \"totalIncome\": 0}, {\"month\": \"2026-12\", \"orderCount\": 0, \"totalIncome\": 0}]}"
+    },
+    {
+      "name": "老师我的学生列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"studentId\": 172, \"studentName\": \"徐同学\", \"orderCount\": 1, \"finishedCount\": 1, \"waitingCount\": 0, \"lastDate\": \"2026-12-22\"}, {\"studentId\": 173, \"studentName\": \"朱同学\", \"orderCount\": 1, \"finishedCount\": 1, \"waitingCount\": 0, \"lastDate\": \"2026-12-21\"}, {\"studentId\": 174, \"studentName\": \"高同学\", \"orderCount\": 1, \"finishedCount\": 1, \"waitingCount\": 0, \"lastDate\": \"2026-12-21\"}]}"
+    },
+    {
+      "name": "我的学生列表含新学生",
+      "pass": true,
+      "detail": "[{'studentId': 172, 'studentName': '徐同学', 'orderCount': 1, 'finishedCount': 1, 'waitingCount': 0, 'lastDate': '2026-12-22'}, {'studentId': 173, 'studentName': '朱同学', 'orderCount': 1, 'finishedCount': 1, 'waitingCount': 0, 'lastDate': '2026-12-21'}, {'studentId': 174, 'studentName': '高同学', 'orderCount': 1, 'finishedCount': 1, 'waitingCount': 0, 'lastDate': '2026-12-21'}]"
+    },
+    {
+      "name": "老师查看单个学生详情统计",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"studentId\": 172, \"studentName\": \"徐同学\", \"orderCount\": 1, \"finishedCount\": 1, \"waitingCount\": 0, \"lastDate\": \"2026-12-22\"}}"
+    },
+    {
+      "name": "学生详情字段齐全",
+      "pass": true,
+      "detail": "{'studentId': 172, 'studentName': '徐同学', 'orderCount': 1, 'finishedCount': 1, 'waitingCount': 0, 'lastDate': '2026-12-22'}"
+    },
+    {
+      "name": "课时账单月份 2026-12",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"month\": \"2026-12\", \"finishedCount\": 3, \"finishedMinutes\": 360, \"totalAmount\": 540.0, \"pendingCount\": 0, \"items\": [{\"orderId\": 1570, \"orderNo\": \"20261220172752951063\", \"studentName\": \"林**\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"durationMinutes\": 120, \"unitPrice\": 180.0, \"amount\": 180.0, \"status\": 4, \"statusName\": \"已取消\"}, {\"orderId\": 1574, \"orderNo\": \"20261220172754194990\", \"studentName\": \"高**\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"durationMinutes\": 120, \"unitPrice\": 180.0, \"amount\": 180.0, \"status\": 3, \"statusName\": \"已完成\"}, {\"orderId\": 1571, \"orderNo\": \"20261220172752407557\", \"studentName\": \"黄**\", \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"13:00-15:00\", \"durationMinutes\": 120, \"unitPrice\": 180.0, \"amount\": 180.0, \"status\": 5, \"statusName\": \"已拒绝"
+    },
+    {
+      "name": "课时账单2026-12按订单去重且完成/待结算汇总一致",
+      "pass": true,
+      "detail": "unique_ids=[1570, 1574, 1571, 1573, 1572, 1576, 1569] finished=3(done=3) pending=0(pend=0)"
+    },
+    {
+      "name": "课时账单月份 2025-12",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"month\": \"2025-12\", \"finishedCount\": 0, \"finishedMinutes\": 0, \"totalAmount\": 0, \"pendingCount\": 0, \"items\": []}}"
+    },
+    {
+      "name": "课时账单2025-12按订单去重且完成/待结算汇总一致",
+      "pass": true,
+      "detail": "unique_ids=[] finished=0(done=0) pending=0(pend=0)"
+    },
+    {
+      "name": "课时账单导出接口成功",
+      "pass": true,
+      "detail": "http=200 len=528"
+    },
+    {
+      "name": "老师获取自己的家教信息",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 5.0, \"evaluateCount\": 1, \"finishedOrderCount\": 3, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": 0, \"createTime\": \"2026-12-20T16:39:27\"}}"
+    },
+    {
+      "name": "老师mine返回原记录id=602",
+      "pass": true,
+      "detail": "{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 5.0, 'evaluateCount': 1, 'finishedOrderCount': 3, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLeve"
+    },
+    {
+      "name": "老师编辑家教信息",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "编辑后老师账号仍只有1条家教信息",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "name": "编辑后老师mine为新价格",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 181.0, \"rating\": 5.0, \"evaluateCount\": 1, \"finishedOrderCount\": 3, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。（编辑更新测试）\", \"status\": 0, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": 0, \"createTime\": \"2026-12-20T16:39:27\"}}"
+    },
+    {
+      "name": "编辑后mine价格181且进入待审核(status=0)",
+      "pass": true,
+      "detail": "{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 181.0, 'rating': 5.0, 'evaluateCount': 1, 'finishedOrderCount': 3, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。（编辑更新测试）', 'status': 0, 'school': '苏州大学', 'major': '数学', 'g"
+    },
+    {
+      "name": "管理员待审核家教列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"username\": \"tutor_t01\", \"avatar\": null, \"phone\": \"139****0101\", \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"gradeLevel\": \"大三\", \"price\": 181.0, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。（编辑更新测试）\", \"city\": \"苏州\", \"school\": \"苏州大学\", \"major\": \"数学\", \"status\": 0, \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"createTime\": \"2026-12-20T16:39:27\", \"updateTime\": null}, {\"id\": 2, \"userId\": 3, \"tutorName\": \"李老师\", \"username\": \"tutor02\", \"avatar\": \"/api/users/avatar/3/75f2a5fb82ff475090e46bafe5e2fb23.png\", \"phone\": \"138****0003\", \"subjectId\": 6, \"subjectName\": \"编程\", \"grade\": \"大学/高中\", \"gradeLevel\": \"大三\", \"price\": 151.0, \"introduce\": \"计算机系在读，Python/Java 入门辅导。（手测待审核数据）\", \"city\": \"苏州\", \"school\": \"苏州大学\", \"major\": \"计算机科学与技术\", \"status\": 0, \"certStatus\": 2, \"certTime\": \"2026-12"
+    },
+    {
+      "name": "管理员待审核列表含陈老师完整信息",
+      "pass": true,
+      "detail": "{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'username': 'tutor_t01', 'avatar': None, 'phone': '139****0101', 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'gradeLevel': '大三', 'price': 181.0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。（编辑更新测试）', 'city': '苏州', 'school': '苏州大学', 'major': '数学', 'status': 0, 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'create"
+    },
+    {
+      "name": "管理员审核通过陈老师编辑后信息",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "审核通过后老师信息恢复上架",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 181.0, \"rating\": 5.0, \"evaluateCount\": 1, \"finishedOrderCount\": 3, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。（编辑更新测试）\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": 0, \"createTime\": \"2026-12-20T16:39:27\"}}"
+    },
+    {
+      "name": "审核通过后status=1且价格181",
+      "pass": true,
+      "detail": "{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 181.0, 'rating': 5.0, 'evaluateCount': 1, 'finishedOrderCount': 3, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。（编辑更新测试）', 'status': 1, 'school': '苏州大学', 'major': '数学', 'g"
+    },
+    {
+      "name": "学生s01发私信给陈老师",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生会话列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"otherId\": 160, \"otherName\": \"陈老师\", \"lastContent\": \"你好\", \"lastTime\": \"2026-12-20T17:27:56\", \"unread\": 0}]}"
+    },
+    {
+      "name": "学生会话列表含陈老师",
+      "pass": true,
+      "detail": "[{'otherId': 160, 'otherName': '陈老师', 'lastContent': '你好', 'lastTime': '2026-12-20T17:27:56', 'unread': 0}]"
+    },
+    {
+      "name": "老师会话列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"otherId\": 170, \"otherName\": \"林同学\", \"lastContent\": \"你好\", \"lastTime\": \"2026-12-20T17:27:56\", \"unread\": 1}]}"
+    },
+    {
+      "name": "老师会话列表含林同学",
+      "pass": true,
+      "detail": "[{'otherId': 170, 'otherName': '林同学', 'lastContent': '你好', 'lastTime': '2026-12-20T17:27:56', 'unread': 1}]"
+    },
+    {
+      "name": "老师查看与林同学会话",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2881, \"fromId\": 170, \"toId\": 160, \"type\": 4, \"content\": \"你好\", \"isRead\": 0, \"createTime\": \"2026-12-20T17:27:56\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}]}"
+    },
+    {
+      "name": "老师回复私信",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师会话包含双方消息",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2881, \"fromId\": 170, \"toId\": 160, \"type\": 4, \"content\": \"你好\", \"isRead\": 1, \"createTime\": \"2026-12-20T17:27:56\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}, {\"id\": 2882, \"fromId\": 160, \"toId\": 170, \"type\": 4, \"content\": \"你好，请问想咨询哪门课？\", \"isRead\": 0, \"createTime\": \"2026-12-20T17:27:56\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}]}"
+    },
+    {
+      "name": "私信会话至少2条",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "撤回自己发出的私信",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生端查看会话消息",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2881, \"fromId\": 170, \"toId\": 160, \"type\": 4, \"content\": \"你好\", \"isRead\": 1, \"createTime\": \"2026-12-20T17:27:56\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}, {\"id\": 2882, \"fromId\": 160, \"toId\": 170, \"type\": 4, \"content\": \"消息已撤回\", \"isRead\": 0, \"createTime\": \"2026-12-20T17:27:56\", \"recalled\": 1, \"recalledTime\": \"2026-12-20T17:27:56\", \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}]}"
+    },
+    {
+      "name": "撤回后双方消息标记为已撤回/已消失",
+      "pass": true,
+      "detail": "{'id': 2882, 'fromId': 160, 'toId': 170, 'type': 4, 'content': '消息已撤回', 'isRead': 0, 'createTime': '2026-12-20T17:27:56', 'recalled': 1, 'recalledTime': '2026-12-20T17:27:56', 'deletedFrom': 0, 'deletedTo': 0, 'relatedOrderNo': None}"
+    },
+    {
+      "name": "无关老师越权撤回学生消息被拒绝",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"只能撤回自己发送的消息\", \"data\": null}"
+    },
+    {
+      "name": "无关老师越权删除学生消息被拒绝",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权删除该消息\", \"data\": null}"
+    },
+    {
+      "name": "学生消息列表(含通知)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": []}"
+    },
+    {
+      "name": "消息列表返回数组",
+      "pass": true,
+      "detail": "list"
+    },
+    {
+      "name": "未读数统计",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"noticeUnread\": 0, \"privateUnread\": 0, \"total\": 0}}"
+    },
+    {
+      "name": "未读数返回对象",
+      "pass": true,
+      "detail": "{'noticeUnread': 0, 'privateUnread': 0, 'total': 0}"
+    },
+    {
+      "name": "管理员给学生发消息生成未读",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "重新读取学生消息",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": []}"
+    },
+    {
+      "name": "公开管理员联系方式接口",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"adminId\": 1, \"adminName\": \"平台管理员\", \"email\": \"jiajiao-admin@example.com\", \"phone\": \"13800000001\", \"qq\": \"123456789\", \"wechat\": \"tutor_platform_admin\", \"tip\": \"当前不支持自助短信找回密码，请联系管理员重置密码\"}}"
+    },
+    {
+      "name": "管理员联系方式非空",
+      "pass": true,
+      "detail": "{'adminId': 1, 'adminName': '平台管理员', 'email': 'jiajiao-admin@example.com', 'phone': '13800000001', 'qq': '123456789', 'wechat': 'tutor_platform_admin', 'tip': '当前不支持自助短信找回密码，请联系管理员重置密码'}"
+    },
+    {
+      "name": "管理员发布公告",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 38}"
+    },
+    {
+      "name": "公告创建返回ID",
+      "pass": true,
+      "detail": "38"
+    },
+    {
+      "name": "管理员将公告置为发布状态",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生查看未读公告数",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 4}"
+    },
+    {
+      "name": "未读公告数≥1",
+      "pass": true,
+      "detail": "4"
+    },
+    {
+      "name": "学生分页查看公告列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 4, \"page\": 1, \"size\": 20, \"records\": [{\"id\": 38, \"title\": \"扩展回归测试公告_1797758876\", \"content\": \"这是一条回归测试公告内容\", \"status\": 1, \"pinned\": 1, \"createBy\": 175, \"createTime\": \"2026-12-20T17:27:57\", \"updateTime\": \"2026-12-20T17:27:57\", \"isRead\": false}, {\"id\": 15, \"title\": \"123\", \"content\": \"456\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:50:10\", \"updateTime\": \"2026-12-19T21:50:12\", \"isRead\": false}, {\"id\": 14, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:16:45\", \"updateTime\": \"2026-12-19T21:16:45\", \"isRead\": false}, {\"id\": 13, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T20:59:55\", \"updateTime\": \"2026-12-19T20:59:55\", \"isRead\": f"
+    },
+    {
+      "name": "公告列表包含新公告",
+      "pass": true,
+      "detail": "{'id': 38, 'title': '扩展回归测试公告_1797758876', 'content': '这是一条回归测试公告内容', 'status': 1, 'pinned': 1, 'createBy': 175, 'createTime': '2026-12-20T17:27:57', 'updateTime': '2026-12-20T17:27:57', 'isRead': False}"
+    },
+    {
+      "name": "查看公告详情",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 38, \"title\": \"扩展回归测试公告_1797758876\", \"content\": \"这是一条回归测试公告内容\", \"status\": 1, \"pinned\": 1, \"createBy\": 175, \"createTime\": \"2026-12-20T17:27:57\", \"updateTime\": \"2026-12-20T17:27:57\", \"isRead\": false}}"
+    },
+    {
+      "name": "公告详情内容正确",
+      "pass": true,
+      "detail": "{'id': 38, 'title': '扩展回归测试公告_1797758876', 'content': '这是一条回归测试公告内容', 'status': 1, 'pinned': 1, 'createBy': 175, 'createTime': '2026-12-20T17:27:57', 'updateTime': '2026-12-20T17:27:57', 'isRead': False}"
+    },
+    {
+      "name": "标记单条公告已读",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "全部公告标记已读",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "全部已读后公告未读数",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 0}"
+    },
+    {
+      "name": "全部已读后未读数为0",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "管理员公告列表可见新公告",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 4, \"page\": 1, \"size\": 20, \"records\": [{\"id\": 38, \"title\": \"扩展回归测试公告_1797758876\", \"content\": \"这是一条回归测试公告内容\", \"status\": 1, \"pinned\": 1, \"createBy\": 175, \"createTime\": \"2026-12-20T17:27:57\", \"updateTime\": \"2026-12-20T17:27:57\", \"isRead\": null}, {\"id\": 15, \"title\": \"123\", \"content\": \"456\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:50:10\", \"updateTime\": \"2026-12-19T21:50:12\", \"isRead\": null}, {\"id\": 14, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:16:45\", \"updateTime\": \"2026-12-19T21:16:45\", \"isRead\": null}, {\"id\": 13, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T20:59:55\", \"updateTime\": \"2026-12-19T20:59:55\", \"isRead\": null"
+    },
+    {
+      "name": "管理员公告编辑",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员公告下架",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员公告上架",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员公告删除",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "上传投诉证据(≤5MB)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": \"/api/complaints/evidence/170/9e22ec768c6942ae9e030a1523092f3e.png\"}"
+    },
+    {
+      "name": "证据上传返回路径",
+      "pass": true,
+      "detail": "/api/complaints/evidence/170/9e22ec768c6942ae9e030a1523092f3e.png"
+    },
+    {
+      "name": "学生提交投诉(含证据)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 48}"
+    },
+    {
+      "name": "学生投诉列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 48, \"complainantId\": 170, \"complainantName\": \"林**\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"orderId\": 1570, \"orderNo\": \"20261220172752951063\", \"type\": 1, \"typeLabel\": \"爽约\", \"content\": \"回归测试投诉：老师迟到\", \"evidenceUrl\": \"/api/complaints/evidence/170/9e22ec768c6942ae9e030a1523092f3e.png\", \"status\": 0, \"statusLabel\": \"待处理\", \"handlerId\": null, \"handleNote\": null, \"handlerTime\": null, \"deductScore\": 0, \"createTime\": \"2026-12-20T17:27:57\"}]}"
+    },
+    {
+      "name": "投诉列表包含新投诉",
+      "pass": true,
+      "detail": "[{'id': 48, 'complainantId': 170, 'complainantName': '林**', 'tutorId': 160, 'tutorName': '陈老师', 'orderId': 1570, 'orderNo': '20261220172752951063', 'type': 1, 'typeLabel': '爽约', 'content': '回归测试投诉：老师迟到', 'evidenceUrl': '/api/complaints/evidence/170/9e22ec768c6942ae9e030a1523092f3e.png', 'status': 0, 'statusLabel': '待处理', 'handlerId': None, 'handleNote': None, 'handlerTime': None, 'deductScore': 0,"
+    },
+    {
+      "name": "管理员驳回投诉不填说明被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"驳回投诉需填写处理说明\", \"data\": null}"
+    },
+    {
+      "name": "管理员处理投诉成立(扣10分)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "投诉成立扣减信用分到90并生成违规",
+      "pass": true,
+      "detail": "{'credit_score': 90, 'violation_count': 1}"
+    },
+    {
+      "name": "管理员违规记录列表按老师筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 46, \"tutorId\": 160, \"tutorName\": \"陈老师\", \"type\": 1, \"typeLabel\": \"投诉成立\", \"refType\": \"complaint\", \"refId\": 48, \"deduct\": 10, \"reason\": \"爽约：回归测试投诉：老师迟到\", \"operatorId\": 175, \"operatorName\": \"测试管理员\", \"status\": 1, \"createTime\": \"2026-12-20T17:27:57\"}]}"
+    },
+    {
+      "name": "违规列表有新生成的生效违规",
+      "pass": true,
+      "detail": "[{'id': 46, 'tutorId': 160, 'tutorName': '陈老师', 'type': 1, 'typeLabel': '投诉成立', 'refType': 'complaint', 'refId': 48, 'deduct': 10, 'reason': '爽约：回归测试投诉：老师迟到', 'operatorId': 175, 'operatorName': '测试管理员', 'status': 1, 'createTime': '2026-12-20T17:27:57'}]"
+    },
+    {
+      "name": "管理员撤销违规记录(回补信用分)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "撤销违规后信用分恢复100且违规数归零",
+      "pass": true,
+      "detail": "{'credit_score': 100, 'violation_count': 0}"
+    },
+    {
+      "name": "s02消息列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2861, \"fromId\": 160, \"toId\": 171, \"type\": 2, \"content\": \"很抱歉，您的预约被老师拒绝，订单号：20261220172752407557，拒绝原因：测试拒绝\", \"isRead\": 0, \"createTime\": \"2026-12-20T17:27:54\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": \"20261220172752407557\"}]}"
+    },
+    {
+      "name": "s02全部消息标记已读",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "s02删除已读通知",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "构造待介入订单(学生s01与冯老师D3 16:00-18:00)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1577}"
+    },
+    {
+      "name": "管理员待介入订单列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 1577, \"orderNo\": \"20261220172757167583\", \"studentId\": 170, \"studentName\": \"林同学\", \"tutorId\": 167, \"tutorName\": \"冯老师\", \"subjectId\": 3, \"subjectName\": \"英语\", \"appointDate\": \"2026-12-23\", \"timeSlot\": \"16:00-18:00\", \"totalPrice\": 170.0, \"status\": 0, \"statusName\": \"待确认\", \"createTime\": \"2026-12-20T10:27:57\", \"remindCount\": 0, \"lastRemindTime\": null, \"cancelReason\": null, \"cancelReasonLabel\": null, \"cancelNote\": null, \"rejectReason\": null, \"rescheduleId\": null, \"rescheduleStatus\": null, \"rescheduleStatusLabel\": null, \"rescheduleOldDate\": null, \"rescheduleOldSlot\": null, \"rescheduleNewDate\": null, \"rescheduleNewSlot\": null, \"rescheduleApplyTime\": null, \"rescheduleHandleTime\": null, \"rescheduleRejectReason\": null}]}"
+    },
+    {
+      "name": "待介入列表含超时未确认订单",
+      "pass": true,
+      "detail": "[{'id': 1577, 'orderNo': '20261220172757167583', 'studentId': 170, 'studentName': '林同学', 'tutorId': 167, 'tutorName': '冯老师', 'subjectId': 3, 'subjectName': '英语', 'appointDate': '2026-12-23', 'timeSlot': '16:00-18:00', 'totalPrice': 170.0, 'status': 0, 'statusName': '待确认', 'createTime': '2026-12-20T10:27:57', 'remindCount': 0, 'lastRemindTime': None, 'cancelReason': None, 'cancelReasonLabel': None,"
+    },
+    {
+      "name": "管理员催单提醒老师",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员记违规处理待介入订单",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员代取消超时订单",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "超时订单已取消",
+      "pass": true,
+      "detail": "{'status': 4}"
+    },
+    {
+      "name": "管理员平台级统计",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"userCount\": 22, \"studentCount\": 8, \"teacherCount\": 12, \"adminCount\": 2, \"todayNewUsers\": 17, \"tutorCount\": 12, \"onlineTutorCount\": 11, \"pendingTutorCount\": 1, \"orderCount\": 32, \"finishedOrderCount\": 10, \"pendingOrderCount\": 0, \"pendingInterventionCount\": 0, \"cancelledOrderCount\": 17, \"totalIncome\": 1760.0, \"statusDistribution\": [{\"status\": 0, \"name\": \"待确认\", \"count\": 0}, {\"status\": 1, \"name\": \"已预约\", \"count\": 5}, {\"status\": 2, \"name\": \"授课中\", \"count\": 0}, {\"status\": 3, \"name\": \"已完成\", \"count\": 10}, {\"status\": 4, \"name\": \"已取消\", \"count\": 15}, {\"status\": 5, \"name\": \"已拒绝\", \"count\": 2}], \"pendingComplaints\": 0, \"violationCount\": 4, \"trend\": [{\"date\": \"2026-11-21\", \"orders\": 0, \"users\": 0}, {\"date\": \"2026-11-22\", \"orders\": 0, \"users\": 0}, {\"date\": \"2026-11-23\", \"orders\": 0, \"users\": 0}, {\"date\": \"2026-11-24\", \"orders\": 0, \"users\": 0}, {\"date\": \"2026-11"
+    },
+    {
+      "name": "统计用户数与库一致",
+      "pass": true,
+      "detail": "stats={'userCount': 22, 'studentCount': 8, 'teacherCount': 12, 'adminCount': 2, 'todayNewUsers': 17, 'tutorCount': 12, 'onlineTutorCount': 11, 'pendingTutorCount': 1, 'orderCount': 32, 'finishedOrderCount': 10, 'pendingOrderCount': 0, 'pendingInterventionCount': 0, 'cancelledOrderCount': 17, 'totalIncome': 1760.0, 'statusDistribution': [{'status': 0, 'name': '待确认', 'count': 0}, {'status': 1, 'name': '已预 db=22"
+    },
+    {
+      "name": "统计上架老师数与库一致",
+      "pass": true,
+      "detail": "stats={'userCount': 22, 'studentCount': 8, 'teacherCount': 12, 'adminCount': 2, 'todayNewUsers': 17, 'tutorCount': 12, 'onlineTutorCount': 11, 'pendingTutorCount': 1, 'orderCount': 32, 'finishedOrderCount': 10, 'pendingOrderCount': 0, 'pendingInterventionCount': 0, 'cancelledOrderCount': 17, 'totalIncome': 1760.0, 'statusDistribution': [{'status': 0, 'name': '待确认', 'count': 0}, {'status': 1, 'name': '已预 db_tutor_online=11"
+    },
+    {
+      "name": "管理员用户列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 22, \"page\": 1, \"size\": 100, \"records\": [{\"id\": 176, \"username\": \"tmp_reg_20261220\", \"role\": 1, \"realName\": \"临时注册\", \"phone\": \"136****0199\", \"avatar\": null, \"status\": 1, \"createTime\": \"2026-12-20T17:27:50\", \"monthlyViolationCount\": 0, \"restrictUntil\": null, \"freezeUntil\": null, \"banned\": false, \"creditScore\": null, \"violationCount\": null, \"penaltyOffline\": null, \"tutorStatus\": null}, {\"id\": 160, \"username\": \"tutor_t01\", \"role\": 2, \"realName\": \"陈老师\", \"phone\": \"139****0101\", \"avatar\": null, \"status\": 1, \"createTime\": \"2026-12-20T16:39:27\", \"monthlyViolationCount\": 0, \"restrictUntil\": null, \"freezeUntil\": null, \"banned\": false, \"creditScore\": 100, \"violationCount\": 0, \"penaltyOffline\": 0, \"tutorStatus\": 1}, {\"id\": 161, \"username\": \"tutor_t02\", \"role\": 2, \"realName\": \"刘老师\", \"phone\": \"139****0102\", \"avatar\": null, \"status\": 1, \"createTime\": "
+    },
+    {
+      "name": "用户列表包含新增学生与老师",
+      "pass": true,
+      "detail": "22"
+    },
+    {
+      "name": "管理员用户列表关键字搜索",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 22, \"page\": 1, \"size\": 20, \"records\": [{\"id\": 176, \"username\": \"tmp_reg_20261220\", \"role\": 1, \"realName\": \"临时注册\", \"phone\": \"136****0199\", \"avatar\": null, \"status\": 1, \"createTime\": \"2026-12-20T17:27:50\", \"monthlyViolationCount\": 0, \"restrictUntil\": null, \"freezeUntil\": null, \"banned\": false, \"creditScore\": null, \"violationCount\": null, \"penaltyOffline\": null, \"tutorStatus\": null}, {\"id\": 160, \"username\": \"tutor_t01\", \"role\": 2, \"realName\": \"陈老师\", \"phone\": \"139****0101\", \"avatar\": null, \"status\": 1, \"createTime\": \"2026-12-20T16:39:27\", \"monthlyViolationCount\": 0, \"restrictUntil\": null, \"freezeUntil\": null, \"banned\": false, \"creditScore\": 100, \"violationCount\": 0, \"penaltyOffline\": 0, \"tutorStatus\": 1}, {\"id\": 161, \"username\": \"tutor_t02\", \"role\": 2, \"realName\": \"刘老师\", \"phone\": \"139****0102\", \"avatar\": null, \"status\": 1, \"createTime\": \""
+    },
+    {
+      "name": "管理员全平台订单列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 32, \"page\": 1, \"size\": 100, \"records\": [{\"id\": 1576, \"orderNo\": \"20261220172754261373\", \"studentId\": 171, \"studentName\": \"黄同学\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"subjectId\": 2, \"subjectName\": \"数学\", \"appointDate\": \"2026-12-22\", \"timeSlot\": \"16:00-18:00\", \"totalPrice\": 180.0, \"status\": 4, \"statusName\": \"已取消\", \"createTime\": \"2026-12-20T17:27:55\", \"remindCount\": 0, \"lastRemindTime\": null, \"cancelReason\": \"student\", \"cancelReasonLabel\": \"学生取消\", \"cancelNote\": null, \"rejectReason\": null, \"rescheduleId\": null, \"rescheduleStatus\": null, \"rescheduleStatusLabel\": null, \"rescheduleOldDate\": null, \"rescheduleOldSlot\": null, \"rescheduleNewDate\": null, \"rescheduleNewSlot\": null, \"rescheduleApplyTime\": null, \"rescheduleHandleTime\": null, \"rescheduleRejectReason\": null}, {\"id\": 1575, \"orderNo\": \"20261220172754956670\", \"studentId\": 172, \"studentName"
+    },
+    {
+      "name": "全平台订单列表含不同学生订单",
+      "pass": true,
+      "detail": "32"
+    },
+    {
+      "name": "管理员订单状态筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 0, \"page\": 1, \"size\": 20, \"records\": []}}"
+    },
+    {
+      "name": "管理员订单关键词筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 8, \"page\": 1, \"size\": 20, \"records\": [{\"id\": 1576, \"orderNo\": \"20261220172754261373\", \"studentId\": 171, \"studentName\": \"黄同学\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"subjectId\": 2, \"subjectName\": \"数学\", \"appointDate\": \"2026-12-22\", \"timeSlot\": \"16:00-18:00\", \"totalPrice\": 180.0, \"status\": 4, \"statusName\": \"已取消\", \"createTime\": \"2026-12-20T17:27:55\", \"remindCount\": 0, \"lastRemindTime\": null, \"cancelReason\": \"student\", \"cancelReasonLabel\": \"学生取消\", \"cancelNote\": null, \"rejectReason\": null, \"rescheduleId\": null, \"rescheduleStatus\": null, \"rescheduleStatusLabel\": null, \"rescheduleOldDate\": null, \"rescheduleOldSlot\": null, \"rescheduleNewDate\": null, \"rescheduleNewSlot\": null, \"rescheduleApplyTime\": null, \"rescheduleHandleTime\": null, \"rescheduleRejectReason\": null}, {\"id\": 1574, \"orderNo\": \"20261220172754194990\", \"studentId\": 174, \"studentName\":"
+    },
+    {
+      "name": "管理员订单日期筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 22, \"page\": 1, \"size\": 20, \"records\": [{\"id\": 1576, \"orderNo\": \"20261220172754261373\", \"studentId\": 171, \"studentName\": \"黄同学\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"subjectId\": 2, \"subjectName\": \"数学\", \"appointDate\": \"2026-12-22\", \"timeSlot\": \"16:00-18:00\", \"totalPrice\": 180.0, \"status\": 4, \"statusName\": \"已取消\", \"createTime\": \"2026-12-20T17:27:55\", \"remindCount\": 0, \"lastRemindTime\": null, \"cancelReason\": \"student\", \"cancelReasonLabel\": \"学生取消\", \"cancelNote\": null, \"rejectReason\": null, \"rescheduleId\": null, \"rescheduleStatus\": null, \"rescheduleStatusLabel\": null, \"rescheduleOldDate\": null, \"rescheduleOldSlot\": null, \"rescheduleNewDate\": null, \"rescheduleNewSlot\": null, \"rescheduleApplyTime\": null, \"rescheduleHandleTime\": null, \"rescheduleRejectReason\": null}, {\"id\": 1575, \"orderNo\": \"20261220172754956670\", \"studentId\": 172, \"studentName\""
+    },
+    {
+      "name": "管理员订单详情",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 1574, \"orderNo\": \"20261220172754194990\", \"studentId\": 174, \"studentName\": \"高同学\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"subjectId\": 2, \"subjectName\": \"数学\", \"appointDate\": \"2026-12-21\", \"timeSlot\": \"09:00-11:00\", \"totalPrice\": 180.0, \"status\": 3, \"statusName\": \"已完成\", \"createTime\": \"2026-12-20T17:27:54\", \"remindCount\": 0, \"lastRemindTime\": null, \"cancelReason\": null, \"cancelReasonLabel\": null, \"cancelNote\": null, \"rejectReason\": null, \"rescheduleId\": null, \"rescheduleStatus\": null, \"rescheduleStatusLabel\": null, \"rescheduleOldDate\": null, \"rescheduleOldSlot\": null, \"rescheduleNewDate\": null, \"rescheduleNewSlot\": null, \"rescheduleApplyTime\": null, \"rescheduleHandleTime\": null, \"rescheduleRejectReason\": null}}"
+    },
+    {
+      "name": "管理员订单详情含学生/老师/报告等字段",
+      "pass": true,
+      "detail": "{'id': 1574, 'orderNo': '20261220172754194990', 'studentId': 174, 'studentName': '高同学', 'tutorId': 160, 'tutorName': '陈老师', 'subjectId': 2, 'subjectName': '数学', 'appointDate': '2026-12-21', 'timeSlot': '09:00-11:00', 'totalPrice': 180.0, 'status': 3, 'statusName': '已完成', 'createTime': '2026-12-20T17"
+    },
+    {
+      "name": "管理员新增科目",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 11}"
+    },
+    {
+      "name": "新增科目返回ID",
+      "pass": true,
+      "detail": "11"
+    },
+    {
+      "name": "管理员新增重名科目被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"科目名称已存在\", \"data\": null}"
+    },
+    {
+      "name": "管理员修改科目",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员删除未被引用的科目",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员违规筛选老师下拉",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"tutorId\": 2, \"tutorName\": \"王老师\", \"subjectName\": \"数学\", \"tutorStatus\": 1}, {\"tutorId\": 3, \"tutorName\": \"李老师\", \"subjectName\": \"编程\", \"tutorStatus\": 0}, {\"tutorId\": 160, \"tutorName\": \"陈老师\", \"subjectName\": \"数学\", \"tutorStatus\": 1}, {\"tutorId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"tutorStatus\": 1}, {\"tutorId\": 162, \"tutorName\": \"赵老师\", \"subjectName\": \"物理\", \"tutorStatus\": 1}, {\"tutorId\": 163, \"tutorName\": \"周老师\", \"subjectName\": \"化学\", \"tutorStatus\": 1}, {\"tutorId\": 164, \"tutorName\": \"吴老师\", \"subjectName\": \"语文\", \"tutorStatus\": 1}, {\"tutorId\": 165, \"tutorName\": \"孙老师\", \"subjectName\": \"编程\", \"tutorStatus\": 1}, {\"tutorId\": 166, \"tutorName\": \"郑老师\", \"subjectName\": \"数学\", \"tutorStatus\": 1}, {\"tutorId\": 167, \"tutorName\": \"冯老师\", \"subjectName\": \"英语\", \"tutorStatus\": 1}, {\"tutorId\": 168, \"tutorName\": \"褚老师\", \"subjectName\": \"物理\", \"tutorStatus\": 1}, {\"tutorId\": "
+    },
+    {
+      "name": "老师下拉无重复userId",
+      "pass": true,
+      "detail": "n=12 unique=12 values=[2, 3, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169]"
+    },
+    {
+      "name": "老师下拉覆盖全部12个老师账号(含下架/待审)",
+      "pass": true,
+      "detail": "[2, 3, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169]"
+    },
+    {
+      "name": "管理员全部违规记录",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 47, \"tutorId\": 167, \"tutorName\": \"冯老师\", \"type\": 2, \"typeLabel\": \"超时未确认\", \"refType\": \"appointment\", \"refId\": 1577, \"deduct\": 0, \"reason\": \"超时未确认（订单 20261220172757167583，超过 6 小时未处理）\", \"operatorId\": 175, \"operatorName\": \"测试管理员\", \"status\": 1, \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 46, \"tutorId\": 160, \"tutorName\": \"陈老师\", \"type\": 1, \"typeLabel\": \"投诉成立\", \"refType\": \"complaint\", \"refId\": 48, \"deduct\": 10, \"reason\": \"爽约：回归测试投诉：老师迟到\", \"operatorId\": 175, \"operatorName\": \"测试管理员\", \"status\": 0, \"createTime\": \"2026-12-20T17:27:57\"}, {\"id\": 45, \"tutorId\": 2, \"tutorName\": \"王老师\", \"type\": 2, \"typeLabel\": \"超时未确认\", \"refType\": \"appointment\", \"refId\": 1404, \"deduct\": 0, \"reason\": \"超时未确认（订单 20261219214700987688，超过 6 小时未处理）\", \"operatorId\": 1, \"operatorName\": \"平台管理员\", \"status\": 1, \"createTime\": \"2026-12-19T21:48:24\"}, {\"id\": 44, \"tutorId\": 2, \"tutorName\": "
+    },
+    {
+      "name": "管理员投诉列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 48, \"complainantId\": 170, \"complainantName\": \"林**\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"orderId\": 1570, \"orderNo\": \"20261220172752951063\", \"type\": 1, \"typeLabel\": \"爽约\", \"content\": \"回归测试投诉：老师迟到\", \"evidenceUrl\": \"/api/complaints/evidence/170/9e22ec768c6942ae9e030a1523092f3e.png\", \"status\": 1, \"statusLabel\": \"成立\", \"handlerId\": 175, \"handleNote\": \"证据属实\", \"handlerTime\": \"2026-12-20T17:27:57\", \"deductScore\": 10, \"createTime\": \"2026-12-20T17:27:57\"}, {\"id\": 45, \"complainantId\": 4, \"complainantName\": \"张**\", \"tutorId\": 2, \"tutorName\": \"王老师\", \"orderId\": null, \"orderNo\": null, \"type\": 1, \"typeLabel\": \"爽约\", \"content\": \"【手测投诉1】预约后老师临时爽约，未能按约定时间上课，请管理员核实处理。\", \"evidenceUrl\": \"/api/complaints/evidence/4/dd7bbc9f5eb44a31bf47ce982fb86ad9.png\", \"status\": 1, \"statusLabel\": \"成立\", \"handlerId\": 1, \"handleNote\": null, \"handlerTime\": \"2026-12-19T21:43:07\", \"de"
+    },
+    {
+      "name": "管理员投诉列表按状态筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 48, \"complainantId\": 170, \"complainantName\": \"林**\", \"tutorId\": 160, \"tutorName\": \"陈老师\", \"orderId\": 1570, \"orderNo\": \"20261220172752951063\", \"type\": 1, \"typeLabel\": \"爽约\", \"content\": \"回归测试投诉：老师迟到\", \"evidenceUrl\": \"/api/complaints/evidence/170/9e22ec768c6942ae9e030a1523092f3e.png\", \"status\": 1, \"statusLabel\": \"成立\", \"handlerId\": 175, \"handleNote\": \"证据属实\", \"handlerTime\": \"2026-12-20T17:27:57\", \"deductScore\": 10, \"createTime\": \"2026-12-20T17:27:57\"}, {\"id\": 45, \"complainantId\": 4, \"complainantName\": \"张**\", \"tutorId\": 2, \"tutorName\": \"王老师\", \"orderId\": null, \"orderNo\": null, \"type\": 1, \"typeLabel\": \"爽约\", \"content\": \"【手测投诉1】预约后老师临时爽约，未能按约定时间上课，请管理员核实处理。\", \"evidenceUrl\": \"/api/complaints/evidence/4/dd7bbc9f5eb44a31bf47ce982fb86ad9.png\", \"status\": 1, \"statusLabel\": \"成立\", \"handlerId\": 1, \"handleNote\": null, \"handlerTime\": \"2026-12-19T21:43:07\", \"de"
+    },
+    {
+      "name": "管理员向学生发送私信",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员会话列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"otherId\": 171, \"otherName\": \"黄同学\", \"lastContent\": \"管理员测试：你的投诉已处理\", \"lastTime\": \"2026-12-20T17:27:58\", \"unread\": 0}, {\"otherId\": 170, \"otherName\": \"林同学\", \"lastContent\": \"管理员测试通知：请完善个人资料\", \"lastTime\": \"2026-12-20T17:27:57\", \"unread\": 0}]}"
+    },
+    {
+      "name": "管理员会话列表包含刚联系的用户",
+      "pass": true,
+      "detail": "[{'otherId': 171, 'otherName': '黄同学', 'lastContent': '管理员测试：你的投诉已处理', 'lastTime': '2026-12-20T17:27:58', 'unread': 0}, {'otherId': 170, 'otherName': '林同学', 'lastContent': '管理员测试通知：请完善个人资料', 'lastTime': '2026-12-20T17:27:57', 'unread': 0}]"
+    },
+    {
+      "name": "管理员与用户会话历史",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2894, \"fromId\": 175, \"toId\": 171, \"type\": 4, \"content\": \"管理员测试：你的投诉已处理\", \"isRead\": 0, \"createTime\": \"2026-12-20T17:27:58\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}]}"
+    },
+    {
+      "name": "管理员操作日志列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 75, \"page\": 1, \"size\": 50, \"records\": [{\"id\": 221, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"删除科目\", \"targetType\": \"subject\", \"targetId\": 11, \"detail\": null, \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 220, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"修改科目\", \"targetType\": \"subject\", \"targetId\": 11, \"detail\": \"重命名为：测试科目_58878_改\", \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 219, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"新增科目\", \"targetType\": \"subject\", \"targetId\": null, \"detail\": \"测试科目_58878\", \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 218, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"待介入订单-代取消\", \"targetType\": \"appointment\", \"targetId\": 1577, \"detail\": \"代取消，理由：老师长期未确认，管理员代取消\", \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 217, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"待介入订单-记违规\", \"target"
+    },
+    {
+      "name": "操作日志有记录且详情非空",
+      "pass": true,
+      "detail": "[{'id': 221, 'adminId': 175, 'adminName': 'admin_t01', 'action': '删除科目', 'targetType': 'subject', 'targetId': 11, 'detail': None, 'createTime': '2026-12-20T17:27:58'}, {'id': 220, 'adminId': 175, 'adminName': 'admin_t01', 'action': '修改科目', 'targetType': 'subject', 'targetId': 11, 'detail': '重命名为：测试科目_58878_改', 'createTime': '2026-12-20T17:27:58'}]"
+    },
+    {
+      "name": "管理员操作日志按操作人筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 0, \"page\": 1, \"size\": 20, \"records\": []}}"
+    },
+    {
+      "name": "管理员操作日志按操作类型筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 11, \"page\": 1, \"size\": 20, \"records\": [{\"id\": 207, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"审核家教\", \"targetType\": \"tutor\", \"targetId\": 602, \"detail\": \"审核通过\", \"createTime\": \"2026-12-20T17:27:56\"}, {\"id\": 184, \"adminId\": 1, \"adminName\": \"admin\", \"action\": \"审核家教\", \"targetType\": \"tutor\", \"targetId\": 601, \"detail\": \"审核通过\", \"createTime\": \"2026-12-19T21:11:29\"}, {\"id\": 22, \"adminId\": 1, \"adminName\": \"admin\", \"action\": \"审核家教\", \"targetType\": \"tutor\", \"targetId\": 9, \"detail\": \"审核通过\", \"createTime\": \"2026-11-17T16:51:38\"}, {\"id\": 21, \"adminId\": 1, \"adminName\": \"admin\", \"action\": \"审核家教\", \"targetType\": \"tutor\", \"targetId\": 9, \"detail\": \"审核通过\", \"createTime\": \"2026-11-17T16:51:38\"}, {\"id\": 20, \"adminId\": 1, \"adminName\": \"admin\", \"action\": \"审核家教\", \"targetType\": \"tutor\", \"targetId\": 8, \"detail\": \"审核通过\", \"createTime\": \"2026-11-17T16:51:07\"}, "
+    },
+    {
+      "name": "管理员操作日志按时间范围筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 21, \"page\": 1, \"size\": 20, \"records\": [{\"id\": 221, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"删除科目\", \"targetType\": \"subject\", \"targetId\": 11, \"detail\": null, \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 220, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"修改科目\", \"targetType\": \"subject\", \"targetId\": 11, \"detail\": \"重命名为：测试科目_58878_改\", \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 219, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"新增科目\", \"targetType\": \"subject\", \"targetId\": null, \"detail\": \"测试科目_58878\", \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 218, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"待介入订单-代取消\", \"targetType\": \"appointment\", \"targetId\": 1577, \"detail\": \"代取消，理由：老师长期未确认，管理员代取消\", \"createTime\": \"2026-12-20T17:27:58\"}, {\"id\": 217, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"待介入订单-记违规\", \"target"
+    },
+    {
+      "name": "管理员操作日志按关键词筛选",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 6, \"page\": 1, \"size\": 20, \"records\": [{\"id\": 214, \"adminId\": 175, \"adminName\": \"admin_t01\", \"action\": \"处理投诉\", \"targetType\": \"complaint\", \"targetId\": 48, \"detail\": \"投诉成立，扣分\", \"createTime\": \"2026-12-20T17:27:57\"}, {\"id\": 188, \"adminId\": 1, \"adminName\": \"admin\", \"action\": \"处理投诉\", \"targetType\": \"complaint\", \"targetId\": 46, \"detail\": \"投诉驳回\", \"createTime\": \"2026-12-19T21:43:21\"}, {\"id\": 187, \"adminId\": 1, \"adminName\": \"admin\", \"action\": \"处理投诉\", \"targetType\": \"complaint\", \"targetId\": 45, \"detail\": \"投诉成立，扣分\", \"createTime\": \"2026-12-19T21:43:07\"}, {\"id\": 87, \"adminId\": 1, \"adminName\": \"admin\", \"action\": \"处理投诉\", \"targetType\": \"complaint\", \"targetId\": 37, \"detail\": \"投诉成立，扣分\", \"createTime\": \"2026-11-25T19:07:47\"}, {\"id\": 83, \"adminId\": 1, \"adminName\": \"admin\", \"action\": \"处理投诉\", \"targetType\": \"complaint\", \"targetId\": 23, \"detail\": \"投诉成立，扣分\", \"crea"
+    },
+    {
+      "name": "管理员调整信用分+5",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "信用分由90调整为95",
+      "pass": true,
+      "detail": "{'credit_score': 95}"
+    },
+    {
+      "name": "管理员调整信用分-5",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "信用分由95调整为90",
+      "pass": true,
+      "detail": "{'credit_score': 90}"
+    },
+    {
+      "name": "管理员调整信用分+10恢复100",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "信用分恢复100",
+      "pass": true,
+      "detail": "{'credit_score': 100}"
+    },
+    {
+      "name": "调整信用分无原因被拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"请填写调整原因\", \"data\": null}"
+    },
+    {
+      "name": "管理员禁用临时账号",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "临时账号user.status=0",
+      "pass": true,
+      "detail": "{'status': 0}"
+    },
+    {
+      "name": "管理员启用临时账号",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "临时账号user.status恢复1",
+      "pass": true,
+      "detail": "{'status': 1}"
+    },
+    {
+      "name": "管理员重置临时账号密码",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": \"hfyXuZ4v\"}"
+    },
+    {
+      "name": "重置密码返回新密码",
+      "pass": true,
+      "detail": "hfyXuZ4v"
+    },
+    {
+      "name": "重置后旧密码登录失败",
+      "pass": true,
+      "detail": "http=429 body={'code': 429, 'message': '请求过于频繁，请稍后再试', 'data': None}"
+    },
+    {
+      "name": "重置后新密码可登录",
+      "pass": true,
+      "detail": "{'token': 'eyJhbGciOiJIUzM4NCJ9.eyJ1aWQiOjE3Niwicm9sZSI6MSwiaWF0IjoxNzk3NzU4OTQwLCJleHAiOjE3OTgzNjM3NDB9.OonrTcxl7a7cidBdSHDSTrfycP0Epj-fvJwIF-GD1z7hw0LeUAbtxngBtnOx9Bbh', 'userId': 176, 'username': '"
+    },
+    {
+      "name": "管理员解除限制接单(正常账号)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "管理员解除限制接单(处分状态班级)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "解除限制后tutor恢复上架且限制清除",
+      "pass": true,
+      "detail": "{'status': 1, 'penalty_offline': 0, 'restrict_until': None, 'penalty_level': 0, 'credit_score': 80}"
+    },
+    {
+      "name": "管理员解冻/解封账号",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "解冻后用户和老师状态恢复上架",
+      "pass": true,
+      "detail": "user={'status': 1} tutor={'status': 1, 'penalty_offline': 0, 'restrict_until': None}"
+    },
+    {
+      "name": "老师上传资格认证证明材料(≤5MB)",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": \"/api/tutor-cert/file/163/223385ff812c44fc989767716a9ce60b.png\"}"
+    },
+    {
+      "name": "认证材料上传返回路径",
+      "pass": true,
+      "detail": "/api/tutor-cert/file/163/223385ff812c44fc989767716a9ce60b.png"
+    },
+    {
+      "name": "老师重新提交资格认证材料",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 34}"
+    },
+    {
+      "name": "重新提交认证返回记录ID",
+      "pass": true,
+      "detail": "34"
+    },
+    {
+      "name": "老师查看自己的认证状态",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 34, \"tutorId\": 163, \"tutorName\": \"周老师\", \"phone\": \"13900000104\", \"school\": \"常州大学\", \"major\": \"应用化学\", \"gradeLevel\": \"大三\", \"certType\": 1, \"certTypeLabel\": \"学生证\", \"certNo\": \"TESTCERT20261220\", \"certUrl\": \"/api/tutor-cert/file/163/223385ff812c44fc989767716a9ce60b.png\", \"note\": \"重新认证测试\", \"status\": 0, \"reviewNote\": null, \"reviewTime\": null, \"createTime\": \"2026-12-20T17:29:01\", \"certStatus\": 1}}"
+    },
+    {
+      "name": "管理员待审核认证列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 34, \"tutorId\": 163, \"tutorName\": \"周老师\", \"phone\": \"139****0104\", \"school\": \"常州大学\", \"major\": \"应用化学\", \"gradeLevel\": \"大三\", \"certType\": 1, \"certTypeLabel\": \"学生证\", \"certNo\": \"TESTCERT20261220\", \"certUrl\": \"/api/tutor-cert/file/163/223385ff812c44fc989767716a9ce60b.png\", \"note\": \"重新认证测试\", \"status\": 0, \"reviewNote\": null, \"reviewTime\": null, \"createTime\": \"2026-12-20T17:29:01\", \"certStatus\": 1}]}"
+    },
+    {
+      "name": "待审核认证列表含刚提交记录",
+      "pass": true,
+      "detail": "[{'id': 34, 'tutorId': 163, 'tutorName': '周老师', 'phone': '139****0104', 'school': '常州大学', 'major': '应用化学', 'gradeLevel': '大三', 'certType': 1, 'certTypeLabel': '学生证', 'certNo': 'TESTCERT20261220', 'certUrl': '/api/tutor-cert/file/163/223385ff812c44fc989767716a9ce60b.png', 'note': '重新认证测试', 'status': 0, 'reviewNote': None, 'reviewTime': None, 'createTime': '2026-12-20T17:29:01', 'certStatus': 1}]"
+    },
+    {
+      "name": "管理员审核通过认证",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "认证审核通过后tutor.cert_status=2",
+      "pass": true,
+      "detail": "{'cert_status': 2}"
+    }
+  ]
+}

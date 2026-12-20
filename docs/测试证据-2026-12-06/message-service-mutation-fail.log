@@ -1,0 +1,101 @@
+﻿[INFO] Scanning for projects...
+[INFO] 
+[INFO] ------------------< com.tutor:tutor-platform-backend >------------------
+[INFO] Building tutor-platform-backend 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ tutor-platform-backend ---
+[INFO] Copying 3 resources from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ tutor-platform-backend ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 111 source files with javac [debug release 17] to target\classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ tutor-platform-backend ---
+[INFO] skip non existing resourceDirectory E:\��ҵ���\project\backend\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ tutor-platform-backend ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 18 source files with javac [debug release 17] to target\test-classes
+[INFO] 
+[INFO] --- surefire:3.1.2:test (default-test) @ tutor-platform-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.tutor.platform.service.impl.MessageServiceTest
+12:41:14.894 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.tutor.platform.service.impl.MessageServiceTest]: MessageServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+12:41:15.191 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.tutor.platform.TutorPlatformApplication for test class com.tutor.platform.service.impl.MessageServiceTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-06T12:41:16.245+08:00  INFO 42028 --- [tutor-platform] [           main] c.t.p.service.impl.MessageServiceTest    : Starting MessageServiceTest using Java 17.0.18 with PID 42028 (started by 33846 in E:\��ҵ���\project\backend)
+2026-12-06T12:41:16.250+08:00  INFO 42028 --- [tutor-platform] [           main] c.t.p.service.impl.MessageServiceTest    : The following 1 profile is active: "dev"
+2026-12-06T12:41:19.506+08:00  INFO 42028 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-06T12:41:19.514+08:00  INFO 42028 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-06T12:41:19.589+08:00  INFO 42028 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 44 ms. Found 0 Redis repository interfaces.
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.6 
+2026-12-06T12:41:26.270+08:00  INFO 42028 --- [tutor-platform] [           main] c.t.p.service.impl.MessageServiceTest    : Started MessageServiceTest in 10.749 seconds (process running for 12.857)
+2026-12-06T12:41:26.290+08:00  WARN 42028 --- [tutor-platform] [           main] c.t.p.config.StartupSecurityCheck        : [�����Լ�] ��ǰʹ��Ĭ�� JWT ��Կ�����޿���/��ʾ������������������ͨ�� JWT_SECRET ������������
+2026-12-06T12:41:26.291+08:00  INFO 42028 --- [tutor-platform] [           main] c.t.p.config.StartupSecurityCheck        : [�����Լ�] ��ǰ���� profile=[dev]��sms-mock=true
+2026-12-06T12:41:26.827+08:00  INFO 42028 --- [tutor-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T12:41:27.251+08:00  INFO 42028 --- [tutor-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@3cab07dd
+2026-12-06T12:41:27.258+08:00  INFO 42028 --- [tutor-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+mvn.cmd : Java HotSpot(TM) 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstra
+p classpath has been appended
+所在位置 行:1 字符: 42
++ ... k-17.0.18'; & 'E:\毕业设计\project\.tools\apache-maven-3.9.16\bin\mvn.cmd ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Java HotSpot(TM...s been appended:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 18.17 s <<< FAILURE! -- in com.tutor.platform.service.impl.MessageServiceTest
+[ERROR] com.tutor.platform.service.impl.MessageServiceTest.deleteReadKeepsReadPrivateMessage -- Time elapsed: 0.049 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: type=4 ���Ѷ�˽�Ų��ܱ�ɾ�� ==> expected: <1> but was: <0>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:166)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:664)
+	at com.tutor.platform.service.impl.MessageServiceTest.deleteReadKeepsReadPrivateMessage(MessageServiceTest.java:67)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:568)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[INFO] 
+[INFO] Results:
+[INFO] 
+[ERROR] Failures: 
+[ERROR]   MessageServiceTest.deleteReadKeepsReadPrivateMessage:67 type=4 ���Ѷ�˽�Ų��ܱ�ɾ�� ==> expected: <1> but was: <0>
+[INFO] 
+[ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  42.757 s
+[INFO] Finished at: 2026-12-06T12:41:32+08:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.1.2:test (default-test) on project tutor-platform-backend: There are test failures.
+[ERROR] 
+[ERROR] Please refer to E:\��ҵ���\project\backend\target\surefire-reports for the individual test results.
+[ERROR] Please refer to dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException

@@ -1,0 +1,3 @@
+﻿frontend-common type-check exit=0; web-app build exit=1
+web-app build retry exit=1
+web-app build tempfix exit=0

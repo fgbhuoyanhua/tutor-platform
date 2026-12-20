@@ -1,0 +1,31 @@
+{
+  "loginStudent": true,
+  "loginTutor": true,
+  "uploadSmallStatus": 200,
+  "uploadSmallPath": "/api/users/avatar/4/c420bbe2a26f4749af3e12045cdf08ae.png",
+  "getWithHeaderStatus": 200,
+  "getWithHeaderType": [
+    "image/png"
+  ],
+  "getWithHeaderBytes": 1676,
+  "getWithQueryTokenStatus": 200,
+  "getWithQueryTokenBytes": 1676,
+  "getNoTokenStatus": 401,
+  "getNoTokenCode": 401,
+  "traversalSlashStatus": 400,
+  "traversalBackslashStatus": 400,
+  "uploadExact2mbStatus": 200,
+  "uploadExact2mbPath": "/api/users/avatar/4/0923cd23e30c47e7b8c4a4bd94faa602.png",
+  "uploadOver2mbStatus": 400,
+  "uploadOver2mbMessage": "头像不能超过 2MB",
+  "uploadTxtStatus": 400,
+  "uploadTxtMessage": "仅支持 JPG、PNG 格式的头像",
+  "oldFileExistsBefore": true,
+  "uploadOverwriteStatus": 200,
+  "newAvatarPath": "/api/users/avatar/4/be4bc1de216e4372aadc557dda8fe1dd.png",
+  "oldFileExistsAfter": false,
+  "tutorUploadStatus": 200,
+  "tutorAvatarPath": "/api/users/avatar/2/437598b9c9a9474484941410029e85fa.png",
+  "finalStudentAvatar": "/api/users/avatar/4/be4bc1de216e4372aadc557dda8fe1dd.png",
+  "finalTutorAvatar": "/api/users/avatar/2/437598b9c9a9474484941410029e85fa.png"
+}

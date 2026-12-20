@@ -1,0 +1,23 @@
+﻿git : warning: in the working copy of 'backend/src/main/java/com/tutor/platform/controller/TutorController.java', LF wi
+ll be replaced by CRLF the next time Git touches it
+所在位置 行:1 字符: 33
++ ... 计\project'; git add backend/src/main/java/com/tutor/platform/controll ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (warning: in the... Git touches it:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/mapper/AppointmentMapper.java', LF will be re
+placed by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/service/TutorService.java', LF will be replac
+ed by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/service/impl/TutorServiceImpl.java', LF will 
+be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/交接单.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend-common/src/api/tutor.ts', LF will be replaced by CRLF the next time Git touch
+es it
+warning: in the working copy of 'mobile-app/pages/tutor/my.uvue', LF will be replaced by CRLF the next time Git touches
+ it
+warning: in the working copy of 'web-app/src/views/tutor/MyTutor.vue', LF will be replaced by CRLF the next time Git to
+uches it
+warning: in the working copy of 'backend/src/test/java/com/tutor/platform/service/impl/TutorServiceOnlineOfflineTest.ja
+va', LF will be replaced by CRLF the next time Git touches it

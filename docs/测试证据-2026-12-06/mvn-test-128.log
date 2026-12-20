@@ -1,0 +1,141 @@
+﻿[INFO] Scanning for projects...
+[INFO] 
+[INFO] ------------------< com.tutor:tutor-platform-backend >------------------
+[INFO] Building tutor-platform-backend 1.0.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ tutor-platform-backend ---
+[INFO] Copying 3 resources from src\main\resources to target\classes
+[INFO] Copying 0 resource from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ tutor-platform-backend ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 111 source files with javac [debug release 17] to target\classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ tutor-platform-backend ---
+[INFO] skip non existing resourceDirectory E:\��ҵ���\project\backend\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ tutor-platform-backend ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 19 source files with javac [debug release 17] to target\test-classes
+[INFO] 
+[INFO] --- surefire:3.1.2:test (default-test) @ tutor-platform-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.tutor.platform.common.CreditRulesTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.243 s -- in com.tutor.platform.common.CreditRulesTest
+[INFO] Running com.tutor.platform.common.FailLimiterTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.877 s -- in com.tutor.platform.common.FailLimiterTest
+[INFO] Running com.tutor.platform.common.MaskUtilTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.tutor.platform.common.MaskUtilTest
+[INFO] Running com.tutor.platform.common.PageParamTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.tutor.platform.common.PageParamTest
+[INFO] Running com.tutor.platform.domain.OrderDomainTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.037 s -- in com.tutor.platform.domain.OrderDomainTest
+[INFO] Running com.tutor.platform.mapper.AppointmentMapperStudentConflictTest
+15:53:00.256 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.tutor.platform.mapper.AppointmentMapperStudentConflictTest]: AppointmentMapperStudentConflictTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+15:53:00.736 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.tutor.platform.TutorPlatformApplication for test class com.tutor.platform.mapper.AppointmentMapperStudentConflictTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-06T15:53:02.298+08:00  INFO 31672 --- [tutor-platform] [           main] p.m.AppointmentMapperStudentConflictTest : Starting AppointmentMapperStudentConflictTest using Java 17.0.18 with PID 31672 (started by 33846 in E:\��ҵ���\project\backend)
+2026-12-06T15:53:02.304+08:00  INFO 31672 --- [tutor-platform] [           main] p.m.AppointmentMapperStudentConflictTest : The following 1 profile is active: "dev"
+2026-12-06T15:53:05.691+08:00  INFO 31672 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-06T15:53:05.716+08:00  INFO 31672 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-06T15:53:05.914+08:00  INFO 31672 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 92 ms. Found 0 Redis repository interfaces.
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.6 
+2026-12-06T15:53:13.747+08:00  INFO 31672 --- [tutor-platform] [           main] p.m.AppointmentMapperStudentConflictTest : Started AppointmentMapperStudentConflictTest in 12.386 seconds (process running for 23.648)
+2026-12-06T15:53:14.438+08:00  INFO 31672 --- [tutor-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T15:53:15.046+08:00  INFO 31672 --- [tutor-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@1b3b5252
+2026-12-06T15:53:15.052+08:00  INFO 31672 --- [tutor-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-06T15:53:15.256+08:00  WARN 31672 --- [tutor-platform] [           main] c.t.p.config.StartupSecurityCheck        : [�����Լ�] ��ǰʹ��Ĭ�� JWT ��Կ�����޿���/��ʾ������������������ͨ�� JWT_SECRET ������������
+2026-12-06T15:53:15.256+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.config.StartupSecurityCheck        : [�����Լ�] ��ǰ���� profile=[dev]��sms-mock=true
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.94 s -- in com.tutor.platform.mapper.AppointmentMapperStudentConflictTest
+[INFO] Running com.tutor.platform.security.RoleInterceptorTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.tutor.platform.security.RoleInterceptorTest
+[INFO] Running com.tutor.platform.service.impl.EvaluationServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.114 s -- in com.tutor.platform.service.impl.EvaluationServiceTest
+[INFO] Running com.tutor.platform.service.impl.GovernanceServiceTest
+2026-12-06T15:53:16.998+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.GovernanceServiceImpl       : [���÷�] userId=2 100 -> 85��delta=-15��
+2026-12-06T15:53:17.040+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.GovernanceServiceImpl       : [���÷�] userId=2 5 -> 0��delta=-10��
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.394 s -- in com.tutor.platform.service.impl.GovernanceServiceTest
+[INFO] Running com.tutor.platform.service.impl.MessageServiceTest
+2026-12-06T15:53:17.100+08:00  INFO 31672 --- [tutor-platform] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.tutor.platform.service.impl.MessageServiceTest]: MessageServiceTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-06T15:53:17.153+08:00  INFO 31672 --- [tutor-platform] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.tutor.platform.TutorPlatformApplication for test class com.tutor.platform.service.impl.MessageServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.606 s -- in com.tutor.platform.service.impl.MessageServiceTest
+[INFO] Running com.tutor.platform.service.impl.OrderServiceCreateTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.219 s -- in com.tutor.platform.service.impl.OrderServiceCreateTest
+[INFO] Running com.tutor.platform.service.impl.OrderServiceFinishTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.tutor.platform.service.impl.OrderServiceFinishTest
+[INFO] Running com.tutor.platform.service.impl.OrderServiceRescheduleTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.113 s -- in com.tutor.platform.service.impl.OrderServiceRescheduleTest
+[INFO] Running com.tutor.platform.service.impl.OrderTimeoutServiceTest
+2026-12-06T15:53:18.078+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.OrderTimeoutServiceImpl     : [������ʱ] �Զ��ر� orderId=88 orderNo=T20261205000001��T4��
+2026-12-06T15:53:18.079+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.OrderTimeoutServiceImpl     : [������ʱ] ɨ����� scanned=1 T1=0 T2=0 T3=0 canceled=1 failed=0
+2026-12-06T15:53:18.096+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.OrderTimeoutServiceImpl     : [������ʱ] ɨ����� scanned=1 T1=1 T2=0 T3=0 canceled=0 failed=0
+2026-12-06T15:53:18.099+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.OrderTimeoutServiceImpl     : [������ʱ] ɨ����� scanned=1 T1=0 T2=1 T3=0 canceled=0 failed=0
+2026-12-06T15:53:18.106+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.OrderTimeoutServiceImpl     : [������ʱ] ��������� orderId=88 orderNo=T20261205000001��T3��
+2026-12-06T15:53:18.106+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.OrderTimeoutServiceImpl     : [������ʱ] ɨ����� scanned=1 T1=0 T2=0 T3=1 canceled=0 failed=0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.036 s -- in com.tutor.platform.service.impl.OrderTimeoutServiceTest
+[INFO] Running com.tutor.platform.service.impl.OrderTimeoutSlotReleaseTest
+2026-12-06T15:53:18.114+08:00  INFO 31672 --- [tutor-platform] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.tutor.platform.service.impl.OrderTimeoutSlotReleaseTest]: OrderTimeoutSlotReleaseTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-06T15:53:18.116+08:00  INFO 31672 --- [tutor-platform] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.tutor.platform.TutorPlatformApplication for test class com.tutor.platform.service.impl.OrderTimeoutSlotReleaseTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-06T15:53:18.197+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.i.OrderTimeoutSlotReleaseTest    : Starting OrderTimeoutSlotReleaseTest using Java 17.0.18 with PID 31672 (started by 33846 in E:\��ҵ���\project\backend)
+2026-12-06T15:53:18.198+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.i.OrderTimeoutSlotReleaseTest    : The following 1 profile is active: "dev"
+2026-12-06T15:53:18.714+08:00  INFO 31672 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-06T15:53:18.714+08:00  INFO 31672 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-06T15:53:18.734+08:00  INFO 31672 --- [tutor-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 19 ms. Found 0 Redis repository interfaces.
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.6 
+2026-12-06T15:53:19.833+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.i.OrderTimeoutSlotReleaseTest    : Started OrderTimeoutSlotReleaseTest in 1.711 seconds (process running for 29.734)
+2026-12-06T15:53:19.834+08:00  WARN 31672 --- [tutor-platform] [           main] c.t.p.config.StartupSecurityCheck        : [�����Լ�] ��ǰʹ��Ĭ�� JWT ��Կ�����޿���/��ʾ������������������ͨ�� JWT_SECRET ������������
+2026-12-06T15:53:19.834+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.config.StartupSecurityCheck        : [�����Լ�] ��ǰ���� profile=[dev]��sms-mock=true
+2026-12-06T15:53:19.837+08:00  INFO 31672 --- [tutor-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
+2026-12-06T15:53:19.845+08:00  INFO 31672 --- [tutor-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-2 - Added connection com.mysql.cj.jdbc.ConnectionImpl@2b867623
+2026-12-06T15:53:19.846+08:00  INFO 31672 --- [tutor-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
+2026-12-06T15:53:19.963+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.OrderTimeoutServiceImpl     : [������ʱ] �Զ��ر� orderId=881 orderNo=IT-T4-A-2711764605300��T4��
+2026-12-06T15:53:19.963+08:00  INFO 31672 --- [tutor-platform] [           main] c.t.p.s.impl.OrderTimeoutServiceImpl     : [������ʱ] ɨ����� scanned=1 T1=0 T2=0 T3=0 canceled=1 failed=0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.861 s -- in com.tutor.platform.service.impl.OrderTimeoutSlotReleaseTest
+[INFO] Running com.tutor.platform.service.impl.TutorCertServiceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.155 s -- in com.tutor.platform.service.impl.TutorCertServiceTest
+[INFO] Running com.tutor.platform.service.impl.TutorServicePublishTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.tutor.platform.service.impl.TutorServicePublishTest
+[INFO] Running com.tutor.platform.service.impl.UserServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.030 s -- in com.tutor.platform.service.impl.UserServiceTest
+[INFO] Running com.tutor.platform.vo.CacheSerializationTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.193 s -- in com.tutor.platform.vo.CacheSerializationTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 128, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  58.563 s
+[INFO] Finished at: 2026-12-06T15:53:22+08:00
+[INFO] ------------------------------------------------------------------------

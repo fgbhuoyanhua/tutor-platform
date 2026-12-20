@@ -1,0 +1,78 @@
+﻿
+> tutor-platform-web@1.0.0 build
+> vue-tsc --noEmit && vite build
+
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 2347 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                           [39m[1m[2m    0.40 kB[22m[1m[22m[2m │ gzip:   0.32 kB[22m
+[2mdist/[22m[35massets/TutorAudit-IWf2zun9.css       [39m[1m[2m    0.05 kB[22m[1m[22m[2m │ gzip:   0.07 kB[22m
+[2mdist/[22m[35massets/UserManage-Cw-L9hPY.css       [39m[1m[2m    0.07 kB[22m[1m[22m[2m │ gzip:   0.09 kB[22m
+[2mdist/[22m[35massets/AdminLog-DGLXOf8-.css         [39m[1m[2m    0.16 kB[22m[1m[22m[2m │ gzip:   0.13 kB[22m
+[2mdist/[22m[35massets/ComplaintManage-Ckrixm7j.css  [39m[1m[2m    0.25 kB[22m[1m[22m[2m │ gzip:   0.15 kB[22m
+[2mdist/[22m[35massets/ViolationList-Dej2TWdd.css    [39m[1m[2m    0.26 kB[22m[1m[22m[2m │ gzip:   0.18 kB[22m
+[2mdist/[22m[35massets/MyTutor-zEIlE0ik.css          [39m[1m[2m    0.27 kB[22m[1m[22m[2m │ gzip:   0.18 kB[22m
+[2mdist/[22m[35massets/Stats-Bze4F3sG.css            [39m[1m[2m    0.29 kB[22m[1m[22m[2m │ gzip:   0.18 kB[22m
+[2mdist/[22m[35massets/Complaint-BR9CAt1q.css        [39m[1m[2m    0.30 kB[22m[1m[22m[2m │ gzip:   0.17 kB[22m
+[2mdist/[22m[35massets/PendingOrders-CpnVo7sq.css    [39m[1m[2m    0.41 kB[22m[1m[22m[2m │ gzip:   0.23 kB[22m
+[2mdist/[22m[35massets/Password-Bcf6UVXJ.css         [39m[1m[2m    0.44 kB[22m[1m[22m[2m │ gzip:   0.24 kB[22m
+[2mdist/[22m[35massets/OrderList-DEACKGHf.css        [39m[1m[2m    0.49 kB[22m[1m[22m[2m │ gzip:   0.29 kB[22m
+[2mdist/[22m[35massets/MyStudents-BIDUTfV7.css       [39m[1m[2m    0.52 kB[22m[1m[22m[2m │ gzip:   0.25 kB[22m
+[2mdist/[22m[35massets/MyEvaluations-DjTJqYKb.css    [39m[1m[2m    0.62 kB[22m[1m[22m[2m │ gzip:   0.31 kB[22m
+[2mdist/[22m[35massets/TutorBill-Ap_NnOQu.css        [39m[1m[2m    0.64 kB[22m[1m[22m[2m │ gzip:   0.26 kB[22m
+[2mdist/[22m[35massets/TutorCalendar-CD3j8WUy.css    [39m[1m[2m    0.94 kB[22m[1m[22m[2m │ gzip:   0.39 kB[22m
+[2mdist/[22m[35massets/TutorIncome-BQxndYBP.css      [39m[1m[2m    1.13 kB[22m[1m[22m[2m │ gzip:   0.42 kB[22m
+[2mdist/[22m[35massets/StudentCalendar-DOS_i3vU.css  [39m[1m[2m    1.14 kB[22m[1m[22m[2m │ gzip:   0.46 kB[22m
+[2mdist/[22m[35massets/Home-JmUPothE.css             [39m[1m[2m    2.06 kB[22m[1m[22m[2m │ gzip:   0.57 kB[22m
+[2mdist/[22m[35massets/MainLayout-CNQFjgVB.css       [39m[1m[2m    2.22 kB[22m[1m[22m[2m │ gzip:   0.77 kB[22m
+[2mdist/[22m[35massets/FavoriteList-CWRLjgHt.css     [39m[1m[2m    2.86 kB[22m[1m[22m[2m │ gzip:   0.88 kB[22m
+[2mdist/[22m[35massets/MessageCenter-4wZ3AZil.css    [39m[1m[2m    3.75 kB[22m[1m[22m[2m │ gzip:   1.06 kB[22m
+[2mdist/[22m[35massets/TutorList-Cu9UTRi8.css        [39m[1m[2m    4.42 kB[22m[1m[22m[2m │ gzip:   1.19 kB[22m
+[2mdist/[22m[35massets/Login-B8U4mcKN.css            [39m[1m[2m    4.43 kB[22m[1m[22m[2m │ gzip:   1.35 kB[22m
+[2mdist/[22m[35massets/Register-B2VgI6hz.css         [39m[1m[2m    4.51 kB[22m[1m[22m[2m │ gzip:   1.34 kB[22m
+[2mdist/[22m[35massets/index-DaxJ5t7Q.css            [39m[1m[2m  363.33 kB[22m[1m[22m[2m │ gzip:  48.91 kB[22m
+[2mdist/[22m[36massets/subject-0d_Ym0CJ.js           [39m[1m[2m    0.09 kB[22m[1m[22m[2m │ gzip:   0.11 kB[22m
+[2mdist/[22m[36massets/favorite-CPMGkrHv.js          [39m[1m[2m    0.21 kB[22m[1m[22m[2m │ gzip:   0.15 kB[22m
+[2mdist/[22m[36massets/evaluation-0y8B6_fs.js        [39m[1m[2m    0.22 kB[22m[1m[22m[2m │ gzip:   0.18 kB[22m
+[2mdist/[22m[36massets/avatar-DM5RmHQ4.js            [39m[1m[2m    0.23 kB[22m[1m[22m[2m │ gzip:   0.20 kB[22m
+[2mdist/[22m[36massets/format-BqpnimPT.js            [39m[1m[2m    0.30 kB[22m[1m[22m[2m │ gzip:   0.23 kB[22m
+[2mdist/[22m[36massets/index-CHuT-O3x.js             [39m[1m[2m    0.38 kB[22m[1m[22m[2m │ gzip:   0.37 kB[22m
+[2mdist/[22m[36massets/message-DaXMYYw8.js           [39m[1m[2m    0.49 kB[22m[1m[22m[2m │ gzip:   0.23 kB[22m
+[2mdist/[22m[36massets/cert-CP6d8yPU.js              [39m[1m[2m    0.67 kB[22m[1m[22m[2m │ gzip:   0.44 kB[22m
+[2mdist/[22m[36massets/order-BvcntEG9.js             [39m[1m[2m    0.69 kB[22m[1m[22m[2m │ gzip:   0.27 kB[22m
+[2mdist/[22m[36massets/admin-cInygnAs.js             [39m[1m[2m    1.01 kB[22m[1m[22m[2m │ gzip:   0.42 kB[22m
+[2mdist/[22m[36massets/user-D1BKxIO-.js              [39m[1m[2m    1.02 kB[22m[1m[22m[2m │ gzip:   0.55 kB[22m
+[2mdist/[22m[36massets/tutor-BjYxMqyD.js             [39m[1m[2m    1.03 kB[22m[1m[22m[2m │ gzip:   0.44 kB[22m
+[2mdist/[22m[36massets/MyStudents-DhsN_qTR.js        [39m[1m[2m    1.64 kB[22m[1m[22m[2m │ gzip:   0.95 kB[22m
+[2mdist/[22m[36massets/Stats-Do0MkyOY.js             [39m[1m[2m    1.92 kB[22m[1m[22m[2m │ gzip:   0.85 kB[22m
+[2mdist/[22m[36massets/AdminLog-DnJAlfG6.js          [39m[1m[2m    2.02 kB[22m[1m[22m[2m │ gzip:   1.18 kB[22m
+[2mdist/[22m[36massets/TutorCalendar-DFa7IMH8.js     [39m[1m[2m    2.52 kB[22m[1m[22m[2m │ gzip:   1.34 kB[22m
+[2mdist/[22m[36massets/StudentCalendar-DBD_sMID.js   [39m[1m[2m    2.63 kB[22m[1m[22m[2m │ gzip:   1.40 kB[22m
+[2mdist/[22m[36massets/MyEvaluations-B-kVfiC2.js     [39m[1m[2m    2.69 kB[22m[1m[22m[2m │ gzip:   1.50 kB[22m
+[2mdist/[22m[36massets/Password-Btav6Gtz.js          [39m[1m[2m    2.75 kB[22m[1m[22m[2m │ gzip:   1.39 kB[22m
+[2mdist/[22m[36massets/ViolationList-CJekOmxy.js     [39m[1m[2m    2.78 kB[22m[1m[22m[2m │ gzip:   1.51 kB[22m
+[2mdist/[22m[36massets/UserManage-DyiF0Eia.js        [39m[1m[2m    2.99 kB[22m[1m[22m[2m │ gzip:   1.59 kB[22m
+[2mdist/[22m[36massets/Login-D6mJ42NH.js             [39m[1m[2m    3.67 kB[22m[1m[22m[2m │ gzip:   1.74 kB[22m
+[2mdist/[22m[36massets/TutorAudit-svofsXBk.js        [39m[1m[2m    4.23 kB[22m[1m[22m[2m │ gzip:   1.96 kB[22m
+[2mdist/[22m[36massets/PendingOrders-KIP40zPB.js     [39m[1m[2m    4.29 kB[22m[1m[22m[2m │ gzip:   2.16 kB[22m
+[2mdist/[22m[36massets/TutorBill-MX8vg9Cl.js         [39m[1m[2m    4.42 kB[22m[1m[22m[2m │ gzip:   2.09 kB[22m
+[2mdist/[22m[36massets/Register-DXFdt341.js          [39m[1m[2m    4.65 kB[22m[1m[22m[2m │ gzip:   2.00 kB[22m
+[2mdist/[22m[36massets/ComplaintManage-LLP-nfAX.js   [39m[1m[2m    5.09 kB[22m[1m[22m[2m │ gzip:   2.42 kB[22m
+[2mdist/[22m[36massets/Complaint-Wyq3SsMZ.js         [39m[1m[2m    5.54 kB[22m[1m[22m[2m │ gzip:   2.47 kB[22m
+[2mdist/[22m[36massets/MessageCenter-CrQjYdv7.js     [39m[1m[2m    5.74 kB[22m[1m[22m[2m │ gzip:   2.62 kB[22m
+[2mdist/[22m[36massets/FavoriteList-BwTlP7H3.js      [39m[1m[2m    6.61 kB[22m[1m[22m[2m │ gzip:   2.89 kB[22m
+[2mdist/[22m[36massets/Home-3b_hfRH7.js              [39m[1m[2m    7.26 kB[22m[1m[22m[2m │ gzip:   2.51 kB[22m
+[2mdist/[22m[36massets/MainLayout-DlsuiK6V.js        [39m[1m[2m    7.67 kB[22m[1m[22m[2m │ gzip:   3.00 kB[22m
+[2mdist/[22m[36massets/MyTutor-BRr8yPtx.js           [39m[1m[2m    9.31 kB[22m[1m[22m[2m │ gzip:   3.87 kB[22m
+[2mdist/[22m[36massets/OrderList-ClPaiF6C.js         [39m[1m[2m    9.82 kB[22m[1m[22m[2m │ gzip:   3.82 kB[22m
+[2mdist/[22m[36massets/TutorList-nK-AeM-O.js         [39m[1m[2m   12.84 kB[22m[1m[22m[2m │ gzip:   4.95 kB[22m
+[2mdist/[22m[36massets/index-CWzbikss.js             [39m[1m[33m1,125.00 kB[39m[22m[2m │ gzip: 372.16 kB[22m
+[2mdist/[22m[36massets/TutorIncome-CnAwRfLn.js       [39m[1m[33m1,131.13 kB[39m[22m[2m │ gzip: 380.71 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 25.22s[39m

@@ -1,0 +1,1 @@
+﻿tempLoginHTTP=200; tempLoginCode=200; changeBackHTTP=200; restoredLoginHTTP=200; restoredUserId=3

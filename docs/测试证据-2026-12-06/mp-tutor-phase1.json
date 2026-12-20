@@ -1,0 +1,37 @@
+[
+  {
+    "name": "1 老师我的页显示「我的家教信息」入口",
+    "ok": true,
+    "detail": "[\"我的家教信息\",\"资格认证\",\"课时账单\",\"修改密码\"]"
+  },
+  {
+    "name": "2 进入我的家教信息页",
+    "ok": true,
+    "detail": "pages/tutor/my"
+  },
+  {
+    "name": "2b 状态/价格/学段/简介加载正确",
+    "ok": true,
+    "detail": "status=已上架 price=120 grade=初中/高中 intro=数学专业研究生，三年家教经验，擅长提分。"
+  },
+  {
+    "name": "3 页面有学段/时薪两个输入框",
+    "ok": true,
+    "detail": "inputs=2"
+  },
+  {
+    "name": "3 改价 130 后保存",
+    "ok": true,
+    "detail": "typed=130 price=130"
+  },
+  {
+    "name": "3b 顶部状态变为「待审核」",
+    "ok": true,
+    "detail": "status=待审核"
+  },
+  {
+    "name": "4 改回 120 并保存",
+    "ok": true,
+    "detail": "typed=120 price=120"
+  }
+]

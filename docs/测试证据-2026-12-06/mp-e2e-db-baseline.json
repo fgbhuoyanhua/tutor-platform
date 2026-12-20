@@ -1,0 +1,47 @@
+{
+  "capturedAt": "2026-12-06T15:33:00+08:00",
+  "database": "tutor_platform",
+  "baselineBeforeTest": {
+    "appointment": 26,
+    "message": 152,
+    "adminLog": 39,
+    "user": 4,
+    "tutor": 2,
+    "tutorViolation": 1,
+    "subject": 6,
+    "maxAppointmentId": 26,
+    "maxMessageId": 316,
+    "messageType": { "1": 54, "2": 63, "3": 23, "4": 12 },
+    "tutors": [
+      { "id": 1, "price": 120.00, "status": 1, "creditScore": 90, "violationCount": 1 },
+      { "id": 2, "price": 150.00, "status": 1, "creditScore": 100, "violationCount": 0 }
+    ]
+  },
+  "testCreated": {
+    "appointmentIds": [855],
+    "messageIds": [1133, 1134],
+    "note": "调试期另生成 853/854 订单与 1129-1132 消息，已在正式跑前清理；本表只列最终验收轮数据"
+  },
+  "afterCleanup": {
+    "appointment": 26,
+    "message": 152,
+    "adminLog": 39,
+    "user": 4,
+    "tutor": 2,
+    "tutorViolation": 1,
+    "subject": 6,
+    "messageType": { "1": 54, "2": 63, "3": 23, "4": 12 },
+    "tutors": [
+      { "id": 1, "price": 120.00, "status": 1, "creditScore": 90, "violationCount": 1 },
+      { "id": 2, "price": 150.00, "status": 1, "creditScore": 100, "violationCount": 0 }
+    ]
+  },
+  "existingMessageReadStateDiff": 0,
+  "cleanupCommands": [
+    "DELETE FROM appointment WHERE id > 26",
+    "DELETE FROM message WHERE id > 316",
+    "UPDATE tutor SET price=120.00,status=1,credit_score=90,violation_count=1 WHERE id=1",
+    "UPDATE tutor SET price=150.00,status=1,credit_score=100,violation_count=0 WHERE id=2"
+  ],
+  "result": "PASS: 清理后与测试前基线逐项一致"
+}

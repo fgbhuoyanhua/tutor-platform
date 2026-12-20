@@ -1,0 +1,16 @@
+[2m17:54:44[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/messages/unread[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1135:18)
+    at afterConnectMultiple (node:net:1716:7)
+[2m17:55:14[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/messages/unread[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1135:18)
+    at afterConnectMultiple (node:net:1716:7)
+[2m17:55:44[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/messages/unread[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1135:18)
+    at afterConnectMultiple (node:net:1716:7)
+[2m17:56:14[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/messages/unread[39m
+AggregateError [ECONNREFUSED]: 
+    at internalConnectMultiple (node:net:1135:18)
+    at afterConnectMultiple (node:net:1716:7)

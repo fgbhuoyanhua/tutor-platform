@@ -1,0 +1,5 @@
+﻿mysql: [Warning] Using a password on the command line interface can be insecure.
+1	admin	NULL
+2	tutor01	/api/users/avatar/2/437598b9c9a9474484941410029e85fa.png
+3	tutor02	/api/users/avatar/3/75f2a5fb82ff475090e46bafe5e2fb23.png
+4	student01	/api/users/avatar/4/9ebff778a78f4c1f8b59a807754ff0b4.png

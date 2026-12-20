@@ -1,0 +1,60 @@
+{
+  "time": "2026-12-20T04:21:00.723Z",
+  "results": [
+    {
+      "name": "注册页有页脚且可打开隐私政策正文",
+      "ok": true,
+      "detail": "footer=true, dialogLen=84"
+    },
+    {
+      "name": "找家教半屏布局卡片不溢出、头像不被压扁",
+      "ok": true,
+      "detail": "{\"cards\":[{\"name\":\"王老师\",\"w\":492,\"h\":198,\"avatarW\":48}],\"docW\":760,\"winW\":760}"
+    },
+    {
+      "name": "智能推荐弹窗滚动区 CSS 生效",
+      "ok": true,
+      "detail": "{\"overflowY\":\"auto\",\"maxHeight\":\"540px\",\"scrollable\":true}"
+    },
+    {
+      "name": "热门家教榜弹窗滚动区 CSS 生效",
+      "ok": true,
+      "detail": "{\"overflowY\":\"auto\",\"maxHeight\":\"540px\",\"scrollable\":true}"
+    },
+    {
+      "name": "找家教详情发消息携带 from=tutors 且消息页显示返回按钮",
+      "ok": true,
+      "detail": "http://127.0.0.1:5173/messages?uid=2&name=%E7%8E%8B%E8%80%81%E5%B8%88&from=tutors"
+    },
+    {
+      "name": "投诉页状态概览 4 张卡片数量正确",
+      "ok": true,
+      "detail": "4 全部 / 1 待处理 / 2 已成立 / 1 已驳回"
+    },
+    {
+      "name": "投诉概览点待处理筛选出测试投诉",
+      "ok": true,
+      "detail": "rows=1"
+    },
+    {
+      "name": "投诉概览点已成立筛选正确",
+      "ok": true,
+      "detail": "rows=2"
+    },
+    {
+      "name": "投诉证据页内弹窗预览成功无 401",
+      "ok": true,
+      "detail": "img=1, bad=[]"
+    },
+    {
+      "name": "公告分页首次 20 条，点击加载更多到 25 条",
+      "ok": true,
+      "detail": "before=20, btn=\"加载更多公告（已显示 20 / 25）\", after=25, gone=true"
+    },
+    {
+      "name": "老师订单列表显示调课申请时间和处理时间",
+      "ok": true,
+      "detail": "申请时间=true, 处理时间=true"
+    }
+  ]
+}

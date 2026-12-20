@@ -1,0 +1,6 @@
+﻿mysql: [Warning] Using a password on the command line interface can be insecure.
+39
+1	admin	1	$2a$10$
+2	tutor01	1	$2a$10$
+3	tutor02	1	$2a$10$
+4	student01	1	$2a$10$

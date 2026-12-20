@@ -1,0 +1,23 @@
+{
+  "verified_at": "2026-12-06",
+  "matrix_rows": 73,
+  "cells": 292,
+  "all_pass": true,
+  "role_mismatch_cells": 98,
+  "role_mismatch_all_403": true,
+  "anonymous_private_cells": 63,
+  "anonymous_private_all_401": true,
+  "public_get_cells": 7,
+  "public_get_all_200": true,
+  "http_500_or_body_500": [],
+  "temp_accounts_remaining": 0,
+  "admin_log_target_999999_remaining": 0,
+  "message_type4": 12,
+  "database": {
+    "user": 4,
+    "appointment": 26,
+    "message": 152,
+    "admin_log": 39,
+    "tutor_violation": 1
+  }
+}

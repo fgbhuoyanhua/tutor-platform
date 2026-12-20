@@ -1,0 +1,16 @@
+
+> tutor-platform-web@1.0.0 dev
+> vite --port 5173 --host 127.0.0.1
+
+
+  [32m[1mVITE[22m v5.4.21[39m  [2mready in [0m[1m1171[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m5173[22m/[39m
+[2m17:50:13[22m [36m[1m[vite][22m[39m [32mpage reload [39m[2mE:/毕业设计/project/frontend-common/src/index.ts[22m
+[2m17:50:24[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/components/layout/MainLayout.vue[22m
+[2m17:50:27[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/components/layout/MainLayout.vue[22m
+[2m17:50:29[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/components/layout/MainLayout.vue[22m
+[2m17:50:32[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/components/layout/MainLayout.vue[22m
+[2m17:50:36[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/components/layout/MainLayout.vue[22m
+[2m17:50:38[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/components/layout/MainLayout.vue?vue&type=style&index=0&scoped=ccff5985&lang.css[22m
+[2m17:50:40[22m [36m[1m[vite][22m[39m [32mhmr update [39m[2m/src/components/layout/MainLayout.vue, /src/views/admin/UserManage.vue, /src/views/auth/Login.vue, /src/views/dashboard/Home.vue[22m

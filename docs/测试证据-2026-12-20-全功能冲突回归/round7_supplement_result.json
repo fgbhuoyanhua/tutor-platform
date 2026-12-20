@@ -1,0 +1,934 @@
+{
+  "time": "2026-12-20T17:26:58.022828",
+  "total": 185,
+  "passed": 185,
+  "failed": 0,
+  "failed_items": [],
+  "records": [
+    {
+      "name": "登录 student_t01",
+      "pass": true,
+      "detail": "170"
+    },
+    {
+      "name": "登录 student_t02",
+      "pass": true,
+      "detail": "171"
+    },
+    {
+      "name": "登录 tutor_t01",
+      "pass": true,
+      "detail": "160"
+    },
+    {
+      "name": "登录 admin_t01",
+      "pass": true,
+      "detail": "175"
+    },
+    {
+      "name": "登录 student_t05",
+      "pass": true,
+      "detail": "174"
+    },
+    {
+      "name": "student_t01 通知列表接口",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": []}"
+    },
+    {
+      "name": "student_t01 全部通知均有 id/内容/类型/时间且不混入私信",
+      "pass": true,
+      "detail": "n=0 sample=[]"
+    },
+    {
+      "name": "student_t01 未读统计接口",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"noticeUnread\": 0, \"privateUnread\": 0, \"total\": 0}}"
+    },
+    {
+      "name": "student_t01 通知未读数与列表逐条统计一致",
+      "pass": true,
+      "detail": "api={'noticeUnread': 0, 'privateUnread': 0, 'total': 0} list=0"
+    },
+    {
+      "name": "student_t01 含订单号的通知关联订单号解析完整",
+      "pass": true,
+      "detail": "bad=[] total=0"
+    },
+    {
+      "name": "tutor_t01 通知列表接口",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": []}"
+    },
+    {
+      "name": "tutor_t01 全部通知均有 id/内容/类型/时间且不混入私信",
+      "pass": true,
+      "detail": "n=0 sample=[]"
+    },
+    {
+      "name": "tutor_t01 未读统计接口",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"noticeUnread\": 0, \"privateUnread\": 0, \"total\": 0}}"
+    },
+    {
+      "name": "tutor_t01 通知未读数与列表逐条统计一致",
+      "pass": true,
+      "detail": "api={'noticeUnread': 0, 'privateUnread': 0, 'total': 0} list=0"
+    },
+    {
+      "name": "tutor_t01 含订单号的通知关联订单号解析完整",
+      "pass": true,
+      "detail": "bad=[] total=0"
+    },
+    {
+      "name": "admin_t01 通知列表接口",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": []}"
+    },
+    {
+      "name": "admin_t01 全部通知均有 id/内容/类型/时间且不混入私信",
+      "pass": true,
+      "detail": "n=0 sample=[]"
+    },
+    {
+      "name": "admin_t01 未读统计接口",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"noticeUnread\": 0, \"privateUnread\": 0, \"total\": 0}}"
+    },
+    {
+      "name": "admin_t01 通知未读数与列表逐条统计一致",
+      "pass": true,
+      "detail": "api={'noticeUnread': 0, 'privateUnread': 0, 'total': 0} list=0"
+    },
+    {
+      "name": "admin_t01 含订单号的通知关联订单号解析完整",
+      "pass": true,
+      "detail": "bad=[] total=0"
+    },
+    {
+      "name": "student_t01 通知列表用于逐条点开",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2851, \"fromId\": 160, \"toId\": 170, \"type\": 2, \"content\": \"您的预约已接单，订单号：20261220172651184396，请按时赴约\", \"isRead\": 0, \"createTime\": \"2026-12-20T17:26:52\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": \"20261220172651184396\"}]}"
+    },
+    {
+      "name": "点开前未读数",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"noticeUnread\": 1, \"privateUnread\": 0, \"total\": 1}}"
+    },
+    {
+      "name": "点开通知同时标记单条已读",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "点开后未读数",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"noticeUnread\": 0, \"privateUnread\": 0, \"total\": 0}}"
+    },
+    {
+      "name": "点开未读通知后通知未读数-1",
+      "pass": true,
+      "detail": "before={'noticeUnread': 1, 'privateUnread': 0, 'total': 1} after={'noticeUnread': 0, 'privateUnread': 0, 'total': 0}"
+    },
+    {
+      "name": "点开后通知列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2851, \"fromId\": 160, \"toId\": 170, \"type\": 2, \"content\": \"您的预约已接单，订单号：20261220172651184396，请按时赴约\", \"isRead\": 1, \"createTime\": \"2026-12-20T17:26:52\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": \"20261220172651184396\"}]}"
+    },
+    {
+      "name": "点开的通知在列表显示已读且内容仍完整",
+      "pass": true,
+      "detail": "{'id': 2851, 'fromId': 160, 'toId': 170, 'type': 2, 'content': '您的预约已接单，订单号：20261220172651184396，请按时赴约', 'isRead': 1, 'createTime': '2026-12-20T17:26:52', 'recalled': 0, 'recalledTime': None, 'deletedFrom': 0, 'deletedTo': 0, 'relatedOrderNo': '20261220172651184396'}"
+    },
+    {
+      "name": "学生给老师发私信",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师会话列表含学生",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"otherId\": 170, \"otherName\": \"林同学\", \"lastContent\": \"详情回归私信_1797758812\", \"lastTime\": \"2026-12-20T17:26:52\", \"unread\": 1}]}"
+    },
+    {
+      "name": "老师会话列表能点开会话",
+      "pass": true,
+      "detail": "[{'otherId': 170, 'otherName': '林同学', 'lastContent': '详情回归私信_1797758812', 'lastTime': '2026-12-20T17:26:52', 'unread': 1}]"
+    },
+    {
+      "name": "老师点开会话看完整私信内容",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2852, \"fromId\": 170, \"toId\": 160, \"type\": 4, \"content\": \"详情回归私信_1797758812\", \"isRead\": 0, \"createTime\": \"2026-12-20T17:26:52\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}]}"
+    },
+    {
+      "name": "私信详情含刚发送完整内容",
+      "pass": true,
+      "detail": "}]"
+    },
+    {
+      "name": "老师回复私信",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "学生点开会话看完整双方消息",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2852, \"fromId\": 170, \"toId\": 160, \"type\": 4, \"content\": \"详情回归私信_1797758812\", \"isRead\": 1, \"createTime\": \"2026-12-20T17:26:52\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}, {\"id\": 2853, \"fromId\": 160, \"toId\": 170, \"type\": 4, \"content\": \"老师回复详情_1797758812\", \"isRead\": 0, \"createTime\": \"2026-12-20T17:26:52\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": null}]}"
+    },
+    {
+      "name": "学生私信详情含双方完整内容",
+      "pass": true,
+      "detail": "e}]"
+    },
+    {
+      "name": "私信不混入通知列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 2851, \"fromId\": 160, \"toId\": 170, \"type\": 2, \"content\": \"您的预约已接单，订单号：20261220172651184396，请按时赴约\", \"isRead\": 1, \"createTime\": \"2026-12-20T17:26:52\", \"recalled\": 0, \"recalledTime\": null, \"deletedFrom\": 0, \"deletedTo\": 0, \"relatedOrderNo\": \"20261220172651184396\"}]}"
+    },
+    {
+      "name": "通知列表无 type4 私信",
+      "pass": true,
+      "detail": "n=1"
+    },
+    {
+      "name": "不能给自己发私信",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"不能给自己发消息\", \"data\": null}"
+    },
+    {
+      "name": "student_t05 公告历史列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 3, \"page\": 1, \"size\": 100, \"records\": [{\"id\": 15, \"title\": \"123\", \"content\": \"456\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:50:10\", \"updateTime\": \"2026-12-19T21:50:12\", \"isRead\": false}, {\"id\": 14, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:16:45\", \"updateTime\": \"2026-12-19T21:16:45\", \"isRead\": false}, {\"id\": 13, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T20:59:55\", \"updateTime\": \"2026-12-19T20:59:55\", \"isRead\": false"
+    },
+    {
+      "name": "student_t05 公告列表字段完整",
+      "pass": true,
+      "detail": "n=3"
+    },
+    {
+      "name": "student_t05 每条公告都能点进详情且标题/全文/时间与列表一致",
+      "pass": true,
+      "detail": "bad=[] total=3"
+    },
+    {
+      "name": "tutor_t01 公告历史列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 3, \"page\": 1, \"size\": 100, \"records\": [{\"id\": 15, \"title\": \"123\", \"content\": \"456\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:50:10\", \"updateTime\": \"2026-12-19T21:50:12\", \"isRead\": false}, {\"id\": 14, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:16:45\", \"updateTime\": \"2026-12-19T21:16:45\", \"isRead\": false}, {\"id\": 13, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T20:59:55\", \"updateTime\": \"2026-12-19T20:59:55\", \"isRead\": false"
+    },
+    {
+      "name": "tutor_t01 公告列表字段完整",
+      "pass": true,
+      "detail": "n=3"
+    },
+    {
+      "name": "tutor_t01 每条公告都能点进详情且标题/全文/时间与列表一致",
+      "pass": true,
+      "detail": "bad=[] total=3"
+    },
+    {
+      "name": "admin_t01 公告历史列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 3, \"page\": 1, \"size\": 100, \"records\": [{\"id\": 15, \"title\": \"123\", \"content\": \"456\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:50:10\", \"updateTime\": \"2026-12-19T21:50:12\", \"isRead\": false}, {\"id\": 14, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:16:45\", \"updateTime\": \"2026-12-19T21:16:45\", \"isRead\": false}, {\"id\": 13, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T20:59:55\", \"updateTime\": \"2026-12-19T20:59:55\", \"isRead\": false"
+    },
+    {
+      "name": "admin_t01 公告列表字段完整",
+      "pass": true,
+      "detail": "n=3"
+    },
+    {
+      "name": "admin_t01 每条公告都能点进详情且标题/全文/时间与列表一致",
+      "pass": true,
+      "detail": "bad=[] total=3"
+    },
+    {
+      "name": "student_t05 公告列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"total\": 3, \"page\": 1, \"size\": 100, \"records\": [{\"id\": 15, \"title\": \"123\", \"content\": \"456\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:50:10\", \"updateTime\": \"2026-12-19T21:50:12\", \"isRead\": false}, {\"id\": 14, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:16:45\", \"updateTime\": \"2026-12-19T21:16:45\", \"isRead\": false}, {\"id\": 13, \"title\": \"【手测】系统公告发布测试\", \"content\": \"这是一条手动测试公告，用于验证学生端和老师端系统公告展示及同步。\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T20:59:55\", \"updateTime\": \"2026-12-19T20:59:55\", \"isRead\": false"
+    },
+    {
+      "name": "student_t05 公告未读数",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 3}"
+    },
+    {
+      "name": "student_t05 公告未读数与列表未读条数一致",
+      "pass": true,
+      "detail": "api=3 list=3"
+    },
+    {
+      "name": "student_t05 点开未读公告详情",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 15, \"title\": \"123\", \"content\": \"456\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:50:10\", \"updateTime\": \"2026-12-19T21:50:12\", \"isRead\": false}}"
+    },
+    {
+      "name": "student_t05 点开公告标记已读",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "student_t05 点开后公告未读数",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 2}"
+    },
+    {
+      "name": "点开未读公告后未读数-1",
+      "pass": true,
+      "detail": "before=3 after=2"
+    },
+    {
+      "name": "student_t05 已读后公告详情仍完整",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 15, \"title\": \"123\", \"content\": \"456\", \"status\": 1, \"pinned\": 0, \"createBy\": 1, \"createTime\": \"2026-12-19T21:50:10\", \"updateTime\": \"2026-12-19T21:50:12\", \"isRead\": true}}"
+    },
+    {
+      "name": "已读公告详情 isRead=true 且正文非空",
+      "pass": true,
+      "detail": "{'id': 15, 'title': '123', 'content': '456', 'status': 1, 'pinned': 0, 'createBy': 1, 'createTime': '2026-12-19T21:50:10', 'updateTime': '2026-12-19T21:50:12', 'isRead': True}"
+    },
+    {
+      "name": "student_t05 全部公告标记已读",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "student_t05 全部已读后未读数",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 0}"
+    },
+    {
+      "name": "全部公告已读后未读数为0",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "管理员新建公告草稿",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 38}"
+    },
+    {
+      "name": "未发布公告学生点不开详情",
+      "pass": true,
+      "detail": "http=404 body={\"code\": 404, \"message\": \"公告不存在\", \"data\": null}"
+    },
+    {
+      "name": "未发布公告不在学生公告列表",
+      "pass": true,
+      "detail": "[15, 14, 13]"
+    },
+    {
+      "name": "管理员发布公告",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "发布后学生点开公告详情",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 38, \"title\": \"详情回归公告_1797758812\", \"content\": \"草稿正文：这条暂未发布\", \"status\": 1, \"pinned\": 1, \"createBy\": 175, \"createTime\": \"2026-12-20T17:26:53\", \"updateTime\": \"2026-12-20T17:26:53\", \"isRead\": false}}"
+    },
+    {
+      "name": "发布后公告详情完整",
+      "pass": true,
+      "detail": "{'id': 38, 'title': '详情回归公告_1797758812', 'content': '草稿正文：这条暂未发布', 'status': 1, 'pinned': 1, 'createBy': 175, 'createTime': '2026-12-20T17:26:53', 'updateTime': '2026-12-20T17:26:53', 'isRead': False}"
+    },
+    {
+      "name": "管理员编辑公告",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "编辑后学生重新点开公告详情",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": {\"id\": 38, \"title\": \"详情回归公告_1797758812_改\", \"content\": \"更新后的完整公告正文\\n第二行\", \"status\": 1, \"pinned\": 0, \"createBy\": 175, \"createTime\": \"2026-12-20T17:26:53\", \"updateTime\": \"2026-12-20T17:26:53\", \"isRead\": false}}"
+    },
+    {
+      "name": "公告编辑后详情同步最新标题与多行正文",
+      "pass": true,
+      "detail": "{'id': 38, 'title': '详情回归公告_1797758812_改', 'content': '更新后的完整公告正文\\n第二行', 'status': 1, 'pinned': 0, 'createBy': 175, 'createTime': '2026-12-20T17:26:53', 'updateTime': '2026-12-20T17:26:53', 'isRead': False}"
+    },
+    {
+      "name": "清理测试公告",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "删除后公告详情不可访问",
+      "pass": true,
+      "detail": "http=404 body={\"code\": 404, \"message\": \"公告不存在\", \"data\": null}"
+    },
+    {
+      "name": "预约今天(D0)允许",
+      "pass": true,
+      "detail": "http=200 body={'code': 200, 'message': 'success', 'data': 1569}"
+    },
+    {
+      "name": "预约非法日期格式被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"请求体格式错误，请检查 JSON 或日期格式\", \"data\": null}"
+    },
+    {
+      "name": "预约空日期被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"预约日期不能为空\", \"data\": null}"
+    },
+    {
+      "name": "预约非整点时段09:00-10:00被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"时间段不合法，仅支持：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00\", \"data\": null}"
+    },
+    {
+      "name": "预约缺老师ID被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"家教信息不能为空\", \"data\": null}"
+    },
+    {
+      "name": "并发2学生抢同一老师同一时段仅1单成功",
+      "pass": true,
+      "detail": "[(200, {'code': 200, 'message': 'success', 'data': 1570}), (400, {'code': 400, 'message': '该时段已被预约，请选择其他时段', 'data': None})]"
+    },
+    {
+      "name": "并发抢同一老师时段后库中有效订单=1",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "同一学生并发抢两个老师同一时段仅1单成功",
+      "pass": true,
+      "detail": "[(200, {'code': 200, 'message': 'success', 'data': 1571}), (400, {'code': 400, 'message': '你在这个时段已有其他课程，请选择其他时间', 'data': None})]"
+    },
+    {
+      "name": "并发双订后该学生该时段有效订单=1",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "并发3学生抢同一老师同一时段仅1单成功",
+      "pass": true,
+      "detail": "[(400, {'code': 400, 'message': '该时段已被预约，请选择其他时段', 'data': None}), (200, {'code': 200, 'message': 'success', 'data': 1572}), (400, {'code': 400, 'message': '该时段已被预约，请选择其他时段', 'data': None})]"
+    },
+    {
+      "name": "同一学生同一时段重复并发下单仅1单成功",
+      "pass": true,
+      "detail": "[(200, {'code': 200, 'message': 'success', 'data': 1573}), (400, {'code': 400, 'message': '该时段已被预约，请选择其他时段', 'data': None})]"
+    },
+    {
+      "name": "老师不能预约自己的家教信息",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权限访问\", \"data\": null}"
+    },
+    {
+      "name": "老师下架自己的家教信息",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "下架老师不可被预约",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"家教信息不存在或未上架\", \"data\": null}"
+    },
+    {
+      "name": "老师重新上架",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "账号禁用老师不可被预约",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"该老师账号当前不可用，暂不可预约\", \"data\": null}"
+    },
+    {
+      "name": "信用分低于60的老师不可被预约",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"该老师信用分受限（当前 59 分，低于 60 分），暂不可预约\", \"data\": null}"
+    },
+    {
+      "name": "限制接单期内的老师不可被预约",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"老师因违规被限制接单至 2026-12-21 17:26，暂不可预约\", \"data\": null}"
+    },
+    {
+      "name": "状态恢复后老师可正常预约",
+      "pass": true,
+      "detail": "http=200 body={'code': 200, 'message': 'success', 'data': 1574}"
+    },
+    {
+      "name": "构造状态机订单I",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1575}"
+    },
+    {
+      "name": "待确认订单不能被学生直接完成",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅授课中状态可确认完成\", \"data\": null}"
+    },
+    {
+      "name": "待确认订单不能被老师直接开始授课",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅已预约状态可开始授课\", \"data\": null}"
+    },
+    {
+      "name": "无关老师不能确认别人的订单",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权操作该订单\", \"data\": null}"
+    },
+    {
+      "name": "订单I老师确认",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "已确认订单老师不能拒绝",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"订单当前状态不可拒绝\", \"data\": null}"
+    },
+    {
+      "name": "已确认订单重复确认被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"订单当前状态不可接单\", \"data\": null}"
+    },
+    {
+      "name": "已确认未开始订单学生不能直接完成",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅授课中状态可确认完成\", \"data\": null}"
+    },
+    {
+      "name": "已确认订单学生不能自助取消",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅待确认状态可取消\", \"data\": null}"
+    },
+    {
+      "name": "订单I老师开始授课",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "授课中订单学生不能取消",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅待确认状态可取消\", \"data\": null}"
+    },
+    {
+      "name": "授课中订单老师不能再次开始",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅已预约状态可开始授课\", \"data\": null}"
+    },
+    {
+      "name": "无关学生不能完成别人订单",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权操作该订单\", \"data\": null}"
+    },
+    {
+      "name": "订单I学生完成",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "已完成订单不能再次完成",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅授课中状态可确认完成\", \"data\": null}"
+    },
+    {
+      "name": "已完成订单老师不能开始",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅已预约状态可开始授课\", \"data\": null}"
+    },
+    {
+      "name": "构造状态机订单J",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 1576}"
+    },
+    {
+      "name": "学生取消待确认订单J",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "已取消订单老师不能确认",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"订单当前状态不可接单\", \"data\": null}"
+    },
+    {
+      "name": "已取消订单不能重复取消",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅待确认状态可取消\", \"data\": null}"
+    },
+    {
+      "name": "收藏陈老师第一次",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "收藏列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 602, \"userId\": 160, \"tutorName\": \"陈老师\", \"avatar\": null, \"subjectId\": 2, \"subjectName\": \"数学\", \"grade\": \"初中\", \"price\": 180.0, \"rating\": 4.8, \"evaluateCount\": 0, \"finishedOrderCount\": 0, \"introduce\": \"【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。\", \"status\": 1, \"school\": \"苏州大学\", \"major\": \"数学\", \"gradeLevel\": \"大三\", \"certStatus\": 2, \"certTime\": \"2026-12-20T16:39:27\", \"creditScore\": 100, \"creditLevel\": \"A\", \"creditLevelLabel\": \"金牌老师\", \"violationCount\": 0, \"city\": \"苏州\", \"restricted\": false, \"recommendScore\": null, \"recommendReason\": null, \"ongoingCount\": null, \"createTime\": \"2026-12-20T16:39:27\"}]}"
+    },
+    {
+      "name": "重复收藏不产生两条记录",
+      "pass": true,
+      "detail": "repeat_http=200 list=[{'id': 602, 'userId': 160, 'tutorName': '陈老师', 'avatar': None, 'subjectId': 2, 'subjectName': '数学', 'grade': '初中', 'price': 180.0, 'rating': 4.8, 'evaluateCount': 0, 'finishedOrderCount': 0, 'introduce': '【扩展测试账号】苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。', 'status': 1, 'school': '苏州大学', 'major': '数学', 'gradeLevel': '大三', 'certStatus': 2, 'certTime': '2026-12-20T16:39:27', 'creditScore': 100, 'creditLevel': 'A', 'creditLevelLabel': '金牌老师', 'violationCount': 0, 'city': '苏州', 'restricted': False, 'recommendScore': None, 'recommendReason': None, 'ongoingCount': None, 'createTime': '2026-12-20T16:39:27'}]"
+    },
+    {
+      "name": "取消收藏清理",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "库中无同老师同时段有效重复订单",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "库中无同学生同日期同时段重复有效/已完成课程",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "构造刘老师D6四档全满",
+      "pass": true,
+      "detail": "[(200, {'code': 200, 'message': 'success', 'data': 1577}), (200, {'code': 200, 'message': 'success', 'data': 1578}), (200, {'code': 200, 'message': 'success', 'data': 1579}), (200, {'code': 200, 'message': 'success', 'data': 1580})]"
+    },
+    {
+      "name": "构造s3同日期同时段另一门课",
+      "pass": true,
+      "detail": "http=200 body={'code': 200, 'message': 'success', 'data': 1581}"
+    },
+    {
+      "name": "空闲时段仍不能加入候补",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"该时段当前可预约，请直接下单，无需候补\", \"data\": null}"
+    },
+    {
+      "name": "学生该时段已有课不能候补其他老师",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"你在这个时段已有其他课程，请选择其他时间\", \"data\": null}"
+    },
+    {
+      "name": "s5可候补时段列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"tutorId\": 603, \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"waitCount\": 0, \"queueLength\": 0}, {\"tutorId\": 603, \"appointDate\": \"2026-12-26\", \"timeSlot\": \"13:00-15:00\", \"waitCount\": 0, \"queueLength\": 0}, {\"tutorId\": 603, \"appointDate\": \"2026-12-26\", \"timeSlot\": \"16:00-18:00\", \"waitCount\": 0, \"queueLength\": 0}, {\"tutorId\": 603, \"appointDate\": \"2026-12-26\", \"timeSlot\": \"19:00-21:00\", \"waitCount\": 0, \"queueLength\": 0}]}"
+    },
+    {
+      "name": "可候补列表只含D6满课四档",
+      "pass": true,
+      "detail": "[{'tutorId': 603, 'appointDate': '2026-12-26', 'timeSlot': '09:00-11:00', 'waitCount': 0, 'queueLength': 0}, {'tutorId': 603, 'appointDate': '2026-12-26', 'timeSlot': '13:00-15:00', 'waitCount': 0, 'queueLength': 0}, {'tutorId': 603, 'appointDate': '2026-12-26', 'timeSlot': '16:00-18:00', 'waitCount': 0, 'queueLength': 0}, {'tutorId': 603, 'appointDate': '2026-12-26', 'timeSlot': '19:00-21:00', 'w"
+    },
+    {
+      "name": "s5候补刘老师D6 09-11",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 83}"
+    },
+    {
+      "name": "同一学生同一时段重复候补被拒",
+      "pass": true,
+      "detail": "http=409 body={\"code\": 409, \"message\": \"你已在该时段候补，请勿重复加入\", \"data\": null}"
+    },
+    {
+      "name": "s2候补刘老师D6 09-11排第二",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": 84}"
+    },
+    {
+      "name": "同一学生并发重复候补仅1条成功",
+      "pass": true,
+      "detail": "[(409, {'code': 409, 'message': '你已在该时段候补，请勿重复加入', 'data': None}), (200, {'code': 200, 'message': 'success', 'data': 85})]"
+    },
+    {
+      "name": "并发重复候补后库中仅1条有效候补",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "s5取消D6 13-15候补",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "s5候补D6 13-15",
+      "pass": true,
+      "detail": "85"
+    },
+    {
+      "name": "s5我的候补列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 85, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"13:00-15:00\", \"status\": 3, \"statusLabel\": \"已取消\", \"createTime\": \"2026-12-20T17:26:56\", \"notifiedAt\": null, \"studentId\": 174, \"studentName\": null, \"expireTime\": null, \"queuePosition\": null}, {\"id\": 83, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:26:55\", \"notifiedAt\": null, \"studentId\": 174, \"studentName\": null, \"expireTime\": null, \"queuePosition\": 1}]}"
+    },
+    {
+      "name": "s5候补排第1位",
+      "pass": true,
+      "detail": "{'id': 83, 'tutorId': 603, 'tutorUserId': 161, 'tutorName': '刘老师', 'subjectName': '英语', 'appointDate': '2026-12-26', 'timeSlot': '09:00-11:00', 'status': 0, 'statusLabel': '等待中', 'createTime': '2026-12-20T17:26:55', 'notifiedAt': None, 'studentId': 174, 'studentName': None, 'expireTime': None, 'queuePosition': 1}"
+    },
+    {
+      "name": "s2我的候补列表",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 84, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:26:56\", \"notifiedAt\": null, \"studentId\": 171, \"studentName\": null, \"expireTime\": null, \"queuePosition\": 2}]}"
+    },
+    {
+      "name": "s2候补排第2位",
+      "pass": true,
+      "detail": "{'id': 84, 'tutorId': 603, 'tutorUserId': 161, 'tutorName': '刘老师', 'subjectName': '英语', 'appointDate': '2026-12-26', 'timeSlot': '09:00-11:00', 'status': 0, 'statusLabel': '等待中', 'createTime': '2026-12-20T17:26:56', 'notifiedAt': None, 'studentId': 171, 'studentName': None, 'expireTime': None, 'queuePosition': 2}"
+    },
+    {
+      "name": "s1取消D6 09-11释放时段",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "释放后s5我的候补",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 85, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"13:00-15:00\", \"status\": 3, \"statusLabel\": \"已取消\", \"createTime\": \"2026-12-20T17:26:56\", \"notifiedAt\": null, \"studentId\": 174, \"studentName\": null, \"expireTime\": null, \"queuePosition\": null}, {\"id\": 83, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"status\": 1, \"statusLabel\": \"已通知\", \"createTime\": \"2026-12-20T17:26:55\", \"notifiedAt\": \"2026-12-20T17:26:56\", \"studentId\": 174, \"studentName\": null, \"expireTime\": \"2026-12-20T17:56:56\", \"queueP"
+    },
+    {
+      "name": "释放后s2我的候补",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 84, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:26:56\", \"notifiedAt\": null, \"studentId\": 171, \"studentName\": null, \"expireTime\": null, \"queuePosition\": 2}]}"
+    },
+    {
+      "name": "释放后仅队首s5被通知(status=1)",
+      "pass": true,
+      "detail": "{'id': 83, 'tutorId': 603, 'tutorUserId': 161, 'tutorName': '刘老师', 'subjectName': '英语', 'appointDate': '2026-12-26', 'timeSlot': '09:00-11:00', 'status': 1, 'statusLabel': '已通知', 'createTime': '2026-12-20T17:26:55', 'notifiedAt': '2026-12-20T17:26:56', 'studentId': 174, 'studentName': None, 'expireTime': '2026-12-20T17:56:56', 'queuePosition': 1}"
+    },
+    {
+      "name": "释放后队尾s2仍等待(status=0)",
+      "pass": true,
+      "detail": "{'id': 84, 'tutorId': 603, 'tutorUserId': 161, 'tutorName': '刘老师', 'subjectName': '英语', 'appointDate': '2026-12-26', 'timeSlot': '09:00-11:00', 'status': 0, 'statusLabel': '等待中', 'createTime': '2026-12-20T17:26:56', 'notifiedAt': None, 'studentId': 171, 'studentName': None, 'expireTime': None, 'queuePosition': 2}"
+    },
+    {
+      "name": "队首s5通知后下单成功",
+      "pass": true,
+      "detail": "http=200 body={'code': 200, 'message': 'success', 'data': 1582}"
+    },
+    {
+      "name": "s5转正后候补状态",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 85, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"13:00-15:00\", \"status\": 3, \"statusLabel\": \"已取消\", \"createTime\": \"2026-12-20T17:26:56\", \"notifiedAt\": null, \"studentId\": 174, \"studentName\": null, \"expireTime\": null, \"queuePosition\": null}, {\"id\": 83, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"status\": 2, \"statusLabel\": \"已转化\", \"createTime\": \"2026-12-20T17:26:55\", \"notifiedAt\": \"2026-12-20T17:26:56\", \"studentId\": 174, \"studentName\": null, \"expireTime\": \"2026-12-20T17:56:56\", \"queueP"
+    },
+    {
+      "name": "s5候补已转化(status=2)",
+      "pass": true,
+      "detail": "{'id': 83, 'tutorId': 603, 'tutorUserId': 161, 'tutorName': '刘老师', 'subjectName': '英语', 'appointDate': '2026-12-26', 'timeSlot': '09:00-11:00', 'status': 2, 'statusLabel': '已转化', 'createTime': '2026-12-20T17:26:55', 'notifiedAt': '2026-12-20T17:26:56', 'studentId': 174, 'studentName': None, 'expireTime': '2026-12-20T17:56:56', 'queuePosition': None}"
+    },
+    {
+      "name": "s5转正后s2候补状态",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 84, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:26:56\", \"notifiedAt\": null, \"studentId\": 171, \"studentName\": null, \"expireTime\": null, \"queuePosition\": 1}]}"
+    },
+    {
+      "name": "s5转正后s2仍等待(status=0)",
+      "pass": true,
+      "detail": "{'id': 84, 'tutorId': 603, 'tutorUserId': 161, 'tutorName': '刘老师', 'subjectName': '英语', 'appointDate': '2026-12-26', 'timeSlot': '09:00-11:00', 'status': 0, 'statusLabel': '等待中', 'createTime': '2026-12-20T17:26:56', 'notifiedAt': None, 'studentId': 171, 'studentName': None, 'expireTime': None, 'queuePosition': 1}"
+    },
+    {
+      "name": "刘老师查看候补队列",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": [{\"id\": 83, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"status\": 2, \"statusLabel\": \"已转化\", \"createTime\": \"2026-12-20T17:26:55\", \"notifiedAt\": \"2026-12-20T17:26:56\", \"studentId\": 174, \"studentName\": \"高同学\", \"expireTime\": \"2026-12-20T17:56:56\", \"queuePosition\": null}, {\"id\": 84, \"tutorId\": 603, \"tutorUserId\": 161, \"tutorName\": \"刘老师\", \"subjectName\": \"英语\", \"appointDate\": \"2026-12-26\", \"timeSlot\": \"09:00-11:00\", \"status\": 0, \"statusLabel\": \"等待中\", \"createTime\": \"2026-12-20T17:26:56\", \"notifiedAt\": null, \"studentId\": 171, \"studentName\": \"黄同学\", \"expireTime\": null, \"queu"
+    },
+    {
+      "name": "刘老师候补队列含s2",
+      "pass": true,
+      "detail": "[{'id': 83, 'tutorId': 603, 'tutorUserId': 161, 'tutorName': '刘老师', 'subjectName': '英语', 'appointDate': '2026-12-26', 'timeSlot': '09:00-11:00', 'status': 2, 'statusLabel': '已转化', 'createTime': '2026-12-20T17:26:55', 'notifiedAt': '2026-12-20T17:26:56', 'studentId': 174, 'studentName': '高同学', 'expireTime': '2026-12-20T17:56:56', 'queuePosition': No"
+    },
+    {
+      "name": "未上架/不存在家教不能候补",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"家教信息不存在或未上架\", \"data\": null}"
+    },
+    {
+      "name": "构造调课测试订单A/C/Own",
+      "pass": true,
+      "detail": "[1583, 1584, 1585]"
+    },
+    {
+      "name": "调课申请改为老师已占用时段被拒",
+      "pass": true,
+      "detail": "http=400 body={'code': 400, 'message': '新时段已被其他预约占用，请选择其他时间', 'data': None}"
+    },
+    {
+      "name": "调课申请改为学生已有课冲突时段被拒",
+      "pass": true,
+      "detail": "http=400 body={'code': 400, 'message': '你在这个时段已有其他课程，请选择其他时间', 'data': None}"
+    },
+    {
+      "name": "调课申请改为原日期原时段被拒",
+      "pass": true,
+      "detail": "http=400 body={'code': 400, 'message': '新时间与原上课时间相同，无需申请调课', 'data': None}"
+    },
+    {
+      "name": "调课日期昨天被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"调课日期不合法，不能早于今天\", \"data\": null}"
+    },
+    {
+      "name": "调课日期第31天被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅支持预约今天起 30 天内的课程（最晚 2027-01-19）\", \"data\": null}"
+    },
+    {
+      "name": "调课旧时段被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"时间段不合法，仅支持：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00\", \"data\": null}"
+    },
+    {
+      "name": "调课午休时段被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"时间段不合法，仅支持：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00\", \"data\": null}"
+    },
+    {
+      "name": "调课非法日期格式被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"日期格式应为 yyyy-MM-dd\", \"data\": null}"
+    },
+    {
+      "name": "合法调课申请A->D10 19-21",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "已有待处理调课时重复申请被拒",
+      "pass": true,
+      "detail": "http=409 body={\"code\": 409, \"message\": \"已有待处理的调课申请，请等待老师回复\", \"data\": null}"
+    },
+    {
+      "name": "构造并发调课订单F",
+      "pass": true,
+      "detail": "1586"
+    },
+    {
+      "name": "并发重复提交调课申请仅1个成功",
+      "pass": true,
+      "detail": "[(200, {'code': 200, 'message': 'success', 'data': None}), (409, {'code': 409, 'message': '已有待处理的调课申请，请等待老师回复', 'data': None})]"
+    },
+    {
+      "name": "并发调课后库中pending仅1条",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "构造调课同意冲突订单G",
+      "pass": true,
+      "detail": "1587"
+    },
+    {
+      "name": "s2申请G改到D10 09-11",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "抢占G目标时段成功",
+      "pass": true,
+      "detail": "http=200 body={'code': 200, 'message': 'success', 'data': 1588}"
+    },
+    {
+      "name": "目标时段被占后老师同意调课被拒",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"新时段已被其他预约占用，请与学生协商其他时间\", \"data\": null}"
+    },
+    {
+      "name": "同意失败后G原时间不变",
+      "pass": true,
+      "detail": "{'appoint_date': datetime.date(2026, 12, 29), 'time_slot': '13:00-15:00'}"
+    },
+    {
+      "name": "同意失败后G调课申请仍待处理",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "构造调课拒绝测试订单G2",
+      "pass": true,
+      "detail": "1589"
+    },
+    {
+      "name": "s2申请G2调课",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "老师填写超长原因拒绝调课",
+      "pass": true,
+      "detail": "http=200 body={\"code\": 200, \"message\": \"success\", \"data\": null}"
+    },
+    {
+      "name": "调课拒绝成功且原因按列宽截断<=255",
+      "pass": true,
+      "detail": "len=255 status=2"
+    },
+    {
+      "name": "有pending调课的订单不能拒绝原订单",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"订单当前状态不可拒绝\", \"data\": null}"
+    },
+    {
+      "name": "有pending调课的订单不能开始授课",
+      "pass": true,
+      "detail": "http=409 body={\"code\": 409, \"message\": \"该订单有待处理的调课申请，请先同意或拒绝后再开始授课\", \"data\": null}"
+    },
+    {
+      "name": "有pending调课的订单不能取消",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"仅待确认状态可取消\", \"data\": null}"
+    },
+    {
+      "name": "无关老师不能同意别人调课",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"订单不存在或无权操作\", \"data\": null}"
+    },
+    {
+      "name": "无关老师不能拒绝别人调课",
+      "pass": true,
+      "detail": "http=400 body={\"code\": 400, \"message\": \"订单不存在或无权操作\", \"data\": null}"
+    },
+    {
+      "name": "构造调课30天边界订单G3",
+      "pass": true,
+      "detail": "1590"
+    },
+    {
+      "name": "调课到第30天边界允许申请",
+      "pass": true,
+      "detail": "http=200 body={'code': 200, 'message': 'success', 'data': None}"
+    },
+    {
+      "name": "学生不能看管理员用户列表 返回403/400",
+      "pass": true,
+      "detail": "http=403 body={'code': 403, 'message': '无权限访问', 'data': None}"
+    },
+    {
+      "name": "学生不能看管理员操作日志 返回403/400",
+      "pass": true,
+      "detail": "http=403 body={'code': 403, 'message': '无权限访问', 'data': None}"
+    },
+    {
+      "name": "学生不能新增公告 返回403/400",
+      "pass": true,
+      "detail": "http=403 body={'code': 403, 'message': '无权限访问', 'data': None}"
+    },
+    {
+      "name": "老师不能新增公告 返回403/400",
+      "pass": true,
+      "detail": "http=403 body={'code': 403, 'message': '无权限访问', 'data': None}"
+    },
+    {
+      "name": "学生不能处理投诉 返回403/400",
+      "pass": true,
+      "detail": "http=403 body={'code': 403, 'message': '无权限访问', 'data': None}"
+    },
+    {
+      "name": "老师不能调整信用分 返回403/400",
+      "pass": true,
+      "detail": "http=403 body={'code': 403, 'message': '无权限访问', 'data': None}"
+    },
+    {
+      "name": "未登录不能看我的候补 返回401",
+      "pass": true,
+      "detail": "http=401 body={'code': 401, 'message': '未登录或登录已过期', 'data': None}"
+    },
+    {
+      "name": "未登录不能看通知 返回401",
+      "pass": true,
+      "detail": "http=401 body={'code': 401, 'message': '未登录或登录已过期', 'data': None}"
+    },
+    {
+      "name": "学生调用老师候补队列接口被403拒绝",
+      "pass": true,
+      "detail": "http=403 body={\"code\": 403, \"message\": \"无权限访问\", \"data\": null}"
+    }
+  ]
+}

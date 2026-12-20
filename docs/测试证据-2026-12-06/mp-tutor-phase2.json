@@ -1,0 +1,32 @@
+[
+  {
+    "name": "5 重进页面恢复基线",
+    "ok": true,
+    "detail": "status=已上架 price=120"
+  },
+  {
+    "name": "6 老师退出登录",
+    "ok": true,
+    "detail": "pages/auth/login"
+  },
+  {
+    "name": "6b 学生登录成功",
+    "ok": true,
+    "detail": "pages/me/index"
+  },
+  {
+    "name": "6c 学生我的页看不到「我的家教信息」",
+    "ok": true,
+    "detail": "[\"投诉举报\",\"修改密码\"]"
+  },
+  {
+    "name": "6d 学生仍能看到「投诉举报」",
+    "ok": true,
+    "detail": "[\"投诉举报\",\"修改密码\"]"
+  },
+  {
+    "name": "6e 收尾回到登录页",
+    "ok": true,
+    "detail": "pages/auth/login"
+  }
+]

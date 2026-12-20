@@ -1,0 +1,3 @@
+CERT_PENDING_TEXT: 资格认证 | 当前状态 | 待审核 | 材料已提交，等待管理员审核，结果会通过站内消息通知。审核期间暂不能重复提交，如需修改请等待审核结果。 | 院校 | 苏州大学 | 专业 | 软件工程 | 年级 | 大二
+HAS_PENDING_TIP true
+HAS_SUBMIT_BUTTON false

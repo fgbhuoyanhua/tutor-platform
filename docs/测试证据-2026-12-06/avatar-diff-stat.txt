@@ -1,0 +1,56 @@
+﻿git : warning: in the working copy of 'backend/src/main/java/com/tutor/platform/controller/UserController.java', LF wil
+l be replaced by CRLF the next time Git touches it
+所在位置 行:1 字符: 33
++ ... 计\project'; git --no-pager diff --stat > 'E:\毕业设计\project\docs\测试证据-2 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (warning: in the... Git touches it:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/security/JwtInterceptor.java', LF will be rep
+laced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/service/UserService.java', LF will be replace
+d by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/service/impl/UserServiceImpl.java', LF will b
+e replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend-common/src/index.ts', LF will be replaced by CRLF the next time Git touches i
+t
+warning: in the working copy of 'mobile-app/api/user.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'mobile-app/pages/favorite/list.uvue', LF will be replaced by CRLF the next time Git to
+uches it
+warning: in the working copy of 'mobile-app/pages/home/index.uvue', LF will be replaced by CRLF the next time Git touch
+es it
+warning: in the working copy of 'mobile-app/pages/me/index.uvue', LF will be replaced by CRLF the next time Git touches
+ it
+warning: in the working copy of 'mobile-app/pages/message/list.uvue', LF will be replaced by CRLF the next time Git tou
+ches it
+warning: in the working copy of 'mobile-app/pages/order/create.uvue', LF will be replaced by CRLF the next time Git tou
+ches it
+warning: in the working copy of 'mobile-app/pages/tutor/detail.uvue', LF will be replaced by CRLF the next time Git tou
+ches it
+warning: in the working copy of 'mobile-app/utils/request.uts', LF will be replaced by CRLF the next time Git touches i
+t
+warning: in the working copy of 'web-app/src/components/layout/MainLayout.vue', LF will be replaced by CRLF the next ti
+me Git touches it
+warning: in the working copy of 'web-app/src/stores/user.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web-app/src/views/tutor/FavoriteList.vue', LF will be replaced by CRLF the next time G
+it touches it
+warning: in the working copy of 'web-app/src/views/tutor/TutorList.vue', LF will be replaced by CRLF the next time Git 
+touches it
+ .../tutor/platform/controller/UserController.java  |  24 ++++-
+ .../tutor/platform/security/JwtInterceptor.java    |  10 ++
+ .../com/tutor/platform/service/UserService.java    |  10 +-
+ .../platform/service/impl/UserServiceImpl.java     | 111 ++++++++++++++++++++-
+ frontend-common/src/index.ts                       |   2 +
+ mobile-app/api/user.ts                             |   7 +-
+ mobile-app/pages/favorite/list.uvue                |   6 +-
+ mobile-app/pages/home/index.uvue                   |   6 +-
+ mobile-app/pages/me/index.uvue                     |  55 +++++++++-
+ mobile-app/pages/message/list.uvue                 |   6 +-
+ mobile-app/pages/order/create.uvue                 |   6 +-
+ mobile-app/pages/tutor/detail.uvue                 |   6 +-
+ mobile-app/utils/request.uts                       |  67 +++++++++++++
+ web-app/src/components/layout/MainLayout.vue       |  56 ++++++++++-
+ web-app/src/stores/user.ts                         |   8 ++
+ web-app/src/views/tutor/FavoriteList.vue           |   7 +-
+ web-app/src/views/tutor/TutorList.vue              |   9 +-
+ 17 files changed, 376 insertions(+), 20 deletions(-)

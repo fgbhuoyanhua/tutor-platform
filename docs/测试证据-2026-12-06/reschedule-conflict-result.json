@@ -1,0 +1,49 @@
+﻿selected 21
+{
+  "appointment_before": 26,
+  "uk_slot_active": [
+    "UNIQUE KEY `uk_slot_active` (`tutor_id`,`appoint_date`,`time_slot`,`active_flag`),"
+  ],
+  "inserted": [
+    {
+      "id": 833,
+      "tutor_id": 2,
+      "appoint_date": "2029-04-09",
+      "time_slot": "03:00-05:00",
+      "status": 1,
+      "active_flag": 1
+    },
+    {
+      "id": 834,
+      "tutor_id": 3,
+      "appoint_date": "2029-04-10",
+      "time_slot": "03:00-05:00",
+      "status": 1,
+      "active_flag": 1
+    }
+  ],
+  "count_conflict_for_tutor_2_at_target": 0,
+  "update_rows": 1,
+  "student_active_at_target_after_accept": [
+    {
+      "id": 833,
+      "tutor_id": 2,
+      "appoint_date": "2029-04-10",
+      "time_slot": "03:00-05:00",
+      "status": 1,
+      "active_flag": 1
+    },
+    {
+      "id": 834,
+      "tutor_id": 3,
+      "appoint_date": "2029-04-10",
+      "time_slot": "03:00-05:00",
+      "status": 1,
+      "active_flag": 1
+    }
+  ],
+  "student_active_count_after_accept": 2,
+  "defect_confirmed": true,
+  "appointment_after_rollback": 26,
+  "test_rows_after_rollback": 0
+}

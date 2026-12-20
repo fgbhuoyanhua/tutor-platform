@@ -1,0 +1,6 @@
+﻿{
+  "uk_slot_active": [
+    "UNIQUE KEY `uk_slot_active` (`tutor_id`,`appoint_date`,`time_slot`,`active_flag`),"
+  ],
+  "existing_student_duplicates": []
+}

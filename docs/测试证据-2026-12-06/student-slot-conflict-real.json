@@ -1,0 +1,43 @@
+{
+    "checked_at":  "2026-12-06 15:55 CST",
+    "scenario":  "student01(userId=4) 同一时段 2032-03-15 03:00-05:00 先约 tutorId=1，再约 tutorId=2",
+    "first_request":  {
+                          "http_status":  200,
+                          "body":  {
+                                       "code":  200,
+                                       "message":  "success",
+                                       "data":  884
+                                   }
+                      },
+    "second_request":  {
+                           "http_status":  400,
+                           "body":  {
+                                        "code":  400,
+                                        "message":  "你在这个时段已有其他课程，请选择其他时间",
+                                        "data":  null
+                                    }
+                       },
+    "created_order_id":  884,
+    "created_message_id":  1203,
+    "appointment_before":  26,
+    "appointment_after_first":  27,
+    "appointment_after_cleanup":  26,
+    "message_before":  152,
+    "message_after_cleanup":  152,
+    "cleanup_sql":  [
+                        "DELETE FROM appointment WHERE id = 884;",
+                        "DELETE FROM message WHERE id = 1203;"
+                    ],
+    "baseline_after":  {
+                           "appointment":  26,
+                           "message":  152,
+                           "admin_log":  39,
+                           "user":  4,
+                           "tutor":  2,
+                           "tutor_violation":  1,
+                           "subject":  6,
+                           "tutor1":  "120.00/1/90/1",
+                           "tutor2":  "150.00/1/100/0"
+                       },
+    "note":  "第二笔 HTTP 400，body code=400，未落库；清理后 appointment=26、message=152。"
+}

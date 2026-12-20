@@ -1,0 +1,25 @@
+{
+  "time": "2026-12-20T04:04:52.943Z",
+  "results": [
+    {
+      "name": "待审核状态提示等待审核且展示可查看材料入口",
+      "ok": true,
+      "detail": "有入口"
+    },
+    {
+      "name": "待审核状态材料页内预览成功无 401",
+      "ok": true,
+      "detail": "[{\"url\":\"http://127.0.0.1:5173/api/tutor-cert/file/2/b4f2a019c50a492e91f3d09935bb7e2b.png\",\"status\":200}]"
+    },
+    {
+      "name": "已驳回状态展示驳回提示与已上传材料入口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "已驳回状态材料页内预览成功无 401",
+      "ok": true,
+      "detail": "[{\"url\":\"http://127.0.0.1:5173/api/tutor-cert/file/2/b4f2a019c50a492e91f3d09935bb7e2b.png\",\"status\":200}]"
+    }
+  ]
+}

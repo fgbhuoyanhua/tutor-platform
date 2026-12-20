@@ -1,0 +1,186 @@
+PASS 登录 student_t01
+PASS 登录 student_t02
+PASS 登录 tutor_t01
+PASS 登录 admin_t01
+PASS 登录 student_t05
+PASS student_t01 通知列表接口
+PASS student_t01 全部通知均有 id/内容/类型/时间且不混入私信
+PASS student_t01 未读统计接口
+PASS student_t01 通知未读数与列表逐条统计一致
+PASS student_t01 含订单号的通知关联订单号解析完整
+PASS tutor_t01 通知列表接口
+PASS tutor_t01 全部通知均有 id/内容/类型/时间且不混入私信
+PASS tutor_t01 未读统计接口
+PASS tutor_t01 通知未读数与列表逐条统计一致
+PASS tutor_t01 含订单号的通知关联订单号解析完整
+PASS admin_t01 通知列表接口
+PASS admin_t01 全部通知均有 id/内容/类型/时间且不混入私信
+PASS admin_t01 未读统计接口
+PASS admin_t01 通知未读数与列表逐条统计一致
+PASS admin_t01 含订单号的通知关联订单号解析完整
+PASS student_t01 通知列表用于逐条点开
+PASS 点开前未读数
+PASS 点开通知同时标记单条已读
+PASS 点开后未读数
+PASS 点开未读通知后通知未读数-1
+PASS 点开后通知列表
+PASS 点开的通知在列表显示已读且内容仍完整
+PASS 学生给老师发私信
+PASS 老师会话列表含学生
+PASS 老师会话列表能点开会话
+PASS 老师点开会话看完整私信内容
+PASS 私信详情含刚发送完整内容
+PASS 老师回复私信
+PASS 学生点开会话看完整双方消息
+PASS 学生私信详情含双方完整内容
+PASS 私信不混入通知列表
+PASS 通知列表无 type4 私信
+PASS 不能给自己发私信
+PASS student_t05 公告历史列表
+PASS student_t05 公告列表字段完整
+PASS student_t05 每条公告都能点进详情且标题/全文/时间与列表一致
+PASS tutor_t01 公告历史列表
+PASS tutor_t01 公告列表字段完整
+PASS tutor_t01 每条公告都能点进详情且标题/全文/时间与列表一致
+PASS admin_t01 公告历史列表
+PASS admin_t01 公告列表字段完整
+PASS admin_t01 每条公告都能点进详情且标题/全文/时间与列表一致
+PASS student_t05 公告列表
+PASS student_t05 公告未读数
+PASS student_t05 公告未读数与列表未读条数一致
+PASS student_t05 点开未读公告详情
+PASS student_t05 点开公告标记已读
+PASS student_t05 点开后公告未读数
+PASS 点开未读公告后未读数-1
+PASS student_t05 已读后公告详情仍完整
+PASS 已读公告详情 isRead=true 且正文非空
+PASS student_t05 全部公告标记已读
+PASS student_t05 全部已读后未读数
+PASS 全部公告已读后未读数为0
+PASS 管理员新建公告草稿
+PASS 未发布公告学生点不开详情
+PASS 未发布公告不在学生公告列表
+PASS 管理员发布公告
+PASS 发布后学生点开公告详情
+PASS 发布后公告详情完整
+PASS 管理员编辑公告
+PASS 编辑后学生重新点开公告详情
+PASS 公告编辑后详情同步最新标题与多行正文
+PASS 清理测试公告
+PASS 删除后公告详情不可访问
+PASS 预约今天(D0)允许
+PASS 预约非法日期格式被拒
+PASS 预约空日期被拒
+PASS 预约非整点时段09:00-10:00被拒
+PASS 预约缺老师ID被拒
+PASS 并发2学生抢同一老师同一时段仅1单成功
+PASS 并发抢同一老师时段后库中有效订单=1
+PASS 同一学生并发抢两个老师同一时段仅1单成功
+PASS 并发双订后该学生该时段有效订单=1
+PASS 并发3学生抢同一老师同一时段仅1单成功
+PASS 同一学生同一时段重复并发下单仅1单成功
+PASS 老师不能预约自己的家教信息
+PASS 老师下架自己的家教信息
+PASS 下架老师不可被预约
+PASS 老师重新上架
+PASS 账号禁用老师不可被预约
+PASS 信用分低于60的老师不可被预约
+PASS 限制接单期内的老师不可被预约
+PASS 状态恢复后老师可正常预约
+PASS 构造状态机订单I
+PASS 待确认订单不能被学生直接完成
+PASS 待确认订单不能被老师直接开始授课
+PASS 无关老师不能确认别人的订单
+PASS 订单I老师确认
+PASS 已确认订单老师不能拒绝
+PASS 已确认订单重复确认被拒
+PASS 已确认未开始订单学生不能直接完成
+PASS 已确认订单学生不能自助取消
+PASS 订单I老师开始授课
+PASS 授课中订单学生不能取消
+PASS 授课中订单老师不能再次开始
+PASS 无关学生不能完成别人订单
+PASS 订单I学生完成
+PASS 已完成订单不能再次完成
+PASS 已完成订单老师不能开始
+PASS 构造状态机订单J
+PASS 学生取消待确认订单J
+PASS 已取消订单老师不能确认
+PASS 已取消订单不能重复取消
+PASS 收藏陈老师第一次
+PASS 收藏列表
+PASS 重复收藏不产生两条记录
+PASS 取消收藏清理
+PASS 库中无同老师同时段有效重复订单
+PASS 库中无同学生同日期同时段重复有效/已完成课程
+PASS 构造刘老师D6四档全满
+PASS 构造s3同日期同时段另一门课
+PASS 空闲时段仍不能加入候补
+PASS 学生该时段已有课不能候补其他老师
+PASS s5可候补时段列表
+PASS 可候补列表只含D6满课四档
+PASS s5候补刘老师D6 09-11
+PASS 同一学生同一时段重复候补被拒
+PASS s2候补刘老师D6 09-11排第二
+PASS 同一学生并发重复候补仅1条成功
+PASS 并发重复候补后库中仅1条有效候补
+PASS s5取消D6 13-15候补
+PASS s5候补D6 13-15
+PASS s5我的候补列表
+PASS s5候补排第1位
+PASS s2我的候补列表
+PASS s2候补排第2位
+PASS s1取消D6 09-11释放时段
+PASS 释放后s5我的候补
+PASS 释放后s2我的候补
+PASS 释放后仅队首s5被通知(status=1)
+PASS 释放后队尾s2仍等待(status=0)
+PASS 队首s5通知后下单成功
+PASS s5转正后候补状态
+PASS s5候补已转化(status=2)
+PASS s5转正后s2候补状态
+PASS s5转正后s2仍等待(status=0)
+PASS 刘老师查看候补队列
+PASS 刘老师候补队列含s2
+PASS 未上架/不存在家教不能候补
+PASS 构造调课测试订单A/C/Own
+PASS 调课申请改为老师已占用时段被拒
+PASS 调课申请改为学生已有课冲突时段被拒
+PASS 调课申请改为原日期原时段被拒
+PASS 调课日期昨天被拒
+PASS 调课日期第31天被拒
+PASS 调课旧时段被拒
+PASS 调课午休时段被拒
+PASS 调课非法日期格式被拒
+PASS 合法调课申请A->D10 19-21
+PASS 已有待处理调课时重复申请被拒
+PASS 构造并发调课订单F
+PASS 并发重复提交调课申请仅1个成功
+PASS 并发调课后库中pending仅1条
+PASS 构造调课同意冲突订单G
+PASS s2申请G改到D10 09-11
+PASS 抢占G目标时段成功
+PASS 目标时段被占后老师同意调课被拒
+PASS 同意失败后G原时间不变
+PASS 同意失败后G调课申请仍待处理
+PASS 构造调课拒绝测试订单G2
+PASS s2申请G2调课
+PASS 老师填写超长原因拒绝调课
+PASS 调课拒绝成功且原因按列宽截断<=255
+PASS 有pending调课的订单不能拒绝原订单
+PASS 有pending调课的订单不能开始授课
+PASS 有pending调课的订单不能取消
+PASS 无关老师不能同意别人调课
+PASS 无关老师不能拒绝别人调课
+PASS 构造调课30天边界订单G3
+PASS 调课到第30天边界允许申请
+PASS 学生不能看管理员用户列表 返回403/400
+PASS 学生不能看管理员操作日志 返回403/400
+PASS 学生不能新增公告 返回403/400
+PASS 老师不能新增公告 返回403/400
+PASS 学生不能处理投诉 返回403/400
+PASS 老师不能调整信用分 返回403/400
+PASS 未登录不能看我的候补 返回401
+PASS 未登录不能看通知 返回401
+PASS 学生调用老师候补队列接口被403拒绝
+SUMMARY total=185 passed=185 failed=0

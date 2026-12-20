@@ -1,0 +1,40 @@
+{
+  "time": "2026-12-20T04:25:43.355Z",
+  "results": [
+    {
+      "name": "学生账号移动端登录",
+      "ok": true,
+      "detail": "pages/home/index"
+    },
+    {
+      "name": "移动端公告分页 20→加载更多→25 条",
+      "ok": true,
+      "detail": "before=20, btn=\"加载更多公告（已加载 20 / 25）\", after=25"
+    },
+    {
+      "name": "移动端投诉概览与 PDF 证据卡片（不渲染裂图）",
+      "ok": true,
+      "detail": "nums=4/1/2/1, claims=4, pdf=1, img=1"
+    },
+    {
+      "name": "移动端投诉概览点待处理筛选正确",
+      "ok": true,
+      "detail": "rows=1"
+    },
+    {
+      "name": "移动端课程表 picker 选日期跳到对应周并加载课程",
+      "ok": true,
+      "detail": "我的课程表 | 上一周 | 本周 | 下一周 | 2026-10-26 ~ 2026-11-01 | 跳到指定日期 | 周一 | 2026-10-26 | 08:00-10:00 | 王老师 · 数学 | 已完成 | 周二 | 2026-10-27 | 08:00-10:00 | 王老师 · 数学 | 已完成 | 周三 | 2026-10-28 | 08:0"
+    },
+    {
+      "name": "移动端老师详情候补返回后 onShow 重新加载且清空旧选中",
+      "ok": true,
+      "detail": "slots=3, activeBefore=1, slotsAfter=3, activeAfter=0"
+    },
+    {
+      "name": "移动端个人资料改地区后首页筛选城市自动刷新",
+      "ok": true,
+      "detail": "cityValue=\"无锡\""
+    }
+  ]
+}

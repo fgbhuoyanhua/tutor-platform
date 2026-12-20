@@ -1,0 +1,17 @@
+﻿warning: in the working copy of 'backend/src/main/java/com/tutor/platform/controller/TutorController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/mapper/AppointmentMapper.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/service/TutorService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/tutor/platform/service/impl/TutorServiceImpl.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/交接单.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend-common/src/api/tutor.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'mobile-app/pages/tutor/my.uvue', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web-app/src/views/tutor/MyTutor.vue', LF will be replaced by CRLF the next time Git touches it
+ .../tutor/platform/controller/TutorController.java | 16 ++++++
+ .../tutor/platform/mapper/AppointmentMapper.java   |  8 +++
+ .../com/tutor/platform/service/TutorService.java   |  6 ++
+ .../platform/service/impl/TutorServiceImpl.java    | 40 +++++++++++++
+ "docs/\344\272\244\346\216\245\345\215\225.md"     | 14 ++++-
+ frontend-common/src/api/tutor.ts                   | 15 +++++
+ mobile-app/pages/tutor/my.uvue                     | 65 ++++++++++++++++++++++
+ web-app/src/views/tutor/MyTutor.vue                | 57 ++++++++++++++++---
+ 8 files changed, 212 insertions(+), 9 deletions(-)

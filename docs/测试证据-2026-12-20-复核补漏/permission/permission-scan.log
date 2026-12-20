@@ -1,0 +1,553 @@
+[12:14:33] 静态解析接口数：107（2026-12-06 版为 73，新增 34 个）
+[12:14:33]   GET    /api/admin/announcements                                       roles=[3] (AdminAnnouncementController.java)
+[12:14:33]   POST   /api/admin/announcements                                       roles=[3] (AdminAnnouncementController.java)
+[12:14:33]   DELETE /api/admin/announcements/{id}                                  roles=[3] (AdminAnnouncementController.java)
+[12:14:33]   PUT    /api/admin/announcements/{id}                                  roles=[3] (AdminAnnouncementController.java)
+[12:14:33]   PUT    /api/admin/announcements/{id}/status                           roles=[3] (AdminAnnouncementController.java)
+[12:14:33]   GET    /api/admin/certs/pending                                       roles=[3] (AdminCertController.java)
+[12:14:33]   PUT    /api/admin/certs/{id}/audit                                    roles=[3] (AdminCertController.java)
+[12:14:33]   GET    /api/admin/complaints                                          roles=[3] (AdminGovernanceController.java)
+[12:14:33]   PUT    /api/admin/complaints/{id}/handle                              roles=[3] (AdminGovernanceController.java)
+[12:14:33]   GET    /api/admin/logs                                                roles=[3] (AdminController.java)
+[12:14:33]   GET    /api/admin/orders                                              roles=[3] (AdminController.java)
+[12:14:33]   GET    /api/admin/orders/pending-intervention                         roles=[3] (AdminOrderTimeoutController.java)
+[12:14:33]   GET    /api/admin/orders/{id}                                         roles=[3] (AdminController.java)
+[12:14:33]   PUT    /api/admin/orders/{id}/cancel                                  roles=[3] (AdminOrderTimeoutController.java)
+[12:14:33]   PUT    /api/admin/orders/{id}/remind                                  roles=[3] (AdminOrderTimeoutController.java)
+[12:14:33]   PUT    /api/admin/orders/{id}/violation                               roles=[3] (AdminOrderTimeoutController.java)
+[12:14:33]   GET    /api/admin/stats                                               roles=[3] (AdminController.java)
+[12:14:33]   POST   /api/admin/subjects                                            roles=[3] (AdminController.java)
+[12:14:33]   DELETE /api/admin/subjects/{id}                                       roles=[3] (AdminController.java)
+[12:14:33]   PUT    /api/admin/subjects/{id}                                       roles=[3] (AdminController.java)
+[12:14:33]   GET    /api/admin/tutor-options                                       roles=[3] (AdminController.java)
+[12:14:33]   GET    /api/admin/tutors/pending                                      roles=[3] (AdminController.java)
+[12:14:33]   PUT    /api/admin/tutors/{id}/audit                                   roles=[3] (AdminController.java)
+[12:14:33]   GET    /api/admin/users                                               roles=[3] (AdminController.java)
+[12:14:33]   PUT    /api/admin/users/{id}/credit                                   roles=[3] (AdminGovernanceController.java)
+[12:14:33]   PUT    /api/admin/users/{id}/restriction/clear                        roles=[3] (AdminController.java)
+[12:14:33]   PUT    /api/admin/users/{id}/status                                   roles=[3] (AdminController.java)
+[12:14:33]   PUT    /api/admin/users/{id}/unfreeze                                 roles=[3] (AdminController.java)
+[12:14:33]   PUT    /api/admin/users/{userId}/reset-password                       roles=[3] (AdminController.java)
+[12:14:33]   GET    /api/admin/violations                                          roles=[3] (AdminGovernanceController.java)
+[12:14:33]   PUT    /api/admin/violations/{id}/revoke                              roles=[3] (AdminGovernanceController.java)
+[12:14:33]   GET    /api/announcements                                             roles=[] (AnnouncementController.java)
+[12:14:33]   PUT    /api/announcements/read-all                                    roles=[] (AnnouncementController.java)
+[12:14:33]   GET    /api/announcements/unread-count                                roles=[] (AnnouncementController.java)
+[12:14:33]   GET    /api/announcements/{id}                                        roles=[] (AnnouncementController.java)
+[12:14:33]   PUT    /api/announcements/{id}/read                                   roles=[] (AnnouncementController.java)
+[12:14:33]   GET    /api/appointments                                              roles=[] (OrderController.java)
+[12:14:33]   POST   /api/appointments                                              roles=[1] (OrderController.java)
+[12:14:33]   PUT    /api/appointments/{id}/cancel                                  roles=[1] (OrderController.java)
+[12:14:33]   PUT    /api/appointments/{id}/confirm                                 roles=[2] (OrderController.java)
+[12:14:33]   PUT    /api/appointments/{id}/finish                                  roles=[1] (OrderController.java)
+[12:14:33]   PUT    /api/appointments/{id}/reject                                  roles=[2] (OrderController.java)
+[12:14:33]   POST   /api/appointments/{id}/reschedule                              roles=[1] (OrderController.java)
+[12:14:33]   PUT    /api/appointments/{id}/reschedule/accept                       roles=[2] (OrderController.java)
+[12:14:33]   PUT    /api/appointments/{id}/reschedule/reject                       roles=[2] (OrderController.java)
+[12:14:33]   PUT    /api/appointments/{id}/start                                   roles=[2] (OrderController.java)
+[12:14:33]   GET    /api/auth/code                                                 roles=[] (AuthController.java)
+[12:14:33]   POST   /api/auth/login                                                roles=[] (AuthController.java)
+[12:14:33]   POST   /api/auth/register                                             roles=[] (AuthController.java)
+[12:14:33]   POST   /api/complaints                                                roles=[1] (GovernanceController.java)
+[12:14:33]   POST   /api/complaints/evidence                                       roles=[1] (GovernanceController.java)
+[12:14:33]   GET    /api/complaints/evidence/{ownerUserId}/{fileName}              roles=[] (GovernanceController.java)
+[12:14:33]   GET    /api/complaints/my                                             roles=[1] (GovernanceController.java)
+[12:14:33]   POST   /api/evaluations                                               roles=[1] (EvaluationController.java)
+[12:14:33]   GET    /api/evaluations/my/order-ids                                  roles=[1] (EvaluationController.java)
+[12:14:33]   GET    /api/evaluations/tutor/{userId}                                roles=[] (EvaluationController.java)
+[12:14:33]   PUT    /api/evaluations/{id}/reply                                    roles=[2] (EvaluationController.java)
+[12:14:33]   GET    /api/favorites                                                 roles=[] (FavoriteController.java)
+[12:14:33]   DELETE /api/favorites/{tutorId}                                       roles=[1] (FavoriteController.java)
+[12:14:33]   POST   /api/favorites/{tutorId}                                       roles=[1] (FavoriteController.java)
+[12:14:33]   GET    /api/messages                                                  roles=[] (MessageController.java)
+[12:14:33]   POST   /api/messages                                                  roles=[] (MessageController.java)
+[12:14:33]   GET    /api/messages/admin-contact                                    roles=[] (MessageController.java)
+[12:14:33]   GET    /api/messages/conversation/{otherId}                           roles=[] (MessageController.java)
+[12:14:33]   GET    /api/messages/conversations                                    roles=[] (MessageController.java)
+[12:14:33]   DELETE /api/messages/read                                             roles=[] (MessageController.java)
+[12:14:33]   PUT    /api/messages/read                                             roles=[] (MessageController.java)
+[12:14:33]   GET    /api/messages/unread                                           roles=[] (MessageController.java)
+[12:14:33]   GET    /api/messages/unread-counts                                    roles=[] (MessageController.java)
+[12:14:33]   DELETE /api/messages/{id}                                             roles=[] (MessageController.java)
+[12:14:33]   PUT    /api/messages/{id}/read                                        roles=[] (MessageController.java)
+[12:14:33]   POST   /api/messages/{id}/recall                                      roles=[] (MessageController.java)
+[12:14:33]   POST   /api/reports                                                   roles=[2] (StudyReportController.java)
+[12:14:33]   GET    /api/reports/{orderId}                                         roles=[] (StudyReportController.java)
+[12:14:33]   GET    /api/subjects                                                  roles=[] (SubjectController.java)
+[12:14:33]   POST   /api/tutor-cert                                                roles=[2] (TutorCertController.java)
+[12:14:33]   GET    /api/tutor-cert/file/{ownerUserId}/{fileName}                  roles=[] (TutorCertController.java)
+[12:14:33]   GET    /api/tutor-cert/my                                             roles=[2] (TutorCertController.java)
+[12:14:33]   POST   /api/tutor-cert/upload                                         roles=[2] (TutorCertController.java)
+[12:14:33]   GET    /api/tutor/bill                                                roles=[2] (GovernanceController.java)
+[12:14:33]   GET    /api/tutor/bill/export                                         roles=[2] (GovernanceController.java)
+[12:14:33]   GET    /api/tutors                                                    roles=[] (TutorController.java)
+[12:14:33]   POST   /api/tutors                                                    roles=[2] (TutorController.java)
+[12:14:33]   GET    /api/tutors/dashboard                                          roles=[2] (TutorController.java)
+[12:14:33]   GET    /api/tutors/income                                             roles=[2] (TutorController.java)
+[12:14:33]   GET    /api/tutors/income/trend                                       roles=[2] (TutorController.java)
+[12:14:33]   GET    /api/tutors/mine                                               roles=[2] (TutorController.java)
+[12:14:33]   GET    /api/tutors/my-students                                        roles=[2] (TutorController.java)
+[12:14:33]   GET    /api/tutors/my-students/{studentId}                            roles=[2] (TutorController.java)
+[12:14:33]   GET    /api/tutors/ranking                                            roles=[] (TutorController.java)
+[12:14:33]   GET    /api/tutors/recommend                                          roles=[] (TutorController.java)
+[12:14:33]   GET    /api/tutors/recommend-ranked                                   roles=[] (TutorController.java)
+[12:14:33]   GET    /api/tutors/recommend-weights                                  roles=[] (TutorController.java)
+[12:14:33]   GET    /api/tutors/{id}                                               roles=[] (TutorController.java)
+[12:14:33]   PUT    /api/tutors/{id}                                               roles=[2] (TutorController.java)
+[12:14:33]   PUT    /api/tutors/{id}/offline                                       roles=[2] (TutorController.java)
+[12:14:33]   PUT    /api/tutors/{id}/online                                        roles=[2] (TutorController.java)
+[12:14:33]   POST   /api/users/avatar                                              roles=[] (UserController.java)
+[12:14:33]   GET    /api/users/avatar/{ownerUserId}/{fileName}                     roles=[] (UserController.java)
+[12:14:33]   PUT    /api/users/password                                            roles=[] (UserController.java)
+[12:14:33]   GET    /api/users/profile                                             roles=[] (UserController.java)
+[12:14:33]   PUT    /api/users/profile                                             roles=[] (UserController.java)
+[12:14:33]   POST   /api/waitlist                                                  roles=[1] (WaitlistController.java)
+[12:14:33]   GET    /api/waitlist/available-slots                                  roles=[1] (WaitlistController.java)
+[12:14:33]   GET    /api/waitlist/my                                               roles=[1] (WaitlistController.java)
+[12:14:33]   GET    /api/waitlist/tutor-list                                       roles=[2, 3] (WaitlistController.java)
+[12:14:33]   DELETE /api/waitlist/{id}                                             roles=[1] (WaitlistController.java)
+[12:14:34] 后端健康检查：200
+[12:14:34] 扫描前数据库基线：{"user": 5, "tutor": 2, "appointment": 22, "message": 186, "admin_log": 60, "evaluation": 6, "tutor_violation": 3, "subject": 6}
+[12:14:35] 登录成功：student01 uid=4 role=1
+[12:14:35] 登录成功：tutor01 uid=2 role=2
+[12:14:35] 登录成功：admin uid=1 role=3
+[12:14:36] 临时角色账号已创建：__perm_scan_student_121435(uid=157,role=1), __perm_scan_tutor_121435(uid=158,role=2), __perm_scan_admin_121435(uid=159,role=3)
+[12:14:36] [01/107] student   GET    /api/admin/announcements -> 403 ROLE_403 PASS
+[12:14:36] [01/107] tutor     GET    /api/admin/announcements -> 403 ROLE_403 PASS
+[12:14:37] [01/107] admin     GET    /api/admin/announcements -> 200 ROLE_ALLOWED PASS
+[12:14:37] [01/107] anonymous GET    /api/admin/announcements -> 401 ANON_401 PASS
+[12:14:37] [02/107] student   POST   /api/admin/announcements -> 403 ROLE_403 PASS
+[12:14:37] [02/107] tutor     POST   /api/admin/announcements -> 403 ROLE_403 PASS
+[12:14:37] [02/107] admin     POST   /api/admin/announcements -> 400 ROLE_ALLOWED PASS
+[12:14:37] [02/107] anonymous POST   /api/admin/announcements -> 401 ANON_401 PASS
+[12:14:37] [03/107] student   DELETE /api/admin/announcements/{id} -> 403 ROLE_403 PASS
+[12:14:37] [03/107] tutor     DELETE /api/admin/announcements/{id} -> 403 ROLE_403 PASS
+[12:14:37] [03/107] admin     DELETE /api/admin/announcements/{id} -> 404 ROLE_ALLOWED PASS
+[12:14:37] [03/107] anonymous DELETE /api/admin/announcements/{id} -> 401 ANON_401 PASS
+[12:14:37] [04/107] student   PUT    /api/admin/announcements/{id} -> 403 ROLE_403 PASS
+[12:14:37] [04/107] tutor     PUT    /api/admin/announcements/{id} -> 403 ROLE_403 PASS
+[12:14:37] [04/107] admin     PUT    /api/admin/announcements/{id} -> 404 ROLE_ALLOWED PASS
+[12:14:37] [04/107] anonymous PUT    /api/admin/announcements/{id} -> 401 ANON_401 PASS
+[12:14:37] [05/107] student   PUT    /api/admin/announcements/{id}/status -> 403 ROLE_403 PASS
+[12:14:37] [05/107] tutor     PUT    /api/admin/announcements/{id}/status -> 403 ROLE_403 PASS
+[12:14:37] [05/107] admin     PUT    /api/admin/announcements/{id}/status -> 404 ROLE_ALLOWED PASS
+[12:14:37] [05/107] anonymous PUT    /api/admin/announcements/{id}/status -> 401 ANON_401 PASS
+[12:14:37] [06/107] student   GET    /api/admin/certs/pending -> 403 ROLE_403 PASS
+[12:14:37] [06/107] tutor     GET    /api/admin/certs/pending -> 403 ROLE_403 PASS
+[12:14:37] [06/107] admin     GET    /api/admin/certs/pending -> 200 ROLE_ALLOWED PASS
+[12:14:37] [06/107] anonymous GET    /api/admin/certs/pending -> 401 ANON_401 PASS
+[12:14:37] [07/107] student   PUT    /api/admin/certs/{id}/audit -> 403 ROLE_403 PASS
+[12:14:37] [07/107] tutor     PUT    /api/admin/certs/{id}/audit -> 403 ROLE_403 PASS
+[12:14:37] [07/107] admin     PUT    /api/admin/certs/{id}/audit -> 404 ROLE_ALLOWED PASS
+[12:14:37] [07/107] anonymous PUT    /api/admin/certs/{id}/audit -> 401 ANON_401 PASS
+[12:14:37] [08/107] student   GET    /api/admin/complaints -> 403 ROLE_403 PASS
+[12:14:37] [08/107] tutor     GET    /api/admin/complaints -> 403 ROLE_403 PASS
+[12:14:37] [08/107] admin     GET    /api/admin/complaints -> 200 ROLE_ALLOWED PASS
+[12:14:37] [08/107] anonymous GET    /api/admin/complaints -> 401 ANON_401 PASS
+[12:14:37] [09/107] student   PUT    /api/admin/complaints/{id}/handle -> 403 ROLE_403 PASS
+[12:14:37] [09/107] tutor     PUT    /api/admin/complaints/{id}/handle -> 403 ROLE_403 PASS
+[12:14:37] [09/107] admin     PUT    /api/admin/complaints/{id}/handle -> 404 ROLE_ALLOWED PASS
+[12:14:37] [09/107] anonymous PUT    /api/admin/complaints/{id}/handle -> 401 ANON_401 PASS
+[12:14:37] [10/107] student   GET    /api/admin/logs -> 403 ROLE_403 PASS
+[12:14:37] [10/107] tutor     GET    /api/admin/logs -> 403 ROLE_403 PASS
+[12:14:37] [10/107] admin     GET    /api/admin/logs -> 200 ROLE_ALLOWED PASS
+[12:14:37] [10/107] anonymous GET    /api/admin/logs -> 401 ANON_401 PASS
+[12:14:37] [11/107] student   GET    /api/admin/orders -> 403 ROLE_403 PASS
+[12:14:37] [11/107] tutor     GET    /api/admin/orders -> 403 ROLE_403 PASS
+[12:14:37] [11/107] admin     GET    /api/admin/orders -> 200 ROLE_ALLOWED PASS
+[12:14:37] [11/107] anonymous GET    /api/admin/orders -> 401 ANON_401 PASS
+[12:14:37] [12/107] student   GET    /api/admin/orders/pending-intervention -> 403 ROLE_403 PASS
+[12:14:37] [12/107] tutor     GET    /api/admin/orders/pending-intervention -> 403 ROLE_403 PASS
+[12:14:38] [12/107] admin     GET    /api/admin/orders/pending-intervention -> 200 ROLE_ALLOWED PASS
+[12:14:38] [12/107] anonymous GET    /api/admin/orders/pending-intervention -> 401 ANON_401 PASS
+[12:14:38] [13/107] student   GET    /api/admin/orders/{id} -> 403 ROLE_403 PASS
+[12:14:38] [13/107] tutor     GET    /api/admin/orders/{id} -> 403 ROLE_403 PASS
+[12:14:38] [13/107] admin     GET    /api/admin/orders/{id} -> 404 ROLE_ALLOWED PASS
+[12:14:38] [13/107] anonymous GET    /api/admin/orders/{id} -> 401 ANON_401 PASS
+[12:14:38] [14/107] student   PUT    /api/admin/orders/{id}/cancel -> 403 ROLE_403 PASS
+[12:14:38] [14/107] tutor     PUT    /api/admin/orders/{id}/cancel -> 403 ROLE_403 PASS
+[12:14:38] [14/107] admin     PUT    /api/admin/orders/{id}/cancel -> 404 ROLE_ALLOWED PASS
+[12:14:38] [14/107] anonymous PUT    /api/admin/orders/{id}/cancel -> 401 ANON_401 PASS
+[12:14:38] [15/107] student   PUT    /api/admin/orders/{id}/remind -> 403 ROLE_403 PASS
+[12:14:38] [15/107] tutor     PUT    /api/admin/orders/{id}/remind -> 403 ROLE_403 PASS
+[12:14:38] [15/107] admin     PUT    /api/admin/orders/{id}/remind -> 404 ROLE_ALLOWED PASS
+[12:14:38] [15/107] anonymous PUT    /api/admin/orders/{id}/remind -> 401 ANON_401 PASS
+[12:14:38] [16/107] student   PUT    /api/admin/orders/{id}/violation -> 403 ROLE_403 PASS
+[12:14:38] [16/107] tutor     PUT    /api/admin/orders/{id}/violation -> 403 ROLE_403 PASS
+[12:14:38] [16/107] admin     PUT    /api/admin/orders/{id}/violation -> 404 ROLE_ALLOWED PASS
+[12:14:38] [16/107] anonymous PUT    /api/admin/orders/{id}/violation -> 401 ANON_401 PASS
+[12:14:38] [17/107] student   GET    /api/admin/stats -> 403 ROLE_403 PASS
+[12:14:38] [17/107] tutor     GET    /api/admin/stats -> 403 ROLE_403 PASS
+[12:14:38] [17/107] admin     GET    /api/admin/stats -> 200 ROLE_ALLOWED PASS
+[12:14:38] [17/107] anonymous GET    /api/admin/stats -> 401 ANON_401 PASS
+[12:14:38] [18/107] student   POST   /api/admin/subjects -> 403 ROLE_403 PASS
+[12:14:38] [18/107] tutor     POST   /api/admin/subjects -> 403 ROLE_403 PASS
+[12:14:38] [18/107] admin     POST   /api/admin/subjects -> 400 ROLE_ALLOWED PASS
+[12:14:38] [18/107] anonymous POST   /api/admin/subjects -> 401 ANON_401 PASS
+[12:14:38] [19/107] student   DELETE /api/admin/subjects/{id} -> 403 ROLE_403 PASS
+[12:14:38] [19/107] tutor     DELETE /api/admin/subjects/{id} -> 403 ROLE_403 PASS
+[12:14:38] [19/107] admin     DELETE /api/admin/subjects/{id} -> 404 ROLE_ALLOWED PASS
+[12:14:38] [19/107] anonymous DELETE /api/admin/subjects/{id} -> 401 ANON_401 PASS
+[12:14:38] [20/107] student   PUT    /api/admin/subjects/{id} -> 403 ROLE_403 PASS
+[12:14:38] [20/107] tutor     PUT    /api/admin/subjects/{id} -> 403 ROLE_403 PASS
+[12:14:38] [20/107] admin     PUT    /api/admin/subjects/{id} -> 404 ROLE_ALLOWED PASS
+[12:14:38] [20/107] anonymous PUT    /api/admin/subjects/{id} -> 401 ANON_401 PASS
+[12:14:38] [21/107] student   GET    /api/admin/tutor-options -> 403 ROLE_403 PASS
+[12:14:38] [21/107] tutor     GET    /api/admin/tutor-options -> 403 ROLE_403 PASS
+[12:14:38] [21/107] admin     GET    /api/admin/tutor-options -> 200 ROLE_ALLOWED PASS
+[12:14:38] [21/107] anonymous GET    /api/admin/tutor-options -> 401 ANON_401 PASS
+[12:14:38] [22/107] student   GET    /api/admin/tutors/pending -> 403 ROLE_403 PASS
+[12:14:38] [22/107] tutor     GET    /api/admin/tutors/pending -> 403 ROLE_403 PASS
+[12:14:38] [22/107] admin     GET    /api/admin/tutors/pending -> 200 ROLE_ALLOWED PASS
+[12:14:38] [22/107] anonymous GET    /api/admin/tutors/pending -> 401 ANON_401 PASS
+[12:14:38] [23/107] student   PUT    /api/admin/tutors/{id}/audit -> 403 ROLE_403 PASS
+[12:14:38] [23/107] tutor     PUT    /api/admin/tutors/{id}/audit -> 403 ROLE_403 PASS
+[12:14:38] [23/107] admin     PUT    /api/admin/tutors/{id}/audit -> 400 ROLE_ALLOWED PASS
+[12:14:38] [23/107] anonymous PUT    /api/admin/tutors/{id}/audit -> 401 ANON_401 PASS
+[12:14:38] [24/107] student   GET    /api/admin/users -> 403 ROLE_403 PASS
+[12:14:38] [24/107] tutor     GET    /api/admin/users -> 403 ROLE_403 PASS
+[12:14:38] [24/107] admin     GET    /api/admin/users -> 200 ROLE_ALLOWED PASS
+[12:14:38] [24/107] anonymous GET    /api/admin/users -> 401 ANON_401 PASS
+[12:14:39] [25/107] student   PUT    /api/admin/users/{id}/credit -> 403 ROLE_403 PASS
+[12:14:39] [25/107] tutor     PUT    /api/admin/users/{id}/credit -> 403 ROLE_403 PASS
+[12:14:39] [25/107] admin     PUT    /api/admin/users/{id}/credit -> 404 ROLE_ALLOWED PASS
+[12:14:39] [25/107] anonymous PUT    /api/admin/users/{id}/credit -> 401 ANON_401 PASS
+[12:14:39] [26/107] student   PUT    /api/admin/users/{id}/restriction/clear -> 403 ROLE_403 PASS
+[12:14:39] [26/107] tutor     PUT    /api/admin/users/{id}/restriction/clear -> 403 ROLE_403 PASS
+[12:14:39] [26/107] admin     PUT    /api/admin/users/{id}/restriction/clear -> 200 ROLE_ALLOWED PASS
+[12:14:39] [26/107] anonymous PUT    /api/admin/users/{id}/restriction/clear -> 401 ANON_401 PASS
+[12:14:39] [27/107] student   PUT    /api/admin/users/{id}/status -> 403 ROLE_403 PASS
+[12:14:39] [27/107] tutor     PUT    /api/admin/users/{id}/status -> 403 ROLE_403 PASS
+[12:14:39] [27/107] admin     PUT    /api/admin/users/{id}/status -> 200 ROLE_ALLOWED PASS
+[12:14:39] [27/107] anonymous PUT    /api/admin/users/{id}/status -> 401 ANON_401 PASS
+[12:14:39] [28/107] student   PUT    /api/admin/users/{id}/unfreeze -> 403 ROLE_403 PASS
+[12:14:39] [28/107] tutor     PUT    /api/admin/users/{id}/unfreeze -> 403 ROLE_403 PASS
+[12:14:39] [28/107] admin     PUT    /api/admin/users/{id}/unfreeze -> 200 ROLE_ALLOWED PASS
+[12:14:39] [28/107] anonymous PUT    /api/admin/users/{id}/unfreeze -> 401 ANON_401 PASS
+[12:14:39] [29/107] student   PUT    /api/admin/users/{userId}/reset-password -> 403 ROLE_403 PASS
+[12:14:39] [29/107] tutor     PUT    /api/admin/users/{userId}/reset-password -> 403 ROLE_403 PASS
+[12:14:39] [29/107] admin     PUT    /api/admin/users/{userId}/reset-password -> 404 ROLE_ALLOWED PASS
+[12:14:39] [29/107] anonymous PUT    /api/admin/users/{userId}/reset-password -> 401 ANON_401 PASS
+[12:14:39] [30/107] student   GET    /api/admin/violations -> 403 ROLE_403 PASS
+[12:14:39] [30/107] tutor     GET    /api/admin/violations -> 403 ROLE_403 PASS
+[12:14:39] [30/107] admin     GET    /api/admin/violations -> 200 ROLE_ALLOWED PASS
+[12:14:39] [30/107] anonymous GET    /api/admin/violations -> 401 ANON_401 PASS
+[12:14:39] [31/107] student   PUT    /api/admin/violations/{id}/revoke -> 403 ROLE_403 PASS
+[12:14:39] [31/107] tutor     PUT    /api/admin/violations/{id}/revoke -> 403 ROLE_403 PASS
+[12:14:39] [31/107] admin     PUT    /api/admin/violations/{id}/revoke -> 404 ROLE_ALLOWED PASS
+[12:14:39] [31/107] anonymous PUT    /api/admin/violations/{id}/revoke -> 401 ANON_401 PASS
+[12:14:39] [32/107] student   GET    /api/announcements -> 200 AUTH_ALLOWED PASS
+[12:14:39] [32/107] tutor     GET    /api/announcements -> 200 AUTH_ALLOWED PASS
+[12:14:39] [32/107] admin     GET    /api/announcements -> 200 AUTH_ALLOWED PASS
+[12:14:39] [32/107] anonymous GET    /api/announcements -> 200 PUBLIC_200 PASS
+[12:14:39] [33/107] student   PUT    /api/announcements/read-all -> 200 AUTH_ALLOWED PASS
+[12:14:39] [33/107] tutor     PUT    /api/announcements/read-all -> 200 AUTH_ALLOWED PASS
+[12:14:39] [33/107] admin     PUT    /api/announcements/read-all -> 200 AUTH_ALLOWED PASS
+[12:14:39] [33/107] anonymous PUT    /api/announcements/read-all -> 401 ANON_401 PASS
+[12:14:39] [34/107] student   GET    /api/announcements/unread-count -> 200 AUTH_ALLOWED PASS
+[12:14:39] [34/107] tutor     GET    /api/announcements/unread-count -> 200 AUTH_ALLOWED PASS
+[12:14:39] [34/107] admin     GET    /api/announcements/unread-count -> 200 AUTH_ALLOWED PASS
+[12:14:39] [34/107] anonymous GET    /api/announcements/unread-count -> 200 PUBLIC_200 PASS
+[12:14:39] [35/107] student   GET    /api/announcements/{id} -> 404 AUTH_ALLOWED PASS
+[12:14:39] [35/107] tutor     GET    /api/announcements/{id} -> 404 AUTH_ALLOWED PASS
+[12:14:39] [35/107] admin     GET    /api/announcements/{id} -> 404 AUTH_ALLOWED PASS
+[12:14:39] [35/107] anonymous GET    /api/announcements/{id} -> 404 PUBLIC_200 PASS
+[12:14:39] [36/107] student   PUT    /api/announcements/{id}/read -> 404 AUTH_ALLOWED PASS
+[12:14:39] [36/107] tutor     PUT    /api/announcements/{id}/read -> 404 AUTH_ALLOWED PASS
+[12:14:39] [36/107] admin     PUT    /api/announcements/{id}/read -> 404 AUTH_ALLOWED PASS
+[12:14:40] [36/107] anonymous PUT    /api/announcements/{id}/read -> 401 ANON_401 PASS
+[12:14:40] [37/107] student   GET    /api/appointments -> 200 AUTH_ALLOWED PASS
+[12:14:40] [37/107] tutor     GET    /api/appointments -> 200 AUTH_ALLOWED PASS
+[12:14:40] [37/107] admin     GET    /api/appointments -> 200 AUTH_ALLOWED PASS
+[12:14:40] [37/107] anonymous GET    /api/appointments -> 401 ANON_401 PASS
+[12:14:40] [38/107] student   POST   /api/appointments -> 400 ROLE_ALLOWED PASS
+[12:14:40] [38/107] tutor     POST   /api/appointments -> 403 ROLE_403 PASS
+[12:14:40] [38/107] admin     POST   /api/appointments -> 403 ROLE_403 PASS
+[12:14:40] [38/107] anonymous POST   /api/appointments -> 401 ANON_401 PASS
+[12:14:40] [39/107] student   PUT    /api/appointments/{id}/cancel -> 404 ROLE_ALLOWED PASS
+[12:14:40] [39/107] tutor     PUT    /api/appointments/{id}/cancel -> 403 ROLE_403 PASS
+[12:14:40] [39/107] admin     PUT    /api/appointments/{id}/cancel -> 403 ROLE_403 PASS
+[12:14:40] [39/107] anonymous PUT    /api/appointments/{id}/cancel -> 401 ANON_401 PASS
+[12:14:40] [40/107] student   PUT    /api/appointments/{id}/confirm -> 403 ROLE_403 PASS
+[12:14:40] [40/107] tutor     PUT    /api/appointments/{id}/confirm -> 404 ROLE_ALLOWED PASS
+[12:14:40] [40/107] admin     PUT    /api/appointments/{id}/confirm -> 403 ROLE_403 PASS
+[12:14:40] [40/107] anonymous PUT    /api/appointments/{id}/confirm -> 401 ANON_401 PASS
+[12:14:40] [41/107] student   PUT    /api/appointments/{id}/finish -> 404 ROLE_ALLOWED PASS
+[12:14:40] [41/107] tutor     PUT    /api/appointments/{id}/finish -> 403 ROLE_403 PASS
+[12:14:40] [41/107] admin     PUT    /api/appointments/{id}/finish -> 403 ROLE_403 PASS
+[12:14:40] [41/107] anonymous PUT    /api/appointments/{id}/finish -> 401 ANON_401 PASS
+[12:14:40] [42/107] student   PUT    /api/appointments/{id}/reject -> 403 ROLE_403 PASS
+[12:14:40] [42/107] tutor     PUT    /api/appointments/{id}/reject -> 404 ROLE_ALLOWED PASS
+[12:14:40] [42/107] admin     PUT    /api/appointments/{id}/reject -> 403 ROLE_403 PASS
+[12:14:40] [42/107] anonymous PUT    /api/appointments/{id}/reject -> 401 ANON_401 PASS
+[12:14:40] [43/107] student   POST   /api/appointments/{id}/reschedule -> 400 ROLE_ALLOWED PASS
+[12:14:40] [43/107] tutor     POST   /api/appointments/{id}/reschedule -> 403 ROLE_403 PASS
+[12:14:40] [43/107] admin     POST   /api/appointments/{id}/reschedule -> 403 ROLE_403 PASS
+[12:14:40] [43/107] anonymous POST   /api/appointments/{id}/reschedule -> 401 ANON_401 PASS
+[12:14:40] [44/107] student   PUT    /api/appointments/{id}/reschedule/accept -> 403 ROLE_403 PASS
+[12:14:40] [44/107] tutor     PUT    /api/appointments/{id}/reschedule/accept -> 400 ROLE_ALLOWED PASS
+[12:14:40] [44/107] admin     PUT    /api/appointments/{id}/reschedule/accept -> 403 ROLE_403 PASS
+[12:14:40] [44/107] anonymous PUT    /api/appointments/{id}/reschedule/accept -> 401 ANON_401 PASS
+[12:14:40] [45/107] student   PUT    /api/appointments/{id}/reschedule/reject -> 403 ROLE_403 PASS
+[12:14:40] [45/107] tutor     PUT    /api/appointments/{id}/reschedule/reject -> 400 ROLE_ALLOWED PASS
+[12:14:40] [45/107] admin     PUT    /api/appointments/{id}/reschedule/reject -> 403 ROLE_403 PASS
+[12:14:40] [45/107] anonymous PUT    /api/appointments/{id}/reschedule/reject -> 401 ANON_401 PASS
+[12:14:40] [46/107] student   PUT    /api/appointments/{id}/start -> 403 ROLE_403 PASS
+[12:14:40] [46/107] tutor     PUT    /api/appointments/{id}/start -> 404 ROLE_ALLOWED PASS
+[12:14:40] [46/107] admin     PUT    /api/appointments/{id}/start -> 403 ROLE_403 PASS
+[12:14:40] [46/107] anonymous PUT    /api/appointments/{id}/start -> 401 ANON_401 PASS
+[12:14:40] [47/107] student   GET    /api/auth/code -> 200 AUTH_ALLOWED PASS
+[12:14:40] [47/107] tutor     GET    /api/auth/code -> 200 AUTH_ALLOWED PASS
+[12:14:40] [47/107] admin     GET    /api/auth/code -> 200 AUTH_ALLOWED PASS
+[12:14:40] [47/107] anonymous GET    /api/auth/code -> 200 PUBLIC_AUTH_OK PASS
+[12:14:41] [48/107] student   POST   /api/auth/login -> 200 AUTH_ALLOWED PASS
+[12:14:41] [48/107] tutor     POST   /api/auth/login -> 200 AUTH_ALLOWED PASS
+[12:14:41] [48/107] admin     POST   /api/auth/login -> 200 AUTH_ALLOWED PASS
+[12:14:41] [48/107] anonymous POST   /api/auth/login -> 200 PUBLIC_AUTH_OK PASS
+[12:14:41] [49/107] student   POST   /api/auth/register -> 400 AUTH_ALLOWED PASS
+[12:14:41] [49/107] tutor     POST   /api/auth/register -> 400 AUTH_ALLOWED PASS
+[12:14:41] [49/107] admin     POST   /api/auth/register -> 400 AUTH_ALLOWED PASS
+[12:14:41] [49/107] anonymous POST   /api/auth/register -> 400 PUBLIC_AUTH_OK PASS
+[12:14:41] [50/107] student   POST   /api/complaints -> 400 ROLE_ALLOWED PASS
+[12:14:41] [50/107] tutor     POST   /api/complaints -> 403 ROLE_403 PASS
+[12:14:41] [50/107] admin     POST   /api/complaints -> 403 ROLE_403 PASS
+[12:14:41] [50/107] anonymous POST   /api/complaints -> 401 ANON_401 PASS
+[12:14:41] [51/107] student   POST   /api/complaints/evidence -> 400 ROLE_ALLOWED PASS
+[12:14:41] [51/107] tutor     POST   /api/complaints/evidence -> 403 ROLE_403 PASS
+[12:14:41] [51/107] admin     POST   /api/complaints/evidence -> 403 ROLE_403 PASS
+[12:14:41] [51/107] anonymous POST   /api/complaints/evidence -> 401 ANON_401 PASS
+[12:14:41] [52/107] student   GET    /api/complaints/evidence/{ownerUserId}/{fileName} -> 404 AUTH_ALLOWED PASS
+[12:14:41] [52/107] tutor     GET    /api/complaints/evidence/{ownerUserId}/{fileName} -> 403 RESOURCE_403 PASS
+[12:14:41] [52/107] admin     GET    /api/complaints/evidence/{ownerUserId}/{fileName} -> 404 AUTH_ALLOWED PASS
+[12:14:41] [52/107] anonymous GET    /api/complaints/evidence/{ownerUserId}/{fileName} -> 401 ANON_401 PASS
+[12:14:41] [53/107] student   GET    /api/complaints/my -> 200 ROLE_ALLOWED PASS
+[12:14:41] [53/107] tutor     GET    /api/complaints/my -> 403 ROLE_403 PASS
+[12:14:41] [53/107] admin     GET    /api/complaints/my -> 403 ROLE_403 PASS
+[12:14:41] [53/107] anonymous GET    /api/complaints/my -> 401 ANON_401 PASS
+[12:14:41] [54/107] student   POST   /api/evaluations -> 400 ROLE_ALLOWED PASS
+[12:14:41] [54/107] tutor     POST   /api/evaluations -> 403 ROLE_403 PASS
+[12:14:41] [54/107] admin     POST   /api/evaluations -> 403 ROLE_403 PASS
+[12:14:41] [54/107] anonymous POST   /api/evaluations -> 401 ANON_401 PASS
+[12:14:41] [55/107] student   GET    /api/evaluations/my/order-ids -> 200 ROLE_ALLOWED PASS
+[12:14:41] [55/107] tutor     GET    /api/evaluations/my/order-ids -> 403 ROLE_403 PASS
+[12:14:41] [55/107] admin     GET    /api/evaluations/my/order-ids -> 403 ROLE_403 PASS
+[12:14:41] [55/107] anonymous GET    /api/evaluations/my/order-ids -> 401 ANON_401 PASS
+[12:14:41] [56/107] student   GET    /api/evaluations/tutor/{userId} -> 200 AUTH_ALLOWED PASS
+[12:14:41] [56/107] tutor     GET    /api/evaluations/tutor/{userId} -> 200 AUTH_ALLOWED PASS
+[12:14:41] [56/107] admin     GET    /api/evaluations/tutor/{userId} -> 200 AUTH_ALLOWED PASS
+[12:14:41] [56/107] anonymous GET    /api/evaluations/tutor/{userId} -> 200 PUBLIC_200 PASS
+[12:14:41] [57/107] student   PUT    /api/evaluations/{id}/reply -> 403 ROLE_403 PASS
+[12:14:41] [57/107] tutor     PUT    /api/evaluations/{id}/reply -> 404 ROLE_ALLOWED PASS
+[12:14:41] [57/107] admin     PUT    /api/evaluations/{id}/reply -> 403 ROLE_403 PASS
+[12:14:41] [57/107] anonymous PUT    /api/evaluations/{id}/reply -> 401 ANON_401 PASS
+[12:14:41] [58/107] student   GET    /api/favorites -> 200 AUTH_ALLOWED PASS
+[12:14:41] [58/107] tutor     GET    /api/favorites -> 200 AUTH_ALLOWED PASS
+[12:14:42] [58/107] admin     GET    /api/favorites -> 200 AUTH_ALLOWED PASS
+[12:14:42] [58/107] anonymous GET    /api/favorites -> 401 ANON_401 PASS
+[12:14:42] [59/107] student   DELETE /api/favorites/{tutorId} -> 200 ROLE_ALLOWED PASS
+[12:14:42] [59/107] tutor     DELETE /api/favorites/{tutorId} -> 403 ROLE_403 PASS
+[12:14:42] [59/107] admin     DELETE /api/favorites/{tutorId} -> 403 ROLE_403 PASS
+[12:14:42] [59/107] anonymous DELETE /api/favorites/{tutorId} -> 401 ANON_401 PASS
+[12:14:42] [60/107] student   POST   /api/favorites/{tutorId} -> 400 ROLE_ALLOWED PASS
+[12:14:42] [60/107] tutor     POST   /api/favorites/{tutorId} -> 403 ROLE_403 PASS
+[12:14:42] [60/107] admin     POST   /api/favorites/{tutorId} -> 403 ROLE_403 PASS
+[12:14:42] [60/107] anonymous POST   /api/favorites/{tutorId} -> 401 ANON_401 PASS
+[12:14:42] [61/107] student   GET    /api/messages -> 200 AUTH_ALLOWED PASS
+[12:14:42] [61/107] tutor     GET    /api/messages -> 200 AUTH_ALLOWED PASS
+[12:14:42] [61/107] admin     GET    /api/messages -> 200 AUTH_ALLOWED PASS
+[12:14:42] [61/107] anonymous GET    /api/messages -> 401 ANON_401 PASS
+[12:14:42] [62/107] student   POST   /api/messages -> 400 AUTH_ALLOWED PASS
+[12:14:42] [62/107] tutor     POST   /api/messages -> 400 AUTH_ALLOWED PASS
+[12:14:42] [62/107] admin     POST   /api/messages -> 400 AUTH_ALLOWED PASS
+[12:14:42] [62/107] anonymous POST   /api/messages -> 401 ANON_401 PASS
+[12:14:42] [63/107] student   GET    /api/messages/admin-contact -> 200 AUTH_ALLOWED PASS
+[12:14:42] [63/107] tutor     GET    /api/messages/admin-contact -> 200 AUTH_ALLOWED PASS
+[12:14:42] [63/107] admin     GET    /api/messages/admin-contact -> 200 AUTH_ALLOWED PASS
+[12:14:42] [63/107] anonymous GET    /api/messages/admin-contact -> 200 PUBLIC_200 PASS
+[12:14:42] [64/107] student   GET    /api/messages/conversation/{otherId} -> 200 AUTH_ALLOWED PASS
+[12:14:42] [64/107] tutor     GET    /api/messages/conversation/{otherId} -> 200 AUTH_ALLOWED PASS
+[12:14:42] [64/107] admin     GET    /api/messages/conversation/{otherId} -> 200 AUTH_ALLOWED PASS
+[12:14:42] [64/107] anonymous GET    /api/messages/conversation/{otherId} -> 401 ANON_401 PASS
+[12:14:42] [65/107] student   GET    /api/messages/conversations -> 200 AUTH_ALLOWED PASS
+[12:14:42] [65/107] tutor     GET    /api/messages/conversations -> 200 AUTH_ALLOWED PASS
+[12:14:42] [65/107] admin     GET    /api/messages/conversations -> 200 AUTH_ALLOWED PASS
+[12:14:42] [65/107] anonymous GET    /api/messages/conversations -> 401 ANON_401 PASS
+[12:14:42] [66/107] student   DELETE /api/messages/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [66/107] tutor     DELETE /api/messages/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [66/107] admin     DELETE /api/messages/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [66/107] anonymous DELETE /api/messages/read -> 401 ANON_401 PASS
+[12:14:42] [67/107] student   PUT    /api/messages/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [67/107] tutor     PUT    /api/messages/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [67/107] admin     PUT    /api/messages/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [67/107] anonymous PUT    /api/messages/read -> 401 ANON_401 PASS
+[12:14:42] [68/107] student   GET    /api/messages/unread -> 200 AUTH_ALLOWED PASS
+[12:14:42] [68/107] tutor     GET    /api/messages/unread -> 200 AUTH_ALLOWED PASS
+[12:14:42] [68/107] admin     GET    /api/messages/unread -> 200 AUTH_ALLOWED PASS
+[12:14:42] [68/107] anonymous GET    /api/messages/unread -> 401 ANON_401 PASS
+[12:14:42] [69/107] student   GET    /api/messages/unread-counts -> 200 AUTH_ALLOWED PASS
+[12:14:42] [69/107] tutor     GET    /api/messages/unread-counts -> 200 AUTH_ALLOWED PASS
+[12:14:42] [69/107] admin     GET    /api/messages/unread-counts -> 200 AUTH_ALLOWED PASS
+[12:14:42] [69/107] anonymous GET    /api/messages/unread-counts -> 401 ANON_401 PASS
+[12:14:42] [70/107] student   DELETE /api/messages/{id} -> 404 AUTH_ALLOWED PASS
+[12:14:42] [70/107] tutor     DELETE /api/messages/{id} -> 404 AUTH_ALLOWED PASS
+[12:14:42] [70/107] admin     DELETE /api/messages/{id} -> 404 AUTH_ALLOWED PASS
+[12:14:42] [70/107] anonymous DELETE /api/messages/{id} -> 401 ANON_401 PASS
+[12:14:42] [71/107] student   PUT    /api/messages/{id}/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [71/107] tutor     PUT    /api/messages/{id}/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [71/107] admin     PUT    /api/messages/{id}/read -> 200 AUTH_ALLOWED PASS
+[12:14:42] [71/107] anonymous PUT    /api/messages/{id}/read -> 401 ANON_401 PASS
+[12:14:43] [72/107] student   POST   /api/messages/{id}/recall -> 404 AUTH_ALLOWED PASS
+[12:14:43] [72/107] tutor     POST   /api/messages/{id}/recall -> 404 AUTH_ALLOWED PASS
+[12:14:43] [72/107] admin     POST   /api/messages/{id}/recall -> 404 AUTH_ALLOWED PASS
+[12:14:43] [72/107] anonymous POST   /api/messages/{id}/recall -> 401 ANON_401 PASS
+[12:14:43] [73/107] student   POST   /api/reports -> 403 ROLE_403 PASS
+[12:14:43] [73/107] tutor     POST   /api/reports -> 404 ROLE_ALLOWED PASS
+[12:14:43] [73/107] admin     POST   /api/reports -> 403 ROLE_403 PASS
+[12:14:43] [73/107] anonymous POST   /api/reports -> 401 ANON_401 PASS
+[12:14:43] [74/107] student   GET    /api/reports/{orderId} -> 200 AUTH_ALLOWED PASS
+[12:14:43] [74/107] tutor     GET    /api/reports/{orderId} -> 200 AUTH_ALLOWED PASS
+[12:14:43] [74/107] admin     GET    /api/reports/{orderId} -> 200 AUTH_ALLOWED PASS
+[12:14:43] [74/107] anonymous GET    /api/reports/{orderId} -> 401 ANON_401 PASS
+[12:14:43] [75/107] student   GET    /api/subjects -> 200 AUTH_ALLOWED PASS
+[12:14:43] [75/107] tutor     GET    /api/subjects -> 200 AUTH_ALLOWED PASS
+[12:14:43] [75/107] admin     GET    /api/subjects -> 200 AUTH_ALLOWED PASS
+[12:14:43] [75/107] anonymous GET    /api/subjects -> 200 PUBLIC_200 PASS
+[12:14:43] [76/107] student   POST   /api/tutor-cert -> 403 ROLE_403 PASS
+[12:14:43] [76/107] tutor     POST   /api/tutor-cert -> 400 ROLE_ALLOWED PASS
+[12:14:43] [76/107] admin     POST   /api/tutor-cert -> 403 ROLE_403 PASS
+[12:14:43] [76/107] anonymous POST   /api/tutor-cert -> 401 ANON_401 PASS
+[12:14:43] [77/107] student   GET    /api/tutor-cert/file/{ownerUserId}/{fileName} -> 404 AUTH_ALLOWED PASS
+[12:14:43] [77/107] tutor     GET    /api/tutor-cert/file/{ownerUserId}/{fileName} -> 403 RESOURCE_403 PASS
+[12:14:43] [77/107] admin     GET    /api/tutor-cert/file/{ownerUserId}/{fileName} -> 404 AUTH_ALLOWED PASS
+[12:14:43] [77/107] anonymous GET    /api/tutor-cert/file/{ownerUserId}/{fileName} -> 401 ANON_401 PASS
+[12:14:43] [78/107] student   GET    /api/tutor-cert/my -> 403 ROLE_403 PASS
+[12:14:43] [78/107] tutor     GET    /api/tutor-cert/my -> 200 ROLE_ALLOWED PASS
+[12:14:43] [78/107] admin     GET    /api/tutor-cert/my -> 403 ROLE_403 PASS
+[12:14:43] [78/107] anonymous GET    /api/tutor-cert/my -> 401 ANON_401 PASS
+[12:14:43] [79/107] student   POST   /api/tutor-cert/upload -> 403 ROLE_403 PASS
+[12:14:43] [79/107] tutor     POST   /api/tutor-cert/upload -> 400 ROLE_ALLOWED PASS
+[12:14:43] [79/107] admin     POST   /api/tutor-cert/upload -> 403 ROLE_403 PASS
+[12:14:43] [79/107] anonymous POST   /api/tutor-cert/upload -> 401 ANON_401 PASS
+[12:14:43] [80/107] student   GET    /api/tutor/bill -> 403 ROLE_403 PASS
+[12:14:43] [80/107] tutor     GET    /api/tutor/bill -> 200 ROLE_ALLOWED PASS
+[12:14:43] [80/107] admin     GET    /api/tutor/bill -> 403 ROLE_403 PASS
+[12:14:43] [80/107] anonymous GET    /api/tutor/bill -> 401 ANON_401 PASS
+[12:14:43] [81/107] student   GET    /api/tutor/bill/export -> 403 ROLE_403 PASS
+[12:14:43] [81/107] tutor     GET    /api/tutor/bill/export -> 200 ROLE_ALLOWED PASS
+[12:14:43] [81/107] admin     GET    /api/tutor/bill/export -> 403 ROLE_403 PASS
+[12:14:43] [81/107] anonymous GET    /api/tutor/bill/export -> 401 ANON_401 PASS
+[12:14:43] [82/107] student   GET    /api/tutors -> 200 AUTH_ALLOWED PASS
+[12:14:43] [82/107] tutor     GET    /api/tutors -> 200 AUTH_ALLOWED PASS
+[12:14:43] [82/107] admin     GET    /api/tutors -> 200 AUTH_ALLOWED PASS
+[12:14:43] [82/107] anonymous GET    /api/tutors -> 200 PUBLIC_200 PASS
+[12:14:43] [83/107] student   POST   /api/tutors -> 403 ROLE_403 PASS
+[12:14:43] [83/107] tutor     POST   /api/tutors -> 400 ROLE_ALLOWED PASS
+[12:14:43] [83/107] admin     POST   /api/tutors -> 403 ROLE_403 PASS
+[12:14:43] [83/107] anonymous POST   /api/tutors -> 401 ANON_401 PASS
+[12:14:43] [84/107] student   GET    /api/tutors/dashboard -> 403 ROLE_403 PASS
+[12:14:43] [84/107] tutor     GET    /api/tutors/dashboard -> 200 ROLE_ALLOWED PASS
+[12:14:44] [84/107] admin     GET    /api/tutors/dashboard -> 403 ROLE_403 PASS
+[12:14:44] [84/107] anonymous GET    /api/tutors/dashboard -> 401 ANON_401 PASS
+[12:14:44] [85/107] student   GET    /api/tutors/income -> 403 ROLE_403 PASS
+[12:14:44] [85/107] tutor     GET    /api/tutors/income -> 200 ROLE_ALLOWED PASS
+[12:14:44] [85/107] admin     GET    /api/tutors/income -> 403 ROLE_403 PASS
+[12:14:44] [85/107] anonymous GET    /api/tutors/income -> 401 ANON_401 PASS
+[12:14:44] [86/107] student   GET    /api/tutors/income/trend -> 403 ROLE_403 PASS
+[12:14:44] [86/107] tutor     GET    /api/tutors/income/trend -> 200 ROLE_ALLOWED PASS
+[12:14:44] [86/107] admin     GET    /api/tutors/income/trend -> 403 ROLE_403 PASS
+[12:14:44] [86/107] anonymous GET    /api/tutors/income/trend -> 401 ANON_401 PASS
+[12:14:44] [87/107] student   GET    /api/tutors/mine -> 403 ROLE_403 PASS
+[12:14:44] [87/107] tutor     GET    /api/tutors/mine -> 200 ROLE_ALLOWED PASS
+[12:14:44] [87/107] admin     GET    /api/tutors/mine -> 403 ROLE_403 PASS
+[12:14:44] [87/107] anonymous GET    /api/tutors/mine -> 401 ANON_401 PASS
+[12:14:44] [88/107] student   GET    /api/tutors/my-students -> 403 ROLE_403 PASS
+[12:14:44] [88/107] tutor     GET    /api/tutors/my-students -> 200 ROLE_ALLOWED PASS
+[12:14:44] [88/107] admin     GET    /api/tutors/my-students -> 403 ROLE_403 PASS
+[12:14:44] [88/107] anonymous GET    /api/tutors/my-students -> 401 ANON_401 PASS
+[12:14:44] [89/107] student   GET    /api/tutors/my-students/{studentId} -> 403 ROLE_403 PASS
+[12:14:44] [89/107] tutor     GET    /api/tutors/my-students/{studentId} -> 200 ROLE_ALLOWED PASS
+[12:14:44] [89/107] admin     GET    /api/tutors/my-students/{studentId} -> 403 ROLE_403 PASS
+[12:14:44] [89/107] anonymous GET    /api/tutors/my-students/{studentId} -> 401 ANON_401 PASS
+[12:14:44] [90/107] student   GET    /api/tutors/ranking -> 200 AUTH_ALLOWED PASS
+[12:14:44] [90/107] tutor     GET    /api/tutors/ranking -> 200 AUTH_ALLOWED PASS
+[12:14:44] [90/107] admin     GET    /api/tutors/ranking -> 200 AUTH_ALLOWED PASS
+[12:14:44] [90/107] anonymous GET    /api/tutors/ranking -> 200 PUBLIC_200 PASS
+[12:14:44] [91/107] student   GET    /api/tutors/recommend -> 200 AUTH_ALLOWED PASS
+[12:14:44] [91/107] tutor     GET    /api/tutors/recommend -> 200 AUTH_ALLOWED PASS
+[12:14:44] [91/107] admin     GET    /api/tutors/recommend -> 200 AUTH_ALLOWED PASS
+[12:14:44] [91/107] anonymous GET    /api/tutors/recommend -> 200 PUBLIC_200 PASS
+[12:14:44] [92/107] student   GET    /api/tutors/recommend-ranked -> 200 AUTH_ALLOWED PASS
+[12:14:44] [92/107] tutor     GET    /api/tutors/recommend-ranked -> 200 AUTH_ALLOWED PASS
+[12:14:44] [92/107] admin     GET    /api/tutors/recommend-ranked -> 200 AUTH_ALLOWED PASS
+[12:14:44] [92/107] anonymous GET    /api/tutors/recommend-ranked -> 200 PUBLIC_200 PASS
+[12:14:44] [93/107] student   GET    /api/tutors/recommend-weights -> 200 AUTH_ALLOWED PASS
+[12:14:44] [93/107] tutor     GET    /api/tutors/recommend-weights -> 200 AUTH_ALLOWED PASS
+[12:14:44] [93/107] admin     GET    /api/tutors/recommend-weights -> 200 AUTH_ALLOWED PASS
+[12:14:44] [93/107] anonymous GET    /api/tutors/recommend-weights -> 200 PUBLIC_200 PASS
+[12:14:44] [94/107] student   GET    /api/tutors/{id} -> 200 AUTH_ALLOWED PASS
+[12:14:44] [94/107] tutor     GET    /api/tutors/{id} -> 200 AUTH_ALLOWED PASS
+[12:14:44] [94/107] admin     GET    /api/tutors/{id} -> 200 AUTH_ALLOWED PASS
+[12:14:44] [94/107] anonymous GET    /api/tutors/{id} -> 200 PUBLIC_200 PASS
+[12:14:44] [95/107] student   PUT    /api/tutors/{id} -> 403 ROLE_403 PASS
+[12:14:44] [95/107] tutor     PUT    /api/tutors/{id} -> 403 RESOURCE_403 PASS
+[12:14:44] [95/107] admin     PUT    /api/tutors/{id} -> 403 ROLE_403 PASS
+[12:14:44] [95/107] anonymous PUT    /api/tutors/{id} -> 401 ANON_401 PASS
+[12:14:44] [96/107] student   PUT    /api/tutors/{id}/offline -> 403 ROLE_403 PASS
+[12:14:44] [96/107] tutor     PUT    /api/tutors/{id}/offline -> 403 RESOURCE_403 PASS
+[12:14:44] [96/107] admin     PUT    /api/tutors/{id}/offline -> 403 ROLE_403 PASS
+[12:14:44] [96/107] anonymous PUT    /api/tutors/{id}/offline -> 401 ANON_401 PASS
+[12:14:44] [97/107] student   PUT    /api/tutors/{id}/online -> 403 ROLE_403 PASS
+[12:14:44] [97/107] tutor     PUT    /api/tutors/{id}/online -> 403 RESOURCE_403 PASS
+[12:14:44] [97/107] admin     PUT    /api/tutors/{id}/online -> 403 ROLE_403 PASS
+[12:14:44] [97/107] anonymous PUT    /api/tutors/{id}/online -> 401 ANON_401 PASS
+[12:14:45] [98/107] student   POST   /api/users/avatar -> 400 AUTH_ALLOWED PASS
+[12:14:45] [98/107] tutor     POST   /api/users/avatar -> 400 AUTH_ALLOWED PASS
+[12:14:45] [98/107] admin     POST   /api/users/avatar -> 400 AUTH_ALLOWED PASS
+[12:14:45] [98/107] anonymous POST   /api/users/avatar -> 401 ANON_401 PASS
+[12:14:45] [99/107] student   GET    /api/users/avatar/{ownerUserId}/{fileName} -> 404 AUTH_ALLOWED PASS
+[12:14:45] [99/107] tutor     GET    /api/users/avatar/{ownerUserId}/{fileName} -> 404 AUTH_ALLOWED PASS
+[12:14:45] [99/107] admin     GET    /api/users/avatar/{ownerUserId}/{fileName} -> 404 AUTH_ALLOWED PASS
+[12:14:45] [99/107] anonymous GET    /api/users/avatar/{ownerUserId}/{fileName} -> 401 ANON_401 PASS
+[12:14:45] [100/107] student   PUT    /api/users/password -> 400 AUTH_ALLOWED PASS
+[12:14:45] [100/107] tutor     PUT    /api/users/password -> 400 AUTH_ALLOWED PASS
+[12:14:45] [100/107] admin     PUT    /api/users/password -> 400 AUTH_ALLOWED PASS
+[12:14:45] [100/107] anonymous PUT    /api/users/password -> 401 ANON_401 PASS
+[12:14:45] [101/107] student   GET    /api/users/profile -> 200 AUTH_ALLOWED PASS
+[12:14:45] [101/107] tutor     GET    /api/users/profile -> 200 AUTH_ALLOWED PASS
+[12:14:45] [101/107] admin     GET    /api/users/profile -> 200 AUTH_ALLOWED PASS
+[12:14:45] [101/107] anonymous GET    /api/users/profile -> 401 ANON_401 PASS
+[12:14:45] [102/107] student   PUT    /api/users/profile -> 400 AUTH_ALLOWED PASS
+[12:14:45] [102/107] tutor     PUT    /api/users/profile -> 400 AUTH_ALLOWED PASS
+[12:14:45] [102/107] admin     PUT    /api/users/profile -> 400 AUTH_ALLOWED PASS
+[12:14:45] [102/107] anonymous PUT    /api/users/profile -> 401 ANON_401 PASS
+[12:14:45] [103/107] student   POST   /api/waitlist -> 400 ROLE_ALLOWED PASS
+[12:14:45] [103/107] tutor     POST   /api/waitlist -> 403 ROLE_403 PASS
+[12:14:45] [103/107] admin     POST   /api/waitlist -> 403 ROLE_403 PASS
+[12:14:45] [103/107] anonymous POST   /api/waitlist -> 401 ANON_401 PASS
+[12:14:45] [104/107] student   GET    /api/waitlist/available-slots -> 200 ROLE_ALLOWED PASS
+[12:14:45] [104/107] tutor     GET    /api/waitlist/available-slots -> 403 ROLE_403 PASS
+[12:14:45] [104/107] admin     GET    /api/waitlist/available-slots -> 403 ROLE_403 PASS
+[12:14:45] [104/107] anonymous GET    /api/waitlist/available-slots -> 401 ANON_401 PASS
+[12:14:45] [105/107] student   GET    /api/waitlist/my -> 200 ROLE_ALLOWED PASS
+[12:14:45] [105/107] tutor     GET    /api/waitlist/my -> 403 ROLE_403 PASS
+[12:14:45] [105/107] admin     GET    /api/waitlist/my -> 403 ROLE_403 PASS
+[12:14:45] [105/107] anonymous GET    /api/waitlist/my -> 401 ANON_401 PASS
+[12:14:45] [106/107] student   GET    /api/waitlist/tutor-list -> 403 ROLE_403 PASS
+[12:14:45] [106/107] tutor     GET    /api/waitlist/tutor-list -> 200 ROLE_ALLOWED PASS
+[12:14:45] [106/107] admin     GET    /api/waitlist/tutor-list -> 200 ROLE_ALLOWED PASS
+[12:14:45] [106/107] anonymous GET    /api/waitlist/tutor-list -> 401 ANON_401 PASS
+[12:14:45] [107/107] student   DELETE /api/waitlist/{id} -> 404 ROLE_ALLOWED PASS
+[12:14:45] [107/107] tutor     DELETE /api/waitlist/{id} -> 403 ROLE_403 PASS
+[12:14:45] [107/107] admin     DELETE /api/waitlist/{id} -> 403 ROLE_403 PASS
+[12:14:45] [107/107] anonymous DELETE /api/waitlist/{id} -> 401 ANON_401 PASS
+[12:14:45] 水平探针：学习报告-非本人订单读取 -> 403 (服务层资源归属校验生效)
+[12:14:45] 水平探针：老师资格证明-非本人读取 -> 403 (服务层资源归属校验生效)
+[12:14:45] 水平探针：投诉证据-非本人读取 -> 403 (服务层资源归属校验生效)
+[12:14:45] 临时账号清理：message=0, user=3
+[12:14:45] admin_log 测试行清理：deleted=3, kept_unknown=0
+[12:14:45] 扫描后数据库基线：{"user": 5, "tutor": 2, "appointment": 22, "message": 186, "admin_log": 60, "evaluation": 6, "tutor_violation": 3, "subject": 6}
+[12:14:45] 矩阵已写入：E:\毕业设计\project\docs\测试证据-2026-12-20-复核补漏\permission\permission-matrix.json
+[12:14:45] 汇总：endpoint=107, cells=428, executed=428, skipped=0, pass=428, fail=0
+[12:14:45] 401=92, 403(role_mismatch)=137, 500=0
+[12:14:45] 应拦未拦 role_bypass=0, anon_bypass=0
+[12:14:45] 基线恢复：True

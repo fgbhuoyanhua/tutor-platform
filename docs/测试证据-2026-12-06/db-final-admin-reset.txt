@@ -1,0 +1,8 @@
+﻿mysql: [Warning] Using a password on the command line interface can be insecure.
+appointment	26
+message	152
+admin_log	40
+user	4
+tutor	2
+tutor_violation	1
+101	admin	重置密码	user	4	管理员重置为临时密码	0	0

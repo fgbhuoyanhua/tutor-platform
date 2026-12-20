@@ -1,0 +1,11 @@
+17:38:38.428 HBuilderX Version: 5.34
+17:38:38.538 项目 mobile-app 开始编译
+17:38:41.145 请注意运行模式下，因日志输出、sourcemap 以及未压缩源码等原因，性能和包体积，均不及发行模式。
+17:38:41.148 vite是按需编译，运行时点击某个未编译页面会先编译后加载，导致显示较慢，发行后无此问题。
+17:38:41.150 编译器版本：5.34（uni-app x）VDOM模式
+17:38:41.154 当前 uvue/vue 文件默认 script lang：ts
+17:38:41.157 当前样式隔离策略：2.0。详见：https://doc.dcloud.net.cn/uni-app-x/css/common/style-isolation.html
+17:38:41.160 正在编译中...
+17:38:44.135 [33m​本地运行未开启 manifest.json 的 uniStatistics.debug，uni统计不采集、不上报；发行模式不受影响​[39m
+17:38:44.152 [31m请确认您的项目模板是否支持vue3：根目录缺少 index.html[39m
+

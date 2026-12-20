@@ -1,0 +1,77 @@
+{
+    "checked_at":  "2026-12-06 16:28:43 CST",
+    "base_url":  "http://127.0.0.1:8080",
+    "accounts":  {
+                     "owner":  "student01(userId=4)",
+                     "temp_student":  "temp_rpt_805444(userId=18)"
+                 },
+    "before":  {
+                   "appointment":  26,
+                   "message":  152,
+                   "admin_log":  39,
+                   "user":  4,
+                   "tutor":  2,
+                   "tutor_violation":  1
+               },
+    "cross_user_read":  {
+                            "request":  "temp_rpt_805444 GET /api/reports/1（student01 的报告）",
+                            "http":  403,
+                            "body":  {
+                                         "code":  403,
+                                         "message":  "无权查看该学习报告",
+                                         "data":  null
+                                     },
+                            "expected_http":  403,
+                            "pass":  true
+                        },
+    "owner_read":  {
+                       "request":  "student01 GET /api/reports/1（自己的报告）",
+                       "http":  200,
+                       "body":  {
+                                    "code":  200,
+                                    "message":  "success",
+                                    "data":  {
+                                                 "id":  1,
+                                                 "orderId":  1,
+                                                 "teacherId":  2,
+                                                 "studentId":  4,
+                                                 "content":  "Web端回归测试：本节讲解函数与导数，掌握良好。",
+                                                 "createTime":  "2026-10-26T19:03:39"
+                                             }
+                                },
+                       "expected_http":  200,
+                       "pass":  true
+                   },
+    "no_report_read":  {
+                           "request":  "student01 GET /api/reports/2（自己的订单，未写报告）",
+                           "http":  200,
+                           "body":  {
+                                        "code":  200,
+                                        "message":  "success",
+                                        "data":  null
+                                    },
+                           "expected_http":  200,
+                           "pass":  true
+                       },
+    "after_test":  {
+                       "appointment":  26,
+                       "message":  152,
+                       "admin_log":  39,
+                       "user":  5,
+                       "tutor":  2,
+                       "tutor_violation":  1
+                   },
+    "cleanup":  {
+                    "delete_sql":  "DELETE FROM user WHERE username = \u0027temp_rpt_805444\u0027; ALTER TABLE user AUTO_INCREMENT = 5;",
+                    "user_after":  4
+                },
+    "baseline_after":  {
+                           "appointment":  26,
+                           "message":  152,
+                           "admin_log":  39,
+                           "user":  4,
+                           "tutor":  2,
+                           "tutor_violation":  1
+                       },
+    "note":  "跨用户读取真实接口返回 403；本人报告 200 且返回内容；未写报告返回 200 + data=null；临时账号已清理，数据库回基线。"
+}

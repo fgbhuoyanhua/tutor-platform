@@ -1,0 +1,41 @@
+{
+  "cache_keys_before": "tutor:list:1:100:null:null:null:null",
+  "tutor01_offline_rejected": {
+    "status": 400,
+    "raw": "{\"code\":400,\"message\":\"你还有 12 个进行中的订单，请处理完再下架\",\"data\":null}"
+  },
+  "cross_offline_403": {
+    "status": 403,
+    "raw": "{\"code\":403,\"message\":\"无权操作该家教信息\",\"data\":null}"
+  },
+  "tutor02_offline_ok": {
+    "status": 200,
+    "raw": "{\"code\":200,\"message\":\"success\",\"data\":null}"
+  },
+  "cache_keys_after_offline": null,
+  "public_list_after_offline_ids": [
+    1
+  ],
+  "public_detail_after_offline": {
+    "status": 400,
+    "raw": "{\"code\":400,\"message\":\"家教信息不存在或未上架\",\"data\":null}"
+  },
+  "mine_after_offline": {
+    "status": 200,
+    "status_value": 2,
+    "id": 2
+  },
+  "tutor02_online_ok": {
+    "status": 200,
+    "raw": "{\"code\":200,\"message\":\"success\",\"data\":null}"
+  },
+  "update_after_offline": {
+    "status": 200,
+    "raw": "{\"code\":200,\"message\":\"success\",\"data\":null}"
+  },
+  "online_rejected_after_update": {
+    "status": 400,
+    "raw": "{\"code\":400,\"message\":\"资料已变更，请等待管理员重新审核\",\"data\":null}"
+  },
+  "api_result": "ALL PASS"
+}

@@ -1,0 +1,35 @@
+{
+  "time": "2026-12-20T04:04:25.881Z",
+  "results": [
+    {
+      "name": "受限老师行显示解除接单限制按钮",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "填写原因确认后解除限制成功且按钮消失",
+      "ok": true,
+      "detail": "stillBtn=0"
+    },
+    {
+      "name": "老师已认证态展示查看已上传材料入口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "材料页内预览加载成功（Blob，无 401）",
+      "ok": true,
+      "detail": "[{\"url\":\"http://127.0.0.1:5173/api/tutor-cert/file/2/b4f2a019c50a492e91f3d09935bb7e2b.png\",\"status\":200}] | img=1 | 证明材料预览 关闭"
+    },
+    {
+      "name": "顶部铃铛不包含私信未读，私信未读显示在侧栏我的消息",
+      "ok": true,
+      "detail": "unreadCounts={\"noticeUnread\":0,\"privateUnread\":1,\"total\":1} menuBadge=1 bellBadge="
+    },
+    {
+      "name": "订单列表刷新后已评价状态回填",
+      "ok": true,
+      "detail": "已完成=6 已评价=5 期望可评价按钮=1 实际按钮=1 evaluatedIds=[1,9,13,14,20]"
+    }
+  ]
+}

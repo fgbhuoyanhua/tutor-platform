@@ -1,0 +1,14 @@
+﻿mysql: [Warning] Using a password on the command line interface can be insecure.
+1	2	2	120.00	1	初中/高中	数学专业研究生，三年家教经验，擅长提分。
+2	3	6	150.00	1	大学/高中	计算机系在读，Python/Java 入门辅导。
+2	1	12
+2	3	7
+2	4	3
+2	5	3
+3	4	1
+appointment	26
+message	152
+admin_log	40
+user	4
+tutor	2
+tutor_violation	1
