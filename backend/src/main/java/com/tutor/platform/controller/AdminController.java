@@ -385,7 +385,7 @@ public class AdminController {
     @PutMapping("/users/{id}/restriction/clear")
     @RequireRole({UserContext.ROLE_ADMIN})
     @AdminLog(action = "解除接单限制", targetType = "user", target = "#id",
-            detail = "'清空限制截止时间与处罚下架标记' + (#reason != null && #reason.length() > 0 ? '，原因：' + #reason : '')")
+            detail = "'解除接单限制（正常账号恢复处罚下架；禁用/冻结账号保留处罚下架标记，解封后恢复）' + (#reason != null && #reason.length() > 0 ? '，原因：' + #reason : '')")
     public ApiResponse<Void> clearRestriction(@PathVariable Long id,
                                               @RequestParam(required = false) String reason) {
         UserEntity user = userMapper.selectById(id);
@@ -394,8 +394,11 @@ public class AdminController {
         // 仅当账号正常（未禁用/冻结/封禁）才恢复因处罚强制下架的家教信息；主动下架的保持下架
         if (active) {
             tutorMapper.restoreAfterPenalty(id);
+            tutorMapper.clearRestriction(id);
+        } else {
+            // 账号仍被禁用/冻结：只清限制字段，保留处罚下架标记，待解冻/解封时恢复上架
+            tutorMapper.clearRestrictionKeepOffline(id);
         }
-        tutorMapper.clearRestriction(id);
         cacheEvictor.evictTutorList();
         cacheEvictor.evictDashboard(id);
         userStatusCache.evict(id);

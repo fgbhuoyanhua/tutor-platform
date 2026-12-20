@@ -55,7 +55,7 @@
               <template v-if="row.role === 2">
                 <el-button link type="warning" size="small" @click="openCredit(row)">调整信用分</el-button>
                 <el-button
-                  v-if="row.restrictUntil || row.penaltyOffline"
+                  v-if="row.restrictUntil || (row.penaltyOffline && row.status === 1 && !row.freezeUntil && !row.banned)"
                   link
                   type="success"
                   size="small"
@@ -240,10 +240,11 @@ async function unfreeze(row: UserEntity) {
 
 async function clearRestriction(row: UserEntity) {
   try {
-    const res = await ElMessageBox.prompt(
-      `确认解除「${row.realName || row.username}」的接单限制并清除处罚下架标记？请填写解除原因（必填，写入操作日志）：`,
-      '解除接单限制',
-      {
+    const inactive = row.status !== 1 || !!row.freezeUntil || !!row.banned;
+    const tip = inactive
+      ? `「${row.realName || row.username}」当前处于禁用/冻结/封禁状态，本次只解除接单限制并清空处罚档位，保留处罚下架标记；待执行「解冻/解封」恢复账号后会自动恢复上架。请填写解除原因（必填，写入操作日志）：`
+      : `确认解除「${row.realName || row.username}」的接单限制，并恢复因处罚被强制下架的家教信息（老师主动下架的不受影响）？请填写解除原因（必填，写入操作日志）：`;
+    const res = await ElMessageBox.prompt(tip, '解除接单限制', {
         type: 'warning',
         confirmButtonText: '确认解除',
         inputPlaceholder: '请填写原因（必填）',
@@ -251,7 +252,7 @@ async function clearRestriction(row: UserEntity) {
       }
     );
     await clearUserRestriction(row.id, res.value.trim());
-    ElMessage.success('已解除接单限制');
+    ElMessage.success(inactive ? '已解除接单限制（账号仍被禁用/冻结，解封后恢复上架）' : '已解除接单限制');
     await load(query.page);
   } catch (e) {
     if (e === 'cancel' || e === 'close' || (e as Error)?.name === 'CanceledError') return;

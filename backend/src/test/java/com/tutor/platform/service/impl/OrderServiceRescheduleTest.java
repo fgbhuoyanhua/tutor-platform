@@ -53,6 +53,7 @@ class OrderServiceRescheduleTest {
     private MessageService messageService;
     private CacheEvictor cacheEvictor;
     private com.tutor.platform.mapper.UserMapper userMapper;
+    private TutorMapper tutorMapper;
     private OrderServiceImpl orderService;
 
     private static final Long ORDER_ID = 1L;
@@ -79,9 +80,10 @@ class OrderServiceRescheduleTest {
         messageService = mock(MessageService.class);
         cacheEvictor = mock(CacheEvictor.class);
         userMapper = mock(com.tutor.platform.mapper.UserMapper.class);
+        tutorMapper = mock(TutorMapper.class);
         orderService = new OrderServiceImpl(
                 appointmentMapper,
-                mock(TutorMapper.class),
+                tutorMapper,
                 userMapper,
                 mock(SubjectMapper.class),
                 messageService,
@@ -347,7 +349,7 @@ class OrderServiceRescheduleTest {
     }
 
     @Test
-    @DisplayName("并发防重：申请调课先锁订单行，同意调课在学生冲突校验前锁学生行")
+    @DisplayName("并发防重：申请调课先锁订单行，同意调课在学生/老师冲突校验前依次锁订单、学生、老师行")
     void rescheduleLocksOrderAndStudent() {
         AppointmentEntity o = order(1);
         RescheduleEntity r = pending();
@@ -365,9 +367,10 @@ class OrderServiceRescheduleTest {
         reqOrder.verify(appointmentMapper).selectById(ORDER_ID);
 
         orderService.rescheduleAccept(ORDER_ID, TUTOR_ID);
-        org.mockito.InOrder acceptOrder = org.mockito.Mockito.inOrder(appointmentMapper, userMapper);
+        org.mockito.InOrder acceptOrder = org.mockito.Mockito.inOrder(appointmentMapper, userMapper, tutorMapper);
         acceptOrder.verify(appointmentMapper).lockById(ORDER_ID);
         acceptOrder.verify(userMapper).lockById(STUDENT_ID);
+        acceptOrder.verify(tutorMapper).lockByUserId(TUTOR_ID);
         acceptOrder.verify(appointmentMapper).countStudentConflict(
                 STUDENT_ID, r.getNewDate(), r.getNewSlot(), ORDER_ID);
     }

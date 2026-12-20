@@ -812,6 +812,8 @@ public class OrderServiceImpl implements OrderService {
         String newSlot = BookingRules.requireValidSlot(r.getNewSlot());
         // 锁学生行，避免调课同意与另一笔并发下单/调课把同一学生排进同一时段
         userMapper.lockById(order.getStudentId());
+        // 锁老师行：两个不同学生同时同意调课到同一老师同一时段时串行化冲突校验，避免并发穿透
+        tutorMapper.lockByUserId(tutorId);
         // 老师新时段冲突校验（排除当前订单本身）
         if (appointmentMapper.countConflict(tutorId, newDate, newSlot) > 0) {
             throw new BizException("新时段已被其他预约占用，请与学生协商其他时间");

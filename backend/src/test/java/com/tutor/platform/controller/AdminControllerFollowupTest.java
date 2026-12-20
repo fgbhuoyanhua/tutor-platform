@@ -80,7 +80,7 @@ class AdminControllerFollowupTest {
     }
 
     @Test
-    @DisplayName("解除接单限制：账号仍被禁用/冻结时不恢复上架，只清限制字段")
+    @DisplayName("解除接单限制：账号仍被禁用/冻结时不恢复上架，只清限制字段并保留处罚下架标记")
     void clearRestrictionDoesNotRestoreDisabledUser() {
         UserEntity u = new UserEntity();
         u.setId(2L);
@@ -90,7 +90,8 @@ class AdminControllerFollowupTest {
         controller.clearRestriction(2L, "仅解除限制");
 
         verify(tutorMapper, never()).restoreAfterPenalty(anyLong());
-        verify(tutorMapper).clearRestriction(2L);
+        verify(tutorMapper, never()).clearRestriction(2L);
+        verify(tutorMapper).clearRestrictionKeepOffline(2L);
         verify(cacheEvictor).evictTutorList();
     }
 

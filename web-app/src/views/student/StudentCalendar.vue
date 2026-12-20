@@ -30,7 +30,7 @@
         </div>
       </div>
     </template>
-    <div class="range-tip">当前加载范围：{{ loadedRangeLabel }}，按周切换会自动刷新该周订单</div>
+    <div class="range-tip">当前加载范围：{{ loadedRangeLabel }}（选择月份时含整月及跨月周），按周切换会自动刷新该周订单</div>
     <div class="calendar">
       <div v-for="(day, idx) in days" :key="idx" class="day-col">
         <div class="day-head" :class="{ today: isToday(day.date) }">
@@ -126,7 +126,7 @@ function statusLabel(s: number): string {
 }
 
 /** 按日期范围分页拉全所有订单，避免只缓存前 200 条或只显示首次加载数据 */
-async function loadRange(start: string, end: string) {
+async function loadRange(start: string, end: string): Promise<OrderVO[]> {
   loading.value = true;
   try {
     const all: OrderVO[] = [];
@@ -140,8 +140,10 @@ async function loadRange(start: string, end: string) {
     }
     allOrders.value = all;
     loadedRangeLabel.value = `${start} ~ ${end}`;
+    return all;
   } catch (e) {
     ElMessage.error((e as Error).message);
+    return [];
   } finally {
     loading.value = false;
   }
@@ -164,13 +166,29 @@ function shiftWeek(dir: number) {
   loadWeek();
 }
 
-function onMonthChange() {
+async function onMonthChange() {
   if (!monthValue.value) return;
-  const first = parseDate(`${monthValue.value}-01`);
-  cursor.value = startOfWeek(first);
-  dateJump.value = fmt(first);
+  const ym = monthValue.value;
+  const first = parseDate(`${ym}-01`);
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
-  loadRange(fmt(first), fmt(last));
+  // 周视图显示的一周可能跨月（如 9/28~10/4），请求范围必须覆盖整月并补齐两端跨月周，避免边界日期课程丢失
+  const rangeStart = startOfWeek(first);
+  const rangeEnd = startOfWeek(last);
+  rangeEnd.setDate(rangeEnd.getDate() + 6);
+  const orders = await loadRange(fmt(rangeStart), fmt(rangeEnd));
+  // 当前月默认回到今天所在周；历史/未来月份优先定位到当月有课的第一周，避免选完月份停在空白首周
+  let target = first;
+  if (ym === fmt(new Date()).slice(0, 7)) {
+    target = new Date();
+  } else {
+    const monthOrders = orders
+      .filter((o) => (o.appointDate || '').startsWith(ym)
+        && (o.status === 1 || o.status === 2 || o.status === 3))
+      .sort((a, b) => (a.appointDate || '').localeCompare(b.appointDate || ''));
+    if (monthOrders.length > 0) target = parseDate(monthOrders[0].appointDate);
+  }
+  cursor.value = startOfWeek(target);
+  dateJump.value = fmt(target);
 }
 
 function onDateJump() {

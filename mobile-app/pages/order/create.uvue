@@ -63,6 +63,21 @@ export default {
   onLoad(options: OnLoadOptions) {
     const id = options['id']
     this.tutorId = parseInt(id != null ? id.toString() : '0')
+    // 候补「去下单」带入的日期与时段直接预填，避免学生再次手动查找
+    const d = options['date']
+    if (d != null && d.toString() != '') {
+      this.appointDate = decodeURIComponent(d.toString())
+    }
+    const s = options['slot']
+    if (s != null && s.toString() != '') {
+      const slotStr = decodeURIComponent(s.toString())
+      for (let i = 0; i < this.slots.length; i++) {
+        if (this.slots[i] == slotStr) {
+          this.timeSlot = slotStr
+          break
+        }
+      }
+    }
     this.loadTutor()
   },
   computed: {

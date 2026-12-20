@@ -20,6 +20,10 @@ public interface TutorMapper extends BaseMapper<TutorEntity> {
     @Select("SELECT id FROM tutor WHERE id = #{id} FOR UPDATE")
     Long lockById(@Param("id") Long id);
 
+    /** 按老师 user.id 行锁：调课同意时串行化同一老师不同学生同时改到同一时段的并发校验 */
+    @Select("SELECT id FROM tutor WHERE user_id = #{userId} FOR UPDATE")
+    Long lockByUserId(@Param("userId") Long userId);
+
     @Update("UPDATE tutor SET rating = " +
             "COALESCE((SELECT ROUND(AVG(e.score), 2) FROM evaluation e WHERE e.tutor_id = #{userId}), 5.00) " +
             "WHERE user_id = #{userId}")
@@ -49,6 +53,14 @@ public interface TutorMapper extends BaseMapper<TutorEntity> {
     @Update("UPDATE tutor SET restrict_until = NULL, penalty_period = NULL, penalty_level = 0, " +
             "penalty_offline = 0 WHERE user_id = #{userId}")
     int clearRestriction(@Param("userId") Long userId);
+
+    /**
+     * 仅清限制字段、保留处罚下架标记：账号仍被禁用/冻结时调用。
+     * 保留 penalty_offline=1，待管理员解冻/解封时 restoreAfterPenalty 才能把处罚下架的恢复上架。
+     */
+    @Update("UPDATE tutor SET restrict_until = NULL, penalty_period = NULL, penalty_level = 0 " +
+            "WHERE user_id = #{userId}")
+    int clearRestrictionKeepOffline(@Param("userId") Long userId);
 
     /**
      * 处罚等级 CAS 持久化：仅当「换月」或「当前等级低于目标等级」时才更新。
