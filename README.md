@@ -28,6 +28,8 @@ project/
 ### 1. 后端（IDEA 打开 backend 目录）
 
 1. 准备 MySQL 8.0，执行建库脚本：`mysql -uroot -proot < backend/sql/init.sql`
+   - `init.sql` 已是 2026-12-20 的最终表结构（新机器一次性建成，含所有迁移列与索引；脚本内含 DROP TABLE，**不要对已有业务数据的库执行**）
+   - 存量库升级请按顺序执行 `backend/sql/` 下的增量迁移：`migrate-2026-10-26.sql` → `migration_20261125_tutor_cert.sql` → `migration_20261201_feature_pack.sql` → `migration_20261125_complaint_unique_fix.sql` → `migration_20261205_order_timeout.sql` → `migration_20261218_waitlist_announcement_city_penalty.sql` → `migration_20261218_penalty_idempotent.sql` → `migration_20261220_acceptance_followup.sql`（20261220 可重复执行）
    - 连接信息在 `backend/src/main/resources/application-dev.yml`（默认 root/root，可用环境变量覆盖）
 2. 启动 Redis（可选）：仅短信验证码功能需要；未安装时演示模式自动兜底
 3. 运行 `TutorPlatformApplication`，端口 8080
@@ -68,7 +70,7 @@ npm run dev        # http://localhost:5173
 
 - 订单状态机：0待确认 →(老师接单) 1已预约 →(老师开课) 2授课中 →(学生确认完成) 3已完成；4已取消（学生）、5已拒绝（老师）
 - 防并发接单：SQL 条件更新 `updateStatusIf`，仅当状态仍为 0 才可接单
-- 时段冲突校验：同一老师同一日期同一时间段仅允许一个有效预约（状态 0/1/2）；极端并发下由唯一索引 `uk_slot` + 显式异常兜底转为友好提示
+- 时段冲突校验：同一老师同一日期同一时间段仅允许一个有效预约（状态 0/1/2）；极端并发下由唯一索引 `uk_slot_active` + 显式异常兜底转为友好提示（同一学生同一时段也不可重复预约，由学生行锁 + 业务校验保证）
 - 订单号防碰撞：时间戳 + 6 位随机，插入唯一键冲突时自动换号重试
 - 角色权限：JWT 拦截器统一鉴权，`@RequireRole` 标注方法级角色控制；Web 端路由另加角色守卫（meta.roles），未授权访问重定向工作台
 - 登录安全：登录失败连续 5 次锁定 15 分钟（`app.login.max-fail` / `app.login.lock-minutes` 可调）；注册验证码错误连续 5 次需重新获取（`app.sms.max-fail`）；Redis 不可用时自动降级为进程内限流
@@ -93,5 +95,5 @@ npm run dev        # http://localhost:5173
 
 ## 测试
 
-- 后端单元测试：`mvn test`（当前 261 个用例 / 35 个测试类，覆盖订单状态机、权限、处罚、推荐参数校验等）
+- 后端单元测试：`mvn test`（当前 286 个用例 / 39 个测试类，覆盖订单状态机、权限、处罚、推荐参数校验、真实并发与列宽边界等）
 - 接口链路验证脚本：`project/.tools/test_*.ps1`（评价/收入/订单监管/科目管理/状态机/用户/限流/异常/生产自检等，均含硬断言）

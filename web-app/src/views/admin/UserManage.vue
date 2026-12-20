@@ -193,6 +193,14 @@ function goViolations(row: UserEntity) {
   router.push({ path: '/admin/violations', query: { tutorId: String(row.id) } });
 }
 
+/** 敏感操作原因校验：必填且不超过 100 字（admin_log.detail 为 varchar(255)） */
+function reasonValidator(v: string): boolean | string {
+  const text = (v || '').trim();
+  if (text.length === 0) return '请填写操作原因';
+  if (text.length > 100) return '原因不超过 100 字';
+  return true;
+}
+
 async function toggle(row: UserEntity) {
   const next = row.status === 1 ? 0 : 1;
   try {
@@ -205,7 +213,7 @@ async function toggle(row: UserEntity) {
         type: 'warning',
         confirmButtonText: next === 0 ? '确认禁用' : '确认启用',
         inputPlaceholder: '请填写原因（必填）',
-        inputValidator: (v: string) => (v && v.trim().length > 0) || '请填写操作原因',
+        inputValidator: reasonValidator,
       }
     );
     await changeUserStatus(row.id, next, res.value.trim());
@@ -226,7 +234,7 @@ async function unfreeze(row: UserEntity) {
         type: 'warning',
         confirmButtonText: '确认解封',
         inputPlaceholder: '请填写原因（必填）',
-        inputValidator: (v: string) => (v && v.trim().length > 0) || '请填写操作原因',
+        inputValidator: reasonValidator,
       }
     );
     await unfreezeUser(row.id, res.value.trim());
@@ -248,7 +256,7 @@ async function clearRestriction(row: UserEntity) {
         type: 'warning',
         confirmButtonText: '确认解除',
         inputPlaceholder: '请填写原因（必填）',
-        inputValidator: (v: string) => (v && v.trim().length > 0) || '请填写操作原因',
+        inputValidator: reasonValidator,
       }
     );
     await clearUserRestriction(row.id, res.value.trim());
@@ -304,7 +312,7 @@ async function resetPwd(row: UserEntity) {
         type: 'warning',
         confirmButtonText: '确认重置',
         inputPlaceholder: '请填写原因（必填）',
-        inputValidator: (v: string) => (v && v.trim().length > 0) || '请填写操作原因',
+        inputValidator: reasonValidator,
       }
     );
     const tempPassword = await resetUserPassword(row.id, res.value.trim());

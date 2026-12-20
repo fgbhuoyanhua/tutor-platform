@@ -60,7 +60,12 @@ public class AdminLogAspect {
         Object tid = eval(sig, args, adminLog.target());
         log.setTargetId(tid instanceof Number n ? n.longValue() : null);
         Object detail = eval(sig, args, adminLog.detail());
-        log.setDetail(detail == null ? null : String.valueOf(detail));
+        // admin_log.detail 列为 varchar(255)：按列宽截断，避免包含长原因时日志插入失败被静默吞掉
+        String detailText = detail == null ? null : String.valueOf(detail);
+        if (detailText != null && detailText.length() > 255) {
+            detailText = detailText.substring(0, 255);
+        }
+        log.setDetail(detailText);
         log.setCreateTime(LocalDateTime.now());
         adminLogMapper.insert(log);
     }

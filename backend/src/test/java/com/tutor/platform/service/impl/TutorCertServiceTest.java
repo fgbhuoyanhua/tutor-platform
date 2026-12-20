@@ -296,4 +296,20 @@ class TutorCertServiceTest {
         assertTrue(uw.getSqlSet().contains("cert_status"));
         assertTrue(uw.getParamNameValuePairs().containsValue(1), "已认证老师重新提交后也应回到待审");
     }
+
+    @Test
+    @DisplayName("审核驳回理由超长：review_note 按 varchar(255) 截断，通知文案使用截断后的内容")
+    void auditRejectOverlongReasonTruncatedTo255() {
+        TutorCertEntity c = cert(7L, 2L, 0);
+        when(tutorCertMapper.selectById(7L)).thenReturn(c);
+        String longReason = "丙".repeat(300);
+
+        service.audit(7L, false, longReason, 1L);
+
+        assertEquals(255, c.getReviewNote().length());
+        assertEquals("丙".repeat(255), c.getReviewNote());
+        org.mockito.ArgumentCaptor<String> msgCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(messageService).send(eq(0L), eq(2L), eq(3), msgCaptor.capture());
+        assertTrue(msgCaptor.getValue().contains("原因：" + "丙".repeat(255)));
+    }
 }

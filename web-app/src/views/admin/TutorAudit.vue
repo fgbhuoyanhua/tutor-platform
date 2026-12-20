@@ -201,6 +201,14 @@ function openTutorDetail(row: AdminTutorAuditVO) {
   tutorDetailVisible.value = true;
 }
 
+/** 驳回理由校验：必填且不超过 100 字（认证 review_note 列为 varchar(255)，通知文案也有长度上限） */
+function rejectReasonValidator(v: string): boolean | string {
+  const text = (v || '').trim();
+  if (text.length === 0) return '驳回理由不能为空';
+  if (text.length > 100) return '驳回理由不超过 100 字';
+  return true;
+}
+
 async function audit(row: AdminTutorAuditVO, pass: boolean, fromDialog = false) {
   try {
     let reason: string | undefined;
@@ -210,7 +218,7 @@ async function audit(row: AdminTutorAuditVO, pass: boolean, fromDialog = false) 
       const res = await ElMessageBox.prompt('请填写驳回理由（必填），老师会看到这条说明', '驳回家教信息', {
         inputPlaceholder: '如：简介/价格信息不完整，请修改后重新提交',
         confirmButtonText: '确认驳回',
-        inputValidator: (v: string) => (v && v.trim().length > 0) || '驳回理由不能为空',
+        inputValidator: rejectReasonValidator,
       });
       reason = res.value.trim();
     }
@@ -271,7 +279,7 @@ async function auditCertRow(row: TutorCertVO, pass: boolean, fromDialog = false)
     } else {
       const { value } = await ElMessageBox.prompt('请填写驳回理由，老师会看到这条说明', '认证驳回', {
         inputPlaceholder: '如：学生证信息不清晰，请重新拍照上传',
-        inputValidator: (v: string) => (v && v.trim().length > 0) || '驳回理由不能为空',
+        inputValidator: rejectReasonValidator,
       });
       await auditCert(row.id, false, value);
     }

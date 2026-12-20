@@ -461,6 +461,13 @@ async function load(page: number) {
   }
 }
 
+/** 拒绝原因选填：最多 200 字（后端按 varchar(255) 截断，这里提前拦一下避免白填） */
+function optionalReasonValidator(v: string): boolean | string {
+  const text = (v || '').trim();
+  if (text.length > 200) return '拒绝原因不超过 200 字';
+  return true;
+}
+
 async function doAction(row: OrderVO, action: string) {
   const cfg = ACTIONS[action];
   if (!cfg) return;
@@ -470,6 +477,7 @@ async function doAction(row: OrderVO, action: string) {
         confirmButtonText: '确认拒绝',
         cancelButtonText: '取消',
         inputPlaceholder: '选填，如：该时段已有其他安排',
+        inputValidator: optionalReasonValidator,
       });
       await rescheduleReject(row.id, (res.value || '').trim() || undefined);
       ElMessage.success('操作成功');
@@ -481,6 +489,7 @@ async function doAction(row: OrderVO, action: string) {
         confirmButtonText: '确认拒绝',
         cancelButtonText: '取消',
         inputPlaceholder: '选填，如：时间冲突无法授课',
+        inputValidator: optionalReasonValidator,
       });
       await rejectOrder(row.id, (res.value || '').trim() || undefined);
       ElMessage.success('操作成功');

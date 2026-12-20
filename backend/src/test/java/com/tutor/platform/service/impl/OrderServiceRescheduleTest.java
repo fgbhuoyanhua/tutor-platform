@@ -390,4 +390,20 @@ class OrderServiceRescheduleTest {
         verify(rescheduleMapper).handleIfPending(eq(r.getId()), eq(2), any(), eq("当天已有其他安排"));
         verify(messageService).send(eq(TUTOR_ID), eq(STUDENT_ID), eq(2), contains("拒绝原因：当天已有其他安排"));
     }
+
+    @Test
+    @DisplayName("调课拒绝理由超长：按 reject_reason varchar(255) 截断为 255 字，不再出现 256~300 字写库失败")
+    void rejectWithOverlongReasonTruncatedTo255() {
+        AppointmentEntity o = order(1);
+        RescheduleEntity r = pending();
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectOne(any())).thenReturn(r);
+        when(rescheduleMapper.handleIfPending(anyLong(), anyInt(), any(), any())).thenReturn(1);
+        String longReason = "甲".repeat(300);
+
+        orderService.rescheduleReject(ORDER_ID, TUTOR_ID, longReason);
+
+        assertEquals(255, r.getRejectReason().length());
+        verify(rescheduleMapper).handleIfPending(eq(r.getId()), eq(2), any(), eq("甲".repeat(255)));
+    }
 }

@@ -279,8 +279,9 @@ public class OrderServiceImpl implements OrderService {
         }
         String rejectReason = reason == null ? null : reason.trim();
         if ("reject".equals(action) && rejectReason != null && !rejectReason.isEmpty()) {
-            if (rejectReason.length() > 300) {
-                rejectReason = rejectReason.substring(0, 300);
+            // cancel_note 列为 varchar(255)，超长必须按列宽截断，否则 256~300 字的原因会触发数据库截断异常
+            if (rejectReason.length() > 255) {
+                rejectReason = rejectReason.substring(0, 255);
             }
             appointmentMapper.updateRejectNote(orderId, rejectReason);
         }
@@ -866,8 +867,9 @@ public class OrderServiceImpl implements OrderService {
         if (rejectReason != null && rejectReason.isEmpty()) {
             rejectReason = null;
         }
-        if (rejectReason != null && rejectReason.length() > 300) {
-            rejectReason = rejectReason.substring(0, 300);
+        // reschedule.reject_reason 列为 varchar(255)，按列宽截断，避免 256~300 字的原因写库失败
+        if (rejectReason != null && rejectReason.length() > 255) {
+            rejectReason = rejectReason.substring(0, 255);
         }
         LocalDateTime rejectAt = LocalDateTime.now();
         if (rescheduleMapper.handleIfPending(r.getId(), 2, rejectAt, rejectReason) != 1) {

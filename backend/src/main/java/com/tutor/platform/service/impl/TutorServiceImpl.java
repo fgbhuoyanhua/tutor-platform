@@ -296,10 +296,14 @@ public class TutorServiceImpl implements TutorService {
         tutorMapper.updateById(t);
         // 审核结果直接决定是否出现在列表（仅已上架可查），必须立即失效
         cacheEvictor.evictTutorList();
-        // 审核驳回时站内消息通知老师（系统消息，fromId=0）
+        // 审核驳回时站内消息通知老师（系统消息，fromId=0）；理由限长，避免超出 message.content 列宽
         if (!pass) {
+            String brief = StringUtils.hasText(reason) ? reason.trim() : null;
+            if (brief != null && brief.length() > 200) {
+                brief = brief.substring(0, 200);
+            }
             messageService.send(0L, t.getUserId(), 3,
-                    "您的家教信息审核未通过" + (StringUtils.hasText(reason) ? "，原因：" + reason : "，请修改后重新提交"));
+                    "您的家教信息审核未通过" + (brief != null ? "，原因：" + brief : "，请修改后重新提交"));
         }
     }
 

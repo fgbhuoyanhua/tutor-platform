@@ -213,7 +213,12 @@ public class TutorCertServiceImpl implements TutorCertService {
         cert.setReviewerId(adminId);
         cert.setReviewTime(LocalDateTime.now());
         if (!pass) {
-            cert.setReviewNote(StringUtils.hasText(reason) ? reason.trim() : "证明材料不清晰，请重新提交");
+            String note = StringUtils.hasText(reason) ? reason.trim() : "证明材料不清晰，请重新提交";
+            // tutor_cert.review_note 列为 varchar(255)，超长截断，避免管理员输入过长导致审核直接报数据库异常
+            if (note.length() > 255) {
+                note = note.substring(0, 255);
+            }
+            cert.setReviewNote(note);
         }
         tutorCertMapper.updateById(cert);
 

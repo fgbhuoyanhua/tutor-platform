@@ -44,6 +44,7 @@ class OrderServiceFinishTest {
     private AppointmentMapper appointmentMapper;
     private GovernanceService governanceService;
     private WaitlistService waitlistService;
+    private MessageService messageService;
     private OrderServiceImpl orderService;
 
     @BeforeEach
@@ -51,9 +52,10 @@ class OrderServiceFinishTest {
         appointmentMapper = mock(AppointmentMapper.class);
         governanceService = mock(GovernanceService.class);
         waitlistService = mock(WaitlistService.class);
+        messageService = mock(MessageService.class);
         orderService = new OrderServiceImpl(
                 appointmentMapper, mock(TutorMapper.class), mock(UserMapper.class), mock(SubjectMapper.class),
-                mock(MessageService.class), mock(RescheduleMapper.class),
+                messageService, mock(RescheduleMapper.class),
                 mock(StringRedisTemplate.class), new ObjectMapper(),
                 mock(CacheEvictor.class), governanceService, waitlistService);
     }
@@ -135,6 +137,20 @@ class OrderServiceFinishTest {
         orderService.reject(9L, 2L);
 
         verify(waitlistService).onSlotReleased(eq(2L), any(), anyString());
+    }
+
+    @Test
+    @DisplayName("拒绝预约带超长原因：按 cancel_note varchar(255) 截断后再落库，256~300 字不再写库失败")
+    void rejectWithOverlongReasonTruncatedTo255() {
+        when(appointmentMapper.selectById(9L)).thenReturn(order(OrderDomain.PENDING));
+        when(appointmentMapper.updateStatusIf(eq(9L), eq(OrderDomain.PENDING), eq(OrderDomain.REJECTED),
+                eq(2L))).thenReturn(1);
+        String longReason = "乙".repeat(300);
+
+        orderService.reject(9L, 2L, longReason);
+
+        verify(appointmentMapper).updateRejectNote(9L, "乙".repeat(255));
+        verify(messageService).send(eq(2L), eq(10L), eq(2), org.mockito.ArgumentMatchers.contains("拒绝原因：" + "乙".repeat(255)));
     }
 
     @Test

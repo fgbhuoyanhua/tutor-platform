@@ -26,6 +26,9 @@ public class MessageServiceImpl implements MessageService {
 
     private static final String RECALLED_TEXT = "消息已撤回";
 
+    /** message.content 列为 varchar(500)：统一在此兜底截断，任何调用方传入超长文案都不会写库失败 */
+    private static final int CONTENT_MAX_LEN = 500;
+
     private final MessageMapper messageMapper;
     private final UserMapper userMapper;
 
@@ -35,7 +38,8 @@ public class MessageServiceImpl implements MessageService {
         m.setFromId(fromId);
         m.setToId(toId);
         m.setType(type);
-        m.setContent(content);
+        m.setContent(content != null && content.length() > CONTENT_MAX_LEN
+                ? content.substring(0, CONTENT_MAX_LEN) : content);
         m.setIsRead(0);
         m.setRecalled(0);
         m.setDeletedFrom(0);
