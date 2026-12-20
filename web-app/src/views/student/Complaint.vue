@@ -3,7 +3,19 @@
     <el-tabs v-model="tab" type="border-card">
       <!-- 我的投诉 -->
       <el-tab-pane :label="`我的投诉（${mine.length}）`" name="mine">
-        <el-table :data="mine" v-loading="mineLoading" stripe>
+        <div class="complaint-overview">
+          <div
+            v-for="s in overviewCards"
+            :key="s.value"
+            :class="['overview-card', mineFilter === s.value ? 'overview-card-on' : '']"
+            @click="mineFilter = s.value"
+          >
+            <div class="overview-num">{{ s.count }}</div>
+            <div class="overview-label">{{ s.label }}</div>
+          </div>
+        </div>
+        <p class="overview-tip">提交后由管理员核实处理；投诉成立后会按平台规则扣减老师信用分。可按状态快速筛选自己的投诉。</p>
+        <el-table :data="filteredMine" v-loading="mineLoading" stripe>
           <el-table-column prop="tutorName" label="被投诉老师" width="110" />
           <el-table-column prop="typeLabel" label="类型" width="110" />
           <el-table-column prop="content" label="投诉说明" show-overflow-tooltip />
@@ -32,7 +44,7 @@
             <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
           </el-table-column>
         </el-table>
-        <el-empty v-if="!mineLoading && mine.length === 0" description="你还没有提交过投诉" />
+        <el-empty v-if="!mineLoading && filteredMine.length === 0" :description="mine.length === 0 ? '你还没有提交过投诉' : '当前筛选条件下没有投诉记录'" />
       </el-tab-pane>
 
       <!-- 提交投诉 -->
@@ -110,7 +122,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import {
   COMPLAINT_TYPE_LABELS,
@@ -129,6 +141,17 @@ import {
 const tab = ref('mine');
 const mine = ref<ComplaintVO[]>([]);
 const mineLoading = ref(false);
+const mineFilter = ref(9);
+
+const filteredMine = computed(() =>
+  mineFilter.value === 9 ? mine.value : mine.value.filter((c) => c.status === mineFilter.value)
+);
+const overviewCards = computed(() => [
+  { value: 9, label: '全部', count: mine.value.length },
+  { value: 0, label: '待处理', count: mine.value.filter((c) => c.status === 0).length },
+  { value: 1, label: '已成立', count: mine.value.filter((c) => c.status === 1).length },
+  { value: 2, label: '已驳回', count: mine.value.filter((c) => c.status === 2).length },
+]);
 const tutors = ref<TutorVO[]>([]);
 const myOrders = ref<OrderVO[]>([]);
 const submitting = ref(false);
@@ -285,4 +308,30 @@ async function previewEvidence(url: string) {
 .preview-pdf { width: 100%; height: 65vh; border: none; }
 .preview-error { color: #f56c6c; font-size: 14px; }
 .preview-other { color: #606266; font-size: 14px; }
+.complaint-overview {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.overview-card {
+  flex: 1;
+  min-width: 110px;
+  max-width: 190px;
+  padding: 12px 14px;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.overview-card:hover { border-color: #c6d9ff; }
+.overview-card-on {
+  border-color: #409eff;
+  background: #ecf5ff;
+  box-shadow: 0 0 0 1px rgba(64, 158, 255, 0.25) inset;
+}
+.overview-num { font-size: 22px; font-weight: 700; color: #303133; line-height: 1.2; }
+.overview-label { margin-top: 4px; font-size: 13px; color: #606266; }
+.overview-tip { margin: 6px 0 14px; font-size: 12px; color: #909399; }
 </style>
