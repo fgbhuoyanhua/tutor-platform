@@ -623,8 +623,18 @@ onMounted(async () => {
 }
 .msg-row { display: flex; margin-bottom: 12px; }
 .msg-row.me { justify-content: flex-end; }
-.bubble { max-width: 65%; }
+.bubble {
+  max-width: 65%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.msg-row.me .bubble { align-items: flex-end; }
 .bubble-content {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 8px 12px;
   border-radius: 10px;
   background: #fff;
