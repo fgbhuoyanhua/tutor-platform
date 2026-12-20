@@ -188,6 +188,7 @@ import {
   getAnnouncement,
   markAnnouncementRead,
   markAllAnnouncementsRead,
+  announcementUnreadCount,
   messageTypeLabel,
   formatDateTime,
   getAdminContact,
@@ -268,6 +269,7 @@ async function loadMsgs() {
     streamRef.value?.scrollTo({ top: streamRef.value.scrollHeight });
     await loadSessions();
     await refreshCounts();
+    notifyUnreadChanged();
   } catch (e) {
     ElMessage.error((e as Error).message);
   } finally {
@@ -319,11 +321,18 @@ function backToList() {
   activeName.value = '';
 }
 
+/** 通知/公告/私信读完或全部已读后，立即通知顶部布局刷新红点，避免等 30 秒轮询 */
+function notifyUnreadChanged() {
+  window.dispatchEvent(new Event('unread-changed'));
+}
+
 async function refreshCounts() {
   try {
-    const c = await unreadCounts();
+    const [c, a] = await Promise.all([unreadCounts(), announcementUnreadCount()]);
     privateUnread.value = c.privateUnread || 0;
     noticeUnreadApi.value = c.noticeUnread || 0;
+    // 公告未读以服务端总数为准，不能用当前已加载的某一页去算（超过一页会少算）
+    annUnread.value = a || 0;
   } catch { /* 忽略 */ }
 }
 
@@ -343,8 +352,7 @@ async function loadAnnouncements(append = false) {
     annPage.value = page;
     annTotal.value = res.total;
     announcements.value = append ? [...announcements.value, ...res.records] : res.records;
-    if (append) annUnread.value = announcements.value.filter((a) => !a.isRead).length;
-    else annUnread.value = announcements.value.filter((a) => !a.isRead).length;
+    await refreshCounts();
   } catch {
     if (!append) { announcements.value = []; annTotal.value = 0; }
   } finally {
@@ -393,6 +401,7 @@ async function tapNotice(n: MessageEntity) {
       await markOneRead(n.id);
       n.isRead = 1;
       await refreshCounts();
+      notifyUnreadChanged();
     } catch { /* 忽略 */ }
   }
   noticeDetail.value = n;
@@ -406,6 +415,7 @@ async function markAllNoticeClick() {
     notices.value.forEach((n) => (n.isRead = 1));
     noticeUnreadApi.value = 0;
     await refreshCounts();
+    notifyUnreadChanged();
     ElMessage.success('通知已全部标为已读');
   } catch (e) {
     ElMessage.error((e as Error).message);
@@ -433,7 +443,8 @@ async function tapAnnouncement(a: AnnouncementEntity) {
     if (!detail.isRead) {
       await markAnnouncementRead(a.id);
       a.isRead = true;
-      annUnread.value = announcements.value.filter((x) => !x.isRead).length;
+      await refreshCounts();
+      notifyUnreadChanged();
     }
   } catch (e) {
     ElMessage.error((e as Error).message);
@@ -445,6 +456,8 @@ async function markAllAnnClick() {
     await markAllAnnouncementsRead();
     announcements.value.forEach((a) => (a.isRead = true));
     annUnread.value = 0;
+    await refreshCounts();
+    notifyUnreadChanged();
     ElMessage.success('公告已全部标为已读');
   } catch (e) {
     ElMessage.error((e as Error).message);

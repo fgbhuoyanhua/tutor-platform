@@ -327,6 +327,7 @@ public class AdminController {
                     .creditScore(t == null ? null : t.getCreditScore())
                     .violationCount(t == null ? null : t.getViolationCount())
                     .penaltyOffline(t == null ? null : t.getPenaltyOffline())
+                    .tutorStatus(t == null ? null : t.getStatus())
                     .build();
         });
         return ApiResponse.ok(PageResult.of(vo));

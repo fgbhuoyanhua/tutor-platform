@@ -312,6 +312,8 @@ export interface UserEntity {
   creditScore?: number | null;
   violationCount?: number | null;
   penaltyOffline?: number | null;
+  /** 家教信息状态：0待审核 1已上架 2已下架（非老师为空） */
+  tutorStatus?: number | null;
 }
 
 /** 课时账单逐笔明细（订单快照） */

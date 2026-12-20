@@ -114,7 +114,7 @@
                   <el-button link type="warning" size="small" @click="doAction(row, 'rsReject')">拒绝调课</el-button>
                 </template>
               </template>
-              <el-button link type="primary" size="small" @click="openReport(row)">查看/编辑报告</el-button>
+              <el-button v-if="row.status === 3" link type="primary" size="small" @click="openReport(row)">查看/编辑报告</el-button>
             </template>
             <span v-if="!canOperate(row)" class="noop">—</span>
           </template>

@@ -159,6 +159,17 @@ async function load() {
 
 onMounted(load);
 
+async function loadAllStudentOrders(studentId: number): Promise<OrderVO[]> {
+  const all: OrderVO[] = [];
+  const size = 100;
+  for (let page = 1; page <= 20; page++) {
+    const res = await pageOrders({ page, size, studentId });
+    all.push(...(res.records || []));
+    if ((res.records || []).length < size || all.length >= (res.total || 0)) break;
+  }
+  return all;
+}
+
 async function openDetail(s: MyStudentVO) {
   current.value = s;
   summary.value = s;
@@ -166,12 +177,12 @@ async function openDetail(s: MyStudentVO) {
   orders.value = [];
   ordersLoading.value = true;
   try {
-    const [sum, page] = await Promise.all([
+    const [sum, allOrders] = await Promise.all([
       getMyStudentSummary(s.studentId).catch(() => s),
-      pageOrders({ page: 1, size: 100, studentId: s.studentId }),
+      loadAllStudentOrders(s.studentId),
     ]);
     if (sum) summary.value = sum;
-    orders.value = page.records || [];
+    orders.value = allOrders;
   } catch (e) {
     ElMessage.error((e as Error).message);
   } finally {

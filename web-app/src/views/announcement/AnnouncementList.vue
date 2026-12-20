@@ -99,6 +99,7 @@ async function openDetail(a: AnnouncementEntity) {
       a.isRead = true;
       detail.value.isRead = true;
       await refreshUnread();
+      window.dispatchEvent(new Event('unread-changed'));
     }
   } catch (e) {
     ElMessage.error((e as Error).message);
@@ -110,6 +111,7 @@ async function markAllReadClick() {
     await markAllAnnouncementsRead();
     list.value.forEach((a) => (a.isRead = true));
     unreadCount.value = 0;
+    window.dispatchEvent(new Event('unread-changed'));
     ElMessage.success('全部公告已标为已读');
   } catch (e) {
     ElMessage.error((e as Error).message);

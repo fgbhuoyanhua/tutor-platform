@@ -463,12 +463,19 @@ function notifyTagType(type: number): 'primary' | 'success' | 'warning' | 'info'
   return 'success';
 }
 
+// 消息中心/公告列表里读完或全部已读后立即刷新铃铛与菜单角标
+function onUnreadChanged() {
+  refreshUnread();
+}
+
 onMounted(async () => {
   await refreshUnread();
   initAnnouncementPopup();
+  window.addEventListener('unread-changed', onUnreadChanged);
   timer = setInterval(refreshUnread, 30000);
 });
 onUnmounted(() => {
+  window.removeEventListener('unread-changed', onUnreadChanged);
   if (timer) clearInterval(timer);
 });
 

@@ -57,4 +57,7 @@ public class AdminUserVO {
 
     /** 是否因处罚被强制下架 */
     private Integer penaltyOffline;
+
+    /** 家教信息状态：0待审核 1已上架 2已下架（非老师为空） */
+    private Integer tutorStatus;
 }

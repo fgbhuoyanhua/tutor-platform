@@ -283,15 +283,14 @@ export default {
       let fresh = false
       try {
         const p = await getProfile()
-        if (p['region'] != null) {
-          const pr = p['region'] as string
-          fresh = true
-          if (pr != region && u != null) {
-            u.set('region', pr)
-            setUser(u)
-          }
-          region = pr
+        // 请求成功就算拿到最新资料：地区被清空时后端返回 null，也要按空字符串处理并更新筛选
+        fresh = true
+        const pr = p['region'] != null ? (p['region'] as string) : ''
+        if (pr != region && u != null) {
+          u.set('region', pr)
+          setUser(u)
         }
+        region = pr
       } catch (e) {}
       if (!this.regionInited) {
         this.regionInited = true

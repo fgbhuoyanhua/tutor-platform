@@ -55,7 +55,7 @@
               <template v-if="row.role === 2">
                 <el-button link type="warning" size="small" @click="openCredit(row)">调整信用分</el-button>
                 <el-button
-                  v-if="row.restrictUntil || (row.penaltyOffline && row.status === 1 && !row.freezeUntil && !row.banned)"
+                  v-if="isRestricted(row)"
                   link
                   type="success"
                   size="small"
@@ -244,6 +244,15 @@ async function unfreeze(row: UserEntity) {
     if (e === 'cancel' || e === 'close' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
   }
+}
+
+/** 当前确实处于限制接单：限制期未到，或因处罚被强制下架；仅残留 penaltyOffline 标记但已正常上架的不显示按钮 */
+function isRestricted(row: UserEntity): boolean {
+  if (row.restrictUntil) {
+    const ts = new Date(String(row.restrictUntil).replace(/-/g, '/')).getTime();
+    if (!Number.isNaN(ts) && ts > Date.now()) return true;
+  }
+  return !!row.penaltyOffline && row.tutorStatus === 2;
 }
 
 async function clearRestriction(row: UserEntity) {
