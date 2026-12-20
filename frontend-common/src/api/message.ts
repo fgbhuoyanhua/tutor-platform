@@ -1,14 +1,29 @@
 import { get, post, put, del } from './request';
-import type { MessageEntity, ConversationVO } from '../models';
+import type { MessageEntity, ConversationVO, UnreadCountsVO } from '../models';
 
 /** 我的消息列表（通知+私信） */
 export function listMessages(): Promise<MessageEntity[]> {
   return get<MessageEntity[]>('/messages');
 }
 
-/** 未读消息数 */
+/** 未读消息数（通知+私信总数，兼容旧调用） */
 export function unreadCount(): Promise<number> {
   return get<number>('/messages/unread');
+}
+
+/** 未读数分开统计：通知 / 私信 / 总数 */
+export function unreadCounts(): Promise<UnreadCountsVO> {
+  return get<UnreadCountsVO>('/messages/unread-counts');
+}
+
+/** 撤回自己的私信（2 分钟内） */
+export function recallMessage(id: number): Promise<void> {
+  return post<void>(`/messages/${id}/recall`);
+}
+
+/** 删除单条消息（只对自己隐藏） */
+export function deleteMessage(id: number): Promise<void> {
+  return del<void>(`/messages/${id}`);
 }
 
 /** 全部标记已读 */

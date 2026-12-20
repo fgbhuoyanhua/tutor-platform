@@ -1,20 +1,32 @@
 <template>
   <el-tabs v-model="tab" type="border-card">
-    <el-tab-pane label="家教信息审核" name="tutor">
+    <el-tab-pane :label="`家教信息审核（${list.length}）`" name="tutor">
       <el-table :data="list" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="userId" label="老师ID" width="90" />
-        <el-table-column prop="subjectId" label="科目ID" width="90" />
-        <el-table-column prop="grade" label="辅导学段" width="140" />
-        <el-table-column label="时薪" width="110">
+        <el-table-column label="老师" width="130">
+          <template #default="{ row }">
+            <div class="tutor-cell">
+              <el-avatar :size="30" :src="avatarUrl(row.avatar) || undefined">{{ (row.tutorName || '?')[0] }}</el-avatar>
+              <span>{{ row.tutorName || '未实名' }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="username" label="账号" width="110" />
+        <el-table-column prop="phone" label="手机号（脱敏）" width="130" />
+        <el-table-column prop="subjectName" label="科目" width="90" />
+        <el-table-column prop="city" label="城市" width="90">
+          <template #default="{ row }">{{ row.city || '—' }}</template>
+        </el-table-column>
+        <el-table-column prop="grade" label="辅导学段" width="100" />
+        <el-table-column label="时薪" width="100">
           <template #default="{ row }">{{ formatPrice(row.price) }}</template>
         </el-table-column>
         <el-table-column prop="introduce" label="简介" show-overflow-tooltip />
-        <el-table-column label="发布时间" width="150">
-          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        <el-table-column label="提交时间" width="145">
+          <template #default="{ row }">{{ formatDateTime(row.createTime || '') }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openTutorDetail(row)">查看详情</el-button>
             <el-button link type="success" size="small" @click="audit(row, true)">通过</el-button>
             <el-button link type="danger" size="small" @click="audit(row, false)">驳回</el-button>
           </template>
@@ -37,14 +49,9 @@
         <el-table-column label="提交时间" width="150">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="材料" width="100">
+        <el-table-column label="操作" width="230" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.certUrl" link type="primary" size="small" @click="viewCert(row)">查看</el-button>
-            <span v-else class="muted">未上传</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
-          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openCertDetail(row)">查看详情</el-button>
             <el-button link type="success" size="small" @click="auditCertRow(row, true)">通过</el-button>
             <el-button link type="danger" size="small" @click="auditCertRow(row, false)">驳回</el-button>
           </template>
@@ -52,11 +59,83 @@
       </el-table>
       <el-empty v-if="!certLoading && certList.length === 0" description="暂无待审核的资格认证" />
     </el-tab-pane>
+
+    <!-- 家教信息详情弹窗 -->
+    <el-dialog v-model="tutorDetailVisible" title="家教信息审核详情" width="640px">
+      <div v-if="currentTutor" class="detail-body">
+        <div class="detail-head">
+          <el-avatar :size="56" :src="avatarUrl(currentTutor.avatar) || undefined">{{ (currentTutor.tutorName || '?')[0] }}</el-avatar>
+          <div>
+            <div class="detail-name">{{ currentTutor.tutorName || '未实名' }}</div>
+            <div class="detail-sub">账号：{{ currentTutor.username || '—' }} · 手机号：{{ currentTutor.phone || '—' }}</div>
+          </div>
+        </div>
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="科目">{{ currentTutor.subjectName || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="所在城市">{{ currentTutor.city || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="辅导学段">{{ currentTutor.grade || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="时薪">{{ formatPrice(currentTutor.price) }}/小时</el-descriptions-item>
+          <el-descriptions-item label="院校">{{ currentTutor.school || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="专业">{{ currentTutor.major || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="资格认证状态">{{ certStatusLabel(currentTutor.certStatus ?? 0) }}</el-descriptions-item>
+          <el-descriptions-item label="信用分">{{ currentTutor.creditScore ?? 100 }}</el-descriptions-item>
+          <el-descriptions-item label="提交时间" :span="2">{{ formatDateTime(currentTutor.createTime || '') }}</el-descriptions-item>
+          <el-descriptions-item label="完整简介" :span="2">
+            <div class="introduce-full">{{ currentTutor.introduce || '暂无简介' }}</div>
+          </el-descriptions-item>
+        </el-descriptions>
+      </div>
+      <template #footer>
+        <el-button @click="tutorDetailVisible = false">关闭</el-button>
+        <el-button type="danger" @click="audit(currentTutor!, false, true)">驳回</el-button>
+        <el-button type="success" @click="audit(currentTutor!, true, true)">通过</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 认证详情弹窗 -->
+    <el-dialog v-model="certDetailVisible" title="资格认证审核详情" width="700px" @closed="clearPreview">
+      <div v-if="currentCert" class="detail-body">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="老师">{{ currentCert.tutorName || '未实名' }}</el-descriptions-item>
+          <el-descriptions-item label="手机号">{{ currentCert.phone || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="院校">{{ currentCert.school || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="专业">{{ currentCert.major || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="年级">{{ currentCert.gradeLevel || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="证明类型">{{ currentCert.certTypeLabel || certTypeLabel(currentCert.certType) }}</el-descriptions-item>
+          <el-descriptions-item label="报告编号" :span="2">{{ currentCert.certNo || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="备注" :span="2">{{ currentCert.note || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="提交时间" :span="2">{{ formatDateTime(currentCert.createTime) }}</el-descriptions-item>
+        </el-descriptions>
+
+        <div class="preview-block">
+          <div class="preview-title">证明材料</div>
+          <div v-if="previewLoading" class="muted">材料加载中...</div>
+          <div v-else-if="!currentCert.certUrl" class="muted">老师未上传证明材料</div>
+          <div v-else-if="previewError" class="preview-error">{{ previewError }}</div>
+          <template v-else-if="previewUrl">
+            <el-image
+              v-if="previewKind === 'image'"
+              :src="previewUrl"
+              :preview-src-list="[previewUrl]"
+              fit="contain"
+              class="preview-image"
+            />
+            <iframe v-else-if="previewKind === 'pdf'" :src="previewUrl" class="preview-pdf"></iframe>
+            <div v-else class="muted">该文件类型暂不支持页内预览，请通知老师上传图片或 PDF。</div>
+          </template>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="certDetailVisible = false">关闭</el-button>
+        <el-button type="danger" @click="auditCertRow(currentCert!, false, true)">驳回</el-button>
+        <el-button type="success" @click="auditCertRow(currentCert!, true, true)">通过</el-button>
+      </template>
+    </el-dialog>
   </el-tabs>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   pendingTutors,
@@ -66,21 +145,34 @@ import {
   pendingCerts,
   auditCert,
   getBlob,
+  avatarUrl,
   certTypeLabel,
-  type TutorEntity,
+  certStatusLabel,
+  type AdminTutorAuditVO,
   type TutorCertVO,
 } from '@tutor-platform/frontend-common';
 
 const tab = ref('tutor');
 const loading = ref(false);
-const list = ref<TutorEntity[]>([]);
+const list = ref<AdminTutorAuditVO[]>([]);
 const certLoading = ref(false);
 const certList = ref<TutorCertVO[]>([]);
+
+const tutorDetailVisible = ref(false);
+const currentTutor = ref<AdminTutorAuditVO | null>(null);
+const certDetailVisible = ref(false);
+const currentCert = ref<TutorCertVO | null>(null);
+const previewLoading = ref(false);
+const previewError = ref('');
+const previewUrl = ref('');
+const previewKind = ref<'image' | 'pdf' | 'other'>('other');
 
 onMounted(() => {
   load();
   loadCerts();
 });
+
+onBeforeUnmount(() => clearPreview());
 
 async function load() {
   loading.value = true;
@@ -104,15 +196,26 @@ async function loadCerts() {
   }
 }
 
-async function audit(row: TutorEntity, pass: boolean) {
+function openTutorDetail(row: AdminTutorAuditVO) {
+  currentTutor.value = row;
+  tutorDetailVisible.value = true;
+}
+
+async function audit(row: AdminTutorAuditVO, pass: boolean, fromDialog = false) {
   try {
-    await ElMessageBox.confirm(
-      pass ? '确认通过该家教信息并上架？' : '确认驳回该家教信息？',
-      pass ? '通过审核' : '驳回',
-      { type: 'warning' }
-    );
-    await auditTutor(row.id, pass);
+    let reason: string | undefined;
+    if (pass) {
+      await ElMessageBox.confirm('确认通过该家教信息并上架？', '通过审核', { type: 'warning' });
+    } else {
+      const res = await ElMessageBox.prompt('请填写驳回理由（选填），老师会看到这条说明', '驳回家教信息', {
+        inputPlaceholder: '如：简介/价格信息不完整，请修改后重新提交',
+        confirmButtonText: '确认驳回',
+      });
+      reason = res.value?.trim() || undefined;
+    }
+    await auditTutor(row.id, pass, reason);
     ElMessage.success('操作成功');
+    if (fromDialog) tutorDetailVisible.value = false;
     await load();
   } catch (e) {
     if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
@@ -120,20 +223,42 @@ async function audit(row: TutorEntity, pass: boolean) {
   }
 }
 
-/** 查看证明材料：接口需要 Bearer Token，先取 Blob 再在新窗口打开 */
-async function viewCert(row: TutorCertVO) {
+/** 查看认证详情：材料在弹窗内预览，不再新开窗口 */
+async function openCertDetail(row: TutorCertVO) {
+  currentCert.value = row;
+  certDetailVisible.value = true;
+  clearPreview();
   if (!row.certUrl) return;
+  previewLoading.value = true;
   try {
     const blob = await getBlob(row.certUrl);
-    const url = URL.createObjectURL(blob);
-    window.open(url, '_blank');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    const type = blob.type || '';
+    if (type.includes('pdf') || /\.pdf($|\?)/i.test(row.certUrl)) {
+      previewKind.value = 'pdf';
+      previewUrl.value = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    } else if (type.startsWith('image/')) {
+      previewKind.value = 'image';
+      previewUrl.value = URL.createObjectURL(blob);
+    } else {
+      previewKind.value = 'other';
+    }
   } catch (e) {
-    ElMessage.error((e as Error).message);
+    previewError.value = (e as Error).message || '材料加载失败';
+  } finally {
+    previewLoading.value = false;
   }
 }
 
-async function auditCertRow(row: TutorCertVO, pass: boolean) {
+function clearPreview() {
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value);
+    previewUrl.value = '';
+  }
+  previewError.value = '';
+  previewKind.value = 'other';
+}
+
+async function auditCertRow(row: TutorCertVO, pass: boolean, fromDialog = false) {
   try {
     if (pass) {
       await ElMessageBox.confirm(
@@ -150,6 +275,7 @@ async function auditCertRow(row: TutorCertVO, pass: boolean) {
       await auditCert(row.id, false, value);
     }
     ElMessage.success('操作成功');
+    if (fromDialog) certDetailVisible.value = false;
     await loadCerts();
   } catch (e) {
     if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
@@ -159,8 +285,15 @@ async function auditCertRow(row: TutorCertVO, pass: boolean) {
 </script>
 
 <style scoped>
-.muted {
-  color: #909399;
-  font-size: 12px;
-}
+.muted { color: #909399; font-size: 12px; }
+.tutor-cell { display: flex; align-items: center; gap: 8px; }
+.detail-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.detail-name { font-size: 18px; font-weight: 700; }
+.detail-sub { color: #64748b; font-size: 13px; margin-top: 4px; }
+.introduce-full { white-space: pre-wrap; line-height: 1.7; }
+.preview-block { margin-top: 16px; }
+.preview-title { font-weight: 600; margin-bottom: 8px; color: #1f2d3d; }
+.preview-image { width: 100%; max-height: 420px; background: #f8fafc; border-radius: 8px; }
+.preview-pdf { width: 100%; height: 440px; border: 1px solid #e2e8f0; border-radius: 8px; }
+.preview-error { color: #f56c6c; font-size: 13px; }
 </style>

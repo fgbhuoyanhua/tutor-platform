@@ -18,4 +18,9 @@ public interface EvaluationService {
      * 按老师(user.id)分页查询历史评价
      */
     IPage<EvaluationVO> pageByTutor(Long tutorUserId, long page, long size);
+
+    /**
+     * 当前学生已评价过的订单 ID 列表（用于订单列表标记“已评价”）
+     */
+    java.util.List<Long> listEvaluatedOrderIds(Long studentId);
 }

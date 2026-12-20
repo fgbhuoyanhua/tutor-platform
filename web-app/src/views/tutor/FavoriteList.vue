@@ -118,6 +118,7 @@ import {
   createOrder,
   formatPrice,
   TIME_SLOTS,
+  MAX_ADVANCE_DAYS,
   avatarUrl,
   type TutorVO,
 } from '@tutor-platform/frontend-common';
@@ -182,7 +183,12 @@ function sendMsg(t: TutorVO) {
 }
 
 function disablePast(date: Date) {
-  return date.getTime() < Date.now() - 86400000;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const max = new Date(today);
+  max.setDate(max.getDate() + MAX_ADVANCE_DAYS);
+  max.setHours(23, 59, 59, 999);
+  return date.getTime() < today.getTime() || date.getTime() > max.getTime();
 }
 
 async function submitOrder() {

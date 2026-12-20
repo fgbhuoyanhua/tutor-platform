@@ -1,25 +1,67 @@
 <template>
   <div>
     <el-card>
+      <div class="filter-bar">
+        <el-select v-model="query.status" placeholder="订单状态" clearable style="width: 140px" @change="search">
+          <el-option v-for="(label, val) in ORDER_STATUS_LABELS" :key="val" :label="label" :value="Number(val)" />
+        </el-select>
+        <el-date-picker
+          v-model="dateRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          style="width: 260px"
+          @change="search"
+        />
+        <el-button type="primary" @click="search">查询</el-button>
+        <el-button @click="resetFilter">重置</el-button>
+      </div>
+
       <el-table :data="list" v-loading="loading" stripe>
-        <el-table-column prop="orderNo" label="订单号" width="180" />
+        <el-table-column label="订单号" width="240">
+          <template #default="{ row }">
+            <span class="order-no">{{ row.orderNo }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="对方" width="130">
           <template #default="{ row }">
-            {{ userStore.isStudent ? row.tutorName : row.studentName }}
+            <span>{{ userStore.isStudent ? row.tutorName : row.studentName }}</span>
+            <el-tag v-if="userStore.isTutor && row.rescheduleStatus === 0" size="small" type="warning" style="margin-left:4px">学生申请调课</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="subjectName" label="科目" width="90" />
-        <el-table-column label="预约时间" width="160">
+        <el-table-column label="预约时间" width="165">
           <template #default="{ row }">{{ row.appointDate }} {{ row.timeSlot }}</template>
         </el-table-column>
-        <el-table-column label="金额" width="110">
+        <el-table-column label="调课信息" width="240">
+          <template #default="{ row }">
+            <template v-if="row.rescheduleStatus !== null && row.rescheduleStatus !== undefined">
+              <div class="rs-line">
+                <el-tag size="small" :type="rsTagType(row.rescheduleStatus)">{{ row.rescheduleStatusLabel || rsLabel(row.rescheduleStatus) }}</el-tag>
+              </div>
+              <div class="rs-detail">
+                {{ row.rescheduleOldDate }} {{ row.rescheduleOldSlot }}
+                <span class="rs-arrow">→</span>
+                {{ row.rescheduleNewDate }} {{ row.rescheduleNewSlot }}
+              </div>
+              <div v-if="row.rescheduleStatus === 2 && row.rescheduleRejectReason" class="rs-reject">
+                拒绝原因：{{ row.rescheduleRejectReason }}
+              </div>
+            </template>
+            <span v-else class="muted">无</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="金额" width="100">
           <template #default="{ row }">{{ formatPrice(row.totalPrice) }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="160">
+        <el-table-column label="状态" width="140">
           <template #default="{ row }">
             <el-tag :type="tagType(row.status)" size="small">
               {{ row.statusName || orderStatusLabel(row.status) }}
             </el-tag>
+            <div v-if="row.rescheduleStatus === 0" class="rs-status-pending">调课待处理</div>
             <div v-if="row.status === 4 && row.cancelReasonLabel" class="cancel-reason">
               {{ row.cancelReasonLabel }}
             </div>
@@ -31,25 +73,34 @@
         <el-table-column label="下单时间" width="150">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="240" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
+            <!-- 学生端 -->
             <template v-if="userStore.isStudent">
               <el-button v-if="row.status === 0" link type="warning" size="small" @click="doAction(row, 'cancel')">取消</el-button>
-              <el-button v-if="row.status === 1" link type="primary" size="small" @click="openReschedule(row)">申请调课</el-button>
+              <template v-if="row.status === 1">
+                <el-button v-if="row.rescheduleStatus === 0" link type="info" size="small" disabled>调课待处理</el-button>
+                <el-button v-else link type="primary" size="small" @click="openReschedule(row)">申请调课</el-button>
+              </template>
               <el-button v-if="row.status === 2" link type="success" size="small" @click="doAction(row, 'finish')">确认完成</el-button>
+              <template v-if="row.status === 3">
+                <el-button link type="primary" size="small" @click="viewReport(row)">学习报告</el-button>
+                <el-button v-if="!evaluatedIds.has(row.id)" link type="warning" size="small" @click="openEval(row)">评价老师</el-button>
+              </template>
             </template>
+            <!-- 老师端 -->
             <template v-if="userStore.isTutor">
               <el-button v-if="row.status === 0" link type="success" size="small" @click="doAction(row, 'confirm')">接单</el-button>
               <el-button v-if="row.status === 0" link type="danger" size="small" @click="doAction(row, 'reject')">拒绝</el-button>
               <template v-if="row.status === 1">
                 <el-button link type="primary" size="small" @click="doAction(row, 'start')">开始授课</el-button>
-                <el-button link type="success" size="small" @click="doAction(row, 'rsAccept')">同意调课</el-button>
-                <el-button link type="warning" size="small" @click="doAction(row, 'rsReject')">拒绝调课</el-button>
+                <template v-if="row.rescheduleStatus === 0">
+                  <el-button link type="success" size="small" @click="doAction(row, 'rsAccept')">同意调课</el-button>
+                  <el-button link type="warning" size="small" @click="doAction(row, 'rsReject')">拒绝调课</el-button>
+                </template>
               </template>
-              <el-button v-if="row.status === 3" link type="primary" size="small" @click="openReport(row)">写报告</el-button>
+              <el-button v-if="row.status === 3" link type="primary" size="small" @click="openReport(row)">写/查看报告</el-button>
             </template>
-            <el-button v-if="userStore.isStudent && row.status === 3" link type="primary" size="small" @click="viewReport(row)">学习报告</el-button>
-            <el-button v-if="userStore.isStudent && row.status === 3 && !evaluatedIds.has(row.id)" link type="warning" size="small" @click="openEval(row)">评价老师</el-button>
             <span v-if="!canOperate(row)" class="noop">—</span>
           </template>
         </el-table-column>
@@ -67,13 +118,14 @@
       />
     </el-card>
 
-    <el-dialog v-model="rsVisible" title="申请调课" width="420px">
+    <el-dialog v-model="rsVisible" title="申请调课" width="440px">
       <el-form label-width="80px">
         <el-form-item label="原时间">
           {{ currentOrder?.appointDate }} {{ currentOrder?.timeSlot }}
         </el-form-item>
         <el-form-item label="新日期" required>
-          <el-date-picker v-model="rsForm.newDate" type="date" value-format="YYYY-MM-DD" :disabled-date="disablePast" style="width:100%" />
+          <el-date-picker v-model="rsForm.newDate" type="date" value-format="YYYY-MM-DD" :disabled-date="disableOutOfRange" style="width:100%" />
+          <div class="date-hint">仅可预约今天起 {{ MAX_ADVANCE_DAYS }} 天内的课程</div>
         </el-form-item>
         <el-form-item label="新时段" required>
           <el-select v-model="rsForm.newSlot" placeholder="选择时间段" style="width:100%">
@@ -87,12 +139,14 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="reportVisible" :title="reportMode === 'write' ? '写学习报告' : '学习报告'" width="500px">
-      <el-input v-if="reportMode === 'write'" v-model="reportContent" type="textarea" :rows="6" placeholder="本节课学习内容、课堂表现、作业情况等..." />
-      <div v-else style="white-space:pre-wrap;line-height:1.8">{{ reportContent || '暂无报告' }}</div>
+    <el-dialog v-model="reportVisible" :title="reportMode === 'write' ? '学习报告（可编辑）' : '学习报告'" width="520px">
+      <div v-loading="reportLoading">
+        <el-input v-if="reportMode === 'write'" v-model="reportContent" type="textarea" :rows="7" maxlength="2000" show-word-limit placeholder="本节课学习内容、课堂表现、作业情况等..." />
+        <div v-else class="report-view">{{ reportContent || '老师尚未填写学习报告' }}</div>
+      </div>
       <template #footer>
         <el-button @click="reportVisible = false">关闭</el-button>
-        <el-button v-if="reportMode === 'write'" type="primary" @click="submitReport">提交</el-button>
+        <el-button v-if="reportMode === 'write'" type="primary" :loading="reportSubmitting" @click="submitReport">提交</el-button>
       </template>
     </el-dialog>
 
@@ -122,6 +176,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   pageOrders,
@@ -134,6 +189,8 @@ import {
   rescheduleAccept,
   rescheduleReject,
   TIME_SLOTS,
+  MAX_ADVANCE_DAYS,
+  ORDER_STATUS_LABELS,
   orderStatusLabel,
   formatPrice,
   formatDateTime,
@@ -144,11 +201,16 @@ import {
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
+const route = useRoute();
 const userStore = useUserStore();
 const loading = ref(false);
 const list = ref<OrderVO[]>([]);
 const total = ref(0);
-const query = reactive({ page: 1, size: 10 });
+const query = reactive<{ page: number; size: number; status?: number; startDate?: string; endDate?: string }>({
+  page: 1,
+  size: 10,
+});
+const dateRange = ref<[string, string] | null>(null);
 
 const rsVisible = ref(false);
 const rsSubmitting = ref(false);
@@ -159,6 +221,8 @@ const reportVisible = ref(false);
 const reportMode = ref<'write' | 'view'>('write');
 const reportContent = ref('');
 const reportOrderId = ref(0);
+const reportLoading = ref(false);
+const reportSubmitting = ref(false);
 
 const evalVisible = ref(false);
 const evalSubmitting = ref(false);
@@ -183,16 +247,38 @@ function tagType(status: number): 'success' | 'warning' | 'info' | 'danger' | 'p
   return 'primary';
 }
 
+function rsLabel(status: number): string {
+  if (status === 0) return '调课待处理';
+  if (status === 1) return '已同意调课';
+  if (status === 2) return '已拒绝调课';
+  return '调课记录';
+}
+
+function rsTagType(status: number): 'success' | 'warning' | 'info' | 'danger' | 'primary' {
+  if (status === 0) return 'warning';
+  if (status === 1) return 'success';
+  if (status === 2) return 'danger';
+  return 'info';
+}
+
 function canOperate(row: OrderVO): boolean {
-  if (userStore.isStudent) return row.status === 0 || row.status === 1 || row.status === 2;
-  if (userStore.isTutor) return row.status === 0 || row.status === 1;
+  if (userStore.isStudent) {
+    if (row.status === 0 || row.status === 2) return true;
+    if (row.status === 1) return true;
+    if (row.status === 3) return true;
+  }
+  if (userStore.isTutor) return row.status === 0 || row.status === 1 || row.status === 3;
   return false;
 }
 
-function disablePast(date: Date): boolean {
+/** 仅允许今天起 30 天内（与后端 BookingRules 一致） */
+function disableOutOfRange(date: Date): boolean {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return date.getTime() < today.getTime();
+  const max = new Date(today);
+  max.setDate(max.getDate() + MAX_ADVANCE_DAYS);
+  max.setHours(23, 59, 59, 999);
+  return date.getTime() < today.getTime() || date.getTime() > max.getTime();
 }
 
 function openReschedule(row: OrderVO) {
@@ -202,11 +288,20 @@ function openReschedule(row: OrderVO) {
   rsVisible.value = true;
 }
 
-function openReport(row: OrderVO) {
+async function openReport(row: OrderVO) {
   reportMode.value = 'write';
-  reportContent.value = '';
   reportOrderId.value = row.id;
+  reportContent.value = '';
   reportVisible.value = true;
+  reportLoading.value = true;
+  try {
+    const r = await getReport(row.id);
+    reportContent.value = r?.content || '';
+  } catch (e) {
+    ElMessage.warning((e as Error).message);
+  } finally {
+    reportLoading.value = false;
+  }
 }
 
 async function viewReport(row: OrderVO) {
@@ -214,11 +309,14 @@ async function viewReport(row: OrderVO) {
   reportOrderId.value = row.id;
   reportContent.value = '';
   reportVisible.value = true;
+  reportLoading.value = true;
   try {
     const r = await getReport(row.id);
     reportContent.value = r?.content || '';
-  } catch {
-    reportContent.value = '暂无报告';
+  } catch (e) {
+    reportContent.value = (e as Error).message || '暂无报告';
+  } finally {
+    reportLoading.value = false;
   }
 }
 
@@ -227,12 +325,15 @@ async function submitReport() {
     ElMessage.warning('请填写报告内容');
     return;
   }
+  reportSubmitting.value = true;
   try {
     await apiSubmitReport(reportOrderId.value, reportContent.value);
-    ElMessage.success('报告已提交');
+    ElMessage.success('报告已保存');
     reportVisible.value = false;
   } catch (e) {
     ElMessage.error((e as Error).message);
+  } finally {
+    reportSubmitting.value = false;
   }
 }
 
@@ -277,13 +378,41 @@ async function submitReschedule() {
   }
 }
 
-onMounted(() => load(1));
+function search() {
+  load(1);
+}
+
+function resetFilter() {
+  query.status = undefined;
+  query.startDate = undefined;
+  query.endDate = undefined;
+  dateRange.value = null;
+  load(1);
+}
+
+onMounted(() => {
+  // 支持从收入页/管理页带筛选参数跳转
+  const qs = route.query;
+  if (qs.status !== undefined && qs.status !== '') query.status = Number(qs.status);
+  if (qs.startDate) query.startDate = String(qs.startDate);
+  if (qs.endDate) query.endDate = String(qs.endDate);
+  if (query.startDate && query.endDate) dateRange.value = [query.startDate, query.endDate];
+  load(1);
+});
 
 async function load(page: number) {
   loading.value = true;
   try {
     query.page = page;
-    const res = await pageOrders({ page: query.page, size: query.size });
+    query.startDate = dateRange.value?.[0];
+    query.endDate = dateRange.value?.[1];
+    const res = await pageOrders({
+      page: query.page,
+      size: query.size,
+      status: query.status,
+      startDate: query.startDate,
+      endDate: query.endDate,
+    });
     list.value = res.records;
     total.value = res.total;
   } catch (e) {
@@ -309,13 +438,25 @@ async function doAction(row: OrderVO, action: string) {
 </script>
 
 <style scoped>
-.pager {
-  margin-top: 12px;
-  justify-content: flex-end;
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
 }
-.noop {
-  color: #c0c4cc;
+.pager { margin-top: 12px; justify-content: flex-end; }
+.noop { color: #c0c4cc; }
+.muted { color: #c0c4cc; }
+.order-no {
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
 }
+.rs-line { margin-bottom: 3px; }
+.rs-detail { font-size: 12px; color: #475569; line-height: 1.5; }
+.rs-arrow { color: #3b82f6; margin: 0 2px; }
+.rs-reject { font-size: 12px; color: #f56c6c; margin-top: 2px; }
+.rs-status-pending { margin-top: 4px; font-size: 12px; color: #e6a23c; font-weight: 600; }
 .eval-tutor-info {
   display: flex;
   align-items: center;
@@ -324,11 +465,7 @@ async function doAction(row: OrderVO, action: string) {
   background: linear-gradient(135deg, #f8faff, #f0f4ff);
   border-radius: 10px;
 }
-.cancel-reason {
-  margin-top: 4px;
-  font-size: 12px;
-  color: #f56c6c;
-}
+.cancel-reason { margin-top: 4px; font-size: 12px; color: #f56c6c; }
 .cancel-note {
   margin-top: 2px;
   font-size: 11px;
@@ -338,4 +475,6 @@ async function doAction(row: OrderVO, action: string) {
   white-space: nowrap;
   max-width: 150px;
 }
+.date-hint { font-size: 12px; color: #909399; line-height: 1.4; margin-top: 4px; }
+.report-view { white-space: pre-wrap; line-height: 1.8; color: #374151; min-height: 80px; }
 </style>

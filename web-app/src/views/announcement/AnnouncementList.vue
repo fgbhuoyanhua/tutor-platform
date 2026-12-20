@@ -2,13 +2,18 @@
   <div>
     <el-card>
       <template #header>
-        <div class="head">系统公告</div>
+        <div class="head">
+          <span>系统公告 <span class="unread-count">未读 {{ unreadCount }} 条</span></span>
+          <el-button size="small" :disabled="unreadCount === 0" @click="markAllReadClick">全部已读</el-button>
+        </div>
       </template>
       <div v-loading="loading">
         <el-empty v-if="!loading && list.length === 0" description="暂无公告" />
-        <div v-for="a in list" :key="a.id" class="item" @click="openDetail(a)">
+        <div v-for="a in list" :key="a.id" class="item" :class="{ unread: !a.isRead }" @click="openDetail(a)">
           <div class="item-top">
             <el-tag v-if="a.pinned === 1" size="small" type="danger" effect="dark">置顶</el-tag>
+            <el-tag v-if="!a.isRead" size="small" type="warning">未读</el-tag>
+            <el-tag v-else size="small" type="info" effect="plain">已读</el-tag>
             <span class="title">{{ a.title }}</span>
             <span class="time">{{ formatDateTime(a.createTime) }}</span>
           </div>
@@ -29,9 +34,12 @@
 
     <el-dialog v-model="detailVisible" :title="detail?.title || '公告详情'" width="560px">
       <div v-if="detail">
-        <div class="detail-time">{{ formatDateTime(detail.createTime) }}</div>
+        <div class="detail-time">{{ formatDateTime(detail.createTime) }} · 已读</div>
         <div class="detail-content">{{ detail.content }}</div>
       </div>
+      <template #footer>
+        <el-button type="primary" @click="detailVisible = false">关闭</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -42,6 +50,9 @@ import { ElMessage } from 'element-plus';
 import {
   pageAnnouncements,
   getAnnouncement,
+  announcementUnreadCount,
+  markAnnouncementRead,
+  markAllAnnouncementsRead,
   formatDateTime,
   type AnnouncementEntity,
 } from '@tutor-platform/frontend-common';
@@ -49,11 +60,21 @@ import {
 const loading = ref(false);
 const list = ref<AnnouncementEntity[]>([]);
 const total = ref(0);
+const unreadCount = ref(0);
 const query = reactive({ page: 1, size: 10 });
 const detailVisible = ref(false);
 const detail = ref<AnnouncementEntity | null>(null);
 
-onMounted(() => load(1));
+onMounted(async () => {
+  await load(1);
+  await refreshUnread();
+});
+
+async function refreshUnread() {
+  try {
+    unreadCount.value = await announcementUnreadCount();
+  } catch { /* 忽略 */ }
+}
 
 async function load(page: number) {
   loading.value = true;
@@ -73,6 +94,23 @@ async function openDetail(a: AnnouncementEntity) {
   try {
     detail.value = await getAnnouncement(a.id);
     detailVisible.value = true;
+    if (!detail.value.isRead) {
+      await markAnnouncementRead(a.id);
+      a.isRead = true;
+      detail.value.isRead = true;
+      await refreshUnread();
+    }
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  }
+}
+
+async function markAllReadClick() {
+  try {
+    await markAllAnnouncementsRead();
+    list.value.forEach((a) => (a.isRead = true));
+    unreadCount.value = 0;
+    ElMessage.success('全部公告已标为已读');
   } catch (e) {
     ElMessage.error((e as Error).message);
   }
@@ -81,13 +119,26 @@ async function openDetail(a: AnnouncementEntity) {
 
 <style scoped>
 .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-weight: 600;
 }
+.unread-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: #e6a23c;
+  margin-left: 8px;
+}
 .item {
-  padding: 14px 4px;
+  padding: 14px 8px;
   border-bottom: 1px solid #f0f0f0;
   cursor: pointer;
+  border-radius: 6px;
 }
+.item.unread { background: #fdf6ec; }
+.item.unread .title { font-weight: 700; color: #1f2937; }
+.item:hover { background: #f7faff; }
 .item:hover .title {
   color: #409eff;
 }

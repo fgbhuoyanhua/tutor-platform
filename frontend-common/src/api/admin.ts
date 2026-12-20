@@ -1,11 +1,12 @@
 import { get, put } from './request';
 import type {
   AdminLogEntity,
+  AdminTutorAuditVO,
   ComplaintVO,
   OrderVO,
   PageResult,
   StatsVO,
-  TutorEntity,
+  TutorOptionVO,
   TutorViolationVO,
   UserEntity,
 } from '../models';
@@ -15,16 +16,66 @@ export function getStats(): Promise<StatsVO> {
   return get<StatsVO>('/admin/stats');
 }
 
-/** 管理员操作日志 */
-export function pageAdminLogs(params: { page?: number; size?: number } = {}): Promise<
-  PageResult<AdminLogEntity>
-> {
+/** 管理员操作日志（支持操作人/动作/关键词/起止日期筛选） */
+export function pageAdminLogs(
+  params: {
+    page?: number;
+    size?: number;
+    operator?: string;
+    action?: string;
+    keyword?: string;
+    startDate?: string;
+    endDate?: string;
+  } = {}
+): Promise<PageResult<AdminLogEntity>> {
   return get<PageResult<AdminLogEntity>>('/admin/logs', params as Record<string, unknown>);
 }
 
-/** 待审核家教信息列表 */
-export function pendingTutors(): Promise<TutorEntity[]> {
-  return get<TutorEntity[]>('/admin/tutors/pending');
+/** 待审核家教信息列表（含完整信息） */
+export function pendingTutors(): Promise<AdminTutorAuditVO[]> {
+  return get<AdminTutorAuditVO[]>('/admin/tutors/pending');
+}
+
+/** 违规筛选下拉：全部老师账号去重 */
+export function tutorOptions(): Promise<TutorOptionVO[]> {
+  return get<TutorOptionVO[]>('/admin/tutor-options');
+}
+
+/** 管理端订单列表（状态/关键词/日期） */
+export function adminOrders(params: {
+  page?: number;
+  size?: number;
+  status?: number;
+  keyword?: string;
+  startDate?: string;
+  endDate?: string;
+} = {}): Promise<PageResult<OrderVO>> {
+  return get<PageResult<OrderVO>>('/admin/orders', params as Record<string, unknown>);
+}
+
+/** 管理端订单详情 */
+export function adminOrderDetail(id: number): Promise<OrderVO> {
+  return get<OrderVO>(`/admin/orders/${id}`);
+}
+
+/** 用户管理：解冻/解封 */
+export function unfreezeUser(id: number): Promise<void> {
+  return put<void>(`/admin/users/${id}/unfreeze`);
+}
+
+/** 用户管理：解除老师接单限制 */
+export function clearUserRestriction(id: number): Promise<void> {
+  return put<void>(`/admin/users/${id}/restriction/clear`);
+}
+
+/** 调整老师信用分 */
+export function adjustUserCredit(id: number, delta: number, reason: string): Promise<void> {
+  return put<void>(`/admin/users/${id}/credit`, undefined, { delta, reason });
+}
+
+/** 撤销违规记录 */
+export function revokeViolation(id: number, reason: string): Promise<void> {
+  return put<void>(`/admin/violations/${id}/revoke`, undefined, { reason });
 }
 
 /** 审核家教信息（通过/驳回） */

@@ -8,20 +8,6 @@
       </p>
     </el-card>
 
-    <el-card v-if="announcements.length > 0" class="notice-card" shadow="never">
-      <template #header>
-        <div class="notice-head">
-          <span class="notice-title">系统公告</span>
-          <el-button link type="primary" size="small" @click="$router.push('/announcements')">查看全部</el-button>
-        </div>
-      </template>
-      <div v-for="a in announcements" :key="a.id" class="notice-item" @click="$router.push('/announcements')">
-        <el-tag v-if="a.pinned === 1" size="small" type="danger" effect="dark">置顶</el-tag>
-        <span class="notice-name">{{ a.title }}</span>
-        <span class="notice-time">{{ formatDateTime(a.createTime) }}</span>
-      </div>
-    </el-card>
-
     <template v-if="userStore.isStudent">
       <el-row :gutter="16">
         <el-col :span="8">
@@ -123,41 +109,55 @@
         <el-col :span="6">
           <el-card class="stat-card" shadow="hover">
             <div class="stat-num">{{ stats.userCount ?? '-' }}</div>
-            <div class="stat-label">注册用户</div>
+            <div class="stat-label">总用户（学生 {{ stats.studentCount ?? 0 }} / 老师 {{ stats.teacherCount ?? 0 }}）</div>
           </el-card>
         </el-col>
         <el-col :span="6">
           <el-card class="stat-card" shadow="hover">
-            <div class="stat-num">{{ stats.tutorCount ?? '-' }}</div>
-            <div class="stat-label">家教信息</div>
+            <div class="stat-num">{{ stats.onlineTutorCount ?? '-' }}</div>
+            <div class="stat-label">已上架家教（待审核 {{ stats.pendingTutorCount ?? 0 }}）</div>
           </el-card>
         </el-col>
         <el-col :span="6">
           <el-card class="stat-card" shadow="hover">
             <div class="stat-num">{{ stats.orderCount ?? '-' }}</div>
-            <div class="stat-label">总订单</div>
+            <div class="stat-label">平台总订单（待处理 {{ stats.pendingOrderCount ?? 0 }}）</div>
           </el-card>
         </el-col>
         <el-col :span="6">
           <el-card class="stat-card" shadow="hover">
-            <div class="stat-num">{{ stats.finishedOrderCount ?? '-' }}</div>
-            <div class="stat-label">已完成订单</div>
+            <div class="stat-num">¥{{ Number(stats.totalIncome ?? 0).toFixed(2) }}</div>
+            <div class="stat-label">累计成交额</div>
           </el-card>
         </el-col>
       </el-row>
       <el-row :gutter="16">
-        <el-col :span="12">
+        <el-col :span="6">
           <el-card class="quick-card" shadow="hover" @click="$router.push('/admin/tutor-audit')">
-            <div class="quick-icon"><el-icon size="32"><Checked /></el-icon></div>
+            <div class="quick-icon"><el-icon size="28"><Checked /></el-icon></div>
             <div class="quick-title">家教审核</div>
-            <div class="quick-desc">审核老师发布的待上架信息</div>
+            <div class="quick-desc">审核家教信息与资格认证</div>
           </el-card>
         </el-col>
-        <el-col :span="12">
+        <el-col :span="6">
           <el-card class="quick-card" shadow="hover" @click="$router.push('/admin/users')">
-            <div class="quick-icon"><el-icon size="32"><UserFilled /></el-icon></div>
+            <div class="quick-icon"><el-icon size="28"><UserFilled /></el-icon></div>
             <div class="quick-title">用户管理</div>
-            <div class="quick-desc">查看用户列表，禁用违规账号</div>
+            <div class="quick-desc">用户、封禁解封与信用管理</div>
+          </el-card>
+        </el-col>
+        <el-col :span="6">
+          <el-card class="quick-card" shadow="hover" @click="$router.push('/admin/orders')">
+            <div class="quick-icon"><el-icon size="28"><List /></el-icon></div>
+            <div class="quick-title">订单管理</div>
+            <div class="quick-desc">全平台订单查询与详情</div>
+          </el-card>
+        </el-col>
+        <el-col :span="6">
+          <el-card class="quick-card" shadow="hover" @click="$router.push('/admin/stats')">
+            <div class="quick-icon"><el-icon size="28"><Money /></el-icon></div>
+            <div class="quick-title">平台数据</div>
+            <div class="quick-desc">平台级统计与近30天趋势</div>
           </el-card>
         </el-col>
       </el-row>
@@ -171,12 +171,9 @@ import { Search, List, User, Checked, UserFilled, Calendar, Money, AlarmClock } 
 import {
   getStats,
   pageOrders,
-  pageAnnouncements,
-  formatDateTime,
   ROLE_LABELS,
   type StatsVO,
   type OrderVO,
-  type AnnouncementEntity,
 } from '@tutor-platform/frontend-common';
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/stores/user';
@@ -184,7 +181,6 @@ import { useUserStore } from '@/stores/user';
 const userStore = useUserStore();
 const stats = ref<Partial<StatsVO>>({});
 const allOrders = ref<OrderVO[]>([]);
-const announcements = ref<AnnouncementEntity[]>([]);
 
 const roleLabel = computed(() => ROLE_LABELS[userStore.role] ?? '访客');
 const roleTagType = computed(() =>
@@ -227,10 +223,6 @@ function lessonTagType(s: number): 'primary' | 'warning' | 'success' {
 }
 
 onMounted(async () => {
-  try {
-    const res = await pageAnnouncements({ page: 1, size: 5 });
-    announcements.value = res.records;
-  } catch { /* 公告加载失败不阻断工作台 */ }
   if (userStore.isAdmin) {
     try {
       stats.value = await getStats();

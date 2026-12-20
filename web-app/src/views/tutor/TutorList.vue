@@ -11,7 +11,7 @@
           <el-input v-model="query.city" placeholder="如：苏州" clearable style="width: 130px" @keyup.enter="load(1)" @clear="load(1)" />
         </el-form-item>
         <el-form-item label="关键词">
-          <el-input v-model="query.keyword" placeholder="老师姓名/介绍" clearable style="width: 200px" @keyup.enter="load(1)" @clear="load(1)" />
+          <el-input v-model="query.keyword" placeholder="老师姓名/科目/简介/城市" clearable style="width: 220px" @keyup.enter="load(1)" @clear="load(1)" />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="load(1)">查询</el-button>
@@ -124,9 +124,10 @@
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="选择日期"
-            :disabled-date="disablePast"
+            :disabled-date="disableOutOfRange"
             style="width: 100%"
           />
+          <div class="weights-hint">仅可预约今天起 {{ MAX_ADVANCE_DAYS }} 天内的课程</div>
         </el-form-item>
         <el-form-item label="时间段" required>
           <el-select v-model="orderForm.timeSlot" placeholder="选择时间段" style="width: 100%">
@@ -165,25 +166,33 @@
       </div>
     </el-dialog>
 
-    <el-dialog v-model="waitVisible" title="加入时段候补" width="460px">
-      <el-form label-width="90px">
-        <el-form-item label="家教">
-          <span>{{ waitTutor?.tutorName }}（{{ waitTutor?.subjectName }}）</span>
-        </el-form-item>
-        <el-form-item label="候补日期" required>
-          <el-date-picker v-model="waitForm.appointDate" type="date" value-format="YYYY-MM-DD"
-            placeholder="选择日期" :disabled-date="disablePast" style="width:100%" />
-        </el-form-item>
-        <el-form-item label="候补时段" required>
-          <el-select v-model="waitForm.timeSlot" placeholder="选择时间段" style="width:100%">
-            <el-option v-for="s in TIME_SLOTS" :key="s" :label="s" :value="s" />
-          </el-select>
-        </el-form-item>
-        <div class="weights-hint">仅当该时段已被预约时才能候补；时段释放后会按排队顺序通知你，请在 30 分钟内下单。</div>
-      </el-form>
+    <el-dialog v-model="waitVisible" title="加入时段候补" width="520px">
+      <div v-loading="waitSlotsLoading">
+        <div class="wait-tutor-line">{{ waitTutor?.tutorName }}（{{ waitTutor?.subjectName }}）</div>
+        <template v-if="waitSlots.length > 0">
+          <p class="wait-tip">以下为未来 {{ MAX_ADVANCE_DAYS }} 天内已被约满的可候补时段，点击选择后提交，系统会自动排队：</p>
+          <div
+            v-for="s in waitSlots"
+            :key="s.appointDate + s.timeSlot"
+            class="wait-slot"
+            :class="{ selected: waitForm.appointDate === s.appointDate && waitForm.timeSlot === s.timeSlot }"
+            @click="selectWaitSlot(s)"
+          >
+            <div class="wait-slot-time">{{ s.appointDate }} {{ s.timeSlot }}</div>
+            <div class="wait-slot-meta">
+              当前排队 {{ s.queueLength }} 人，加入后你的位置：第 {{ s.queueLength + 1 }} 位
+            </div>
+          </div>
+          <div class="weights-hint">时段释放后会按排队顺序通知你，请在 30 分钟内下单。</div>
+        </template>
+        <div v-else-if="!waitSlotsLoading" class="wait-empty">
+          <p>该老师未来 {{ MAX_ADVANCE_DAYS }} 天暂无可候补的约满时段（或你已预约/已候补过其中时段）。</p>
+          <el-button type="primary" size="small" @click="goOrderFromWait">直接去预约</el-button>
+        </div>
+      </div>
       <template #footer>
         <el-button @click="waitVisible = false">取消</el-button>
-        <el-button type="warning" :loading="waitSubmitting" @click="submitWaitlist">加入候补</el-button>
+        <el-button v-if="waitSlots.length > 0" type="warning" :disabled="!waitForm.appointDate" :loading="waitSubmitting" @click="submitWaitlist">加入候补</el-button>
       </template>
     </el-dialog>
 
@@ -240,6 +249,7 @@
         </div>
         <div class="detail-actions">
           <el-button @click="goChat">发消息</el-button>
+          <el-button type="warning" plain @click="fromDetailWait">时段已满？候补</el-button>
           <el-button type="primary" :disabled="!isBookable(detailTutor)" @click="fromDetailOrder">
             {{ isBookable(detailTutor) ? '预约 TA' : (detailTutor.restricted ? '违规限制接单中' : '信用受限，暂不可预约') }}
           </el-button>
@@ -267,7 +277,9 @@ import {
   getTutor,
   rankingTutors,
   joinWaitlist,
+  availableWaitlistSlots,
   TIME_SLOTS,
+  MAX_ADVANCE_DAYS,
   formatPrice,
   formatDateTime,
   avatarUrl,
@@ -276,6 +288,7 @@ import {
   type EvaluationVO,
   type SubjectEntity,
   type RecommendWeights,
+  type WaitlistSlotVO,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
@@ -285,7 +298,13 @@ const loading = ref(false);
 const list = ref<TutorVO[]>([]);
 const total = ref(0);
 const subjects = ref<SubjectEntity[]>([]);
-const query = reactive({ page: 1, size: 9, subjectId: undefined as number | undefined, keyword: '', city: '' });
+const query = reactive({
+  page: 1,
+  size: 9,
+  subjectId: undefined as number | undefined,
+  keyword: '',
+  city: (userStore.isStudent && userStore.user?.region) ? userStore.user.region : '',
+});
 
 const rankingVisible = ref(false);
 const rankingLoading = ref(false);
@@ -295,6 +314,8 @@ const waitVisible = ref(false);
 const waitSubmitting = ref(false);
 const waitTutor = ref<TutorVO | null>(null);
 const waitForm = reactive({ tutorId: 0, appointDate: '', timeSlot: '' });
+const waitSlots = ref<WaitlistSlotVO[]>([]);
+const waitSlotsLoading = ref(false);
 
 const onlyFav = ref(false);
 const favIds = ref<Set<number>>(new Set());
@@ -358,7 +379,7 @@ async function openRankTutor(tutorId: number) {
   }
 }
 
-function openWaitlist(t: TutorVO) {
+async function openWaitlist(t: TutorVO) {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录');
     return;
@@ -367,24 +388,58 @@ function openWaitlist(t: TutorVO) {
   waitForm.tutorId = t.id;
   waitForm.appointDate = '';
   waitForm.timeSlot = '';
+  waitSlots.value = [];
   waitVisible.value = true;
+  waitSlotsLoading.value = true;
+  try {
+    waitSlots.value = await availableWaitlistSlots(t.id);
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  } finally {
+    waitSlotsLoading.value = false;
+  }
+}
+
+function selectWaitSlot(s: WaitlistSlotVO) {
+  waitForm.appointDate = s.appointDate;
+  waitForm.timeSlot = s.timeSlot;
+}
+
+function fromDetailWait() {
+  if (!detailTutor.value) return;
+  detailVisible.value = false;
+  openWaitlist(detailTutor.value);
+}
+
+function goOrderFromWait() {
+  waitVisible.value = false;
+  if (waitTutor.value) openOrder(waitTutor.value);
 }
 
 async function submitWaitlist() {
   if (!waitForm.appointDate || !waitForm.timeSlot) {
-    ElMessage.warning('请选择日期与时间段');
+    ElMessage.warning('请先选择可候补的时段');
     return;
   }
   waitSubmitting.value = true;
   try {
     await joinWaitlist({ ...waitForm });
-    ElMessage.success('已加入候补队列，可在“我的候补”查看进度');
+    ElMessage.success('已加入候补队列，可在“我的候补”查看排队进度');
     waitVisible.value = false;
+    await openWaitlistIfStill(waitTutor.value);
   } catch (e) {
     ElMessage.error((e as Error).message);
   } finally {
     waitSubmitting.value = false;
   }
+}
+
+async function openWaitlistIfStill(t: TutorVO | null) {
+  // 刷新候补时段列表，避免显示刚已候补的时段
+  if (!t) return;
+  try {
+    waitSlots.value = await availableWaitlistSlots(t.id);
+  } catch { /* 忽略 */ }
 }
 
 const orderVisible = ref(false);
@@ -430,10 +485,14 @@ function goChat() {
   router.push({ path: '/messages', query: { uid: detailTutor.value.userId, name: detailTutor.value.tutorName } });
 }
 
-function disablePast(date: Date): boolean {
+/** 仅允许今天起 30 天内（与后端 BookingRules 一致） */
+function disableOutOfRange(date: Date): boolean {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return date.getTime() < today.getTime();
+  const max = new Date(today);
+  max.setDate(max.getDate() + MAX_ADVANCE_DAYS);
+  max.setHours(23, 59, 59, 999);
+  return date.getTime() < today.getTime() || date.getTime() > max.getTime();
 }
 
 onMounted(async () => {
@@ -835,4 +894,19 @@ async function submitOrder() {
 .credit-bar :deep(.el-progress) {
   flex: 1;
 }
+.wait-tutor-line { font-weight: 600; margin-bottom: 10px; }
+.wait-tip { font-size: 13px; color: #606266; margin: 0 0 10px; line-height: 1.6; }
+.wait-slot {
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.wait-slot:hover { border-color: #e6a23c; background: #fdf6ec; }
+.wait-slot.selected { border-color: #e6a23c; background: #fdf6ec; box-shadow: 0 0 0 1px #e6a23c inset; }
+.wait-slot-time { font-weight: 600; color: #303133; }
+.wait-slot-meta { font-size: 12px; color: #909399; margin-top: 3px; }
+.wait-empty { text-align: center; padding: 16px 0; color: #606266; font-size: 13px; line-height: 1.7; }
 </style>

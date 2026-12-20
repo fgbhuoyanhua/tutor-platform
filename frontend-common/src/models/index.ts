@@ -25,6 +25,7 @@ export interface LoginVO {
   realName: string;
   role: number;
   avatar: string | null;
+  region?: string | null;
 }
 
 /** 注册参数 */
@@ -34,6 +35,7 @@ export interface RegisterDTO {
   phone: string;
   code: string;
   realName: string;
+  region?: string;
   role: number;
 }
 
@@ -81,6 +83,8 @@ export interface TutorVO {
   city?: string;
   /** 是否处于违规限制接单期 */
   restricted?: boolean;
+  /** 当前进行中订单数（仅老师 mine 接口返回，用于下架确认） */
+  ongoingCount?: number;
 }
 
 /** 老师资格认证记录（老师端"我的认证"与管理员待审列表共用） */
@@ -182,6 +186,16 @@ export interface OrderVO {
   /** 取消来源中文：学生取消 / 系统超时自动关闭 / 管理员代取消 */
   cancelReasonLabel?: string | null;
   cancelNote?: string | null;
+  rescheduleId?: number | null;
+  rescheduleStatus?: number | null;
+  rescheduleStatusLabel?: string | null;
+  rescheduleOldDate?: string | null;
+  rescheduleOldSlot?: string | null;
+  rescheduleNewDate?: string | null;
+  rescheduleNewSlot?: string | null;
+  rescheduleApplyTime?: string | null;
+  rescheduleHandleTime?: string | null;
+  rescheduleRejectReason?: string | null;
 }
 
 /** 下单参数 */
@@ -209,6 +223,10 @@ export interface MessageEntity {
   content: string;
   isRead: number;
   createTime: string;
+  recalled?: number;
+  recalledTime?: string | null;
+  deletedFrom?: number;
+  deletedTo?: number;
 }
 
 /** 私信会话（与某用户最近一条消息） */
@@ -226,6 +244,19 @@ export interface StatsVO {
   tutorCount: number;
   orderCount: number;
   finishedOrderCount: number;
+  studentCount?: number;
+  teacherCount?: number;
+  adminCount?: number;
+  todayNewUsers?: number;
+  onlineTutorCount?: number;
+  pendingTutorCount?: number;
+  pendingOrderCount?: number;
+  cancelledOrderCount?: number;
+  totalIncome?: number;
+  pendingComplaints?: number;
+  violationCount?: number;
+  statusDistribution?: { status: number; name: string; count: number }[];
+  trend?: { date: string; orders: number; users: number }[];
 }
 
 /** 老师月度收入 */
@@ -244,6 +275,9 @@ export interface TutorDashboardVO {
   incomeTrend: IncomeVO[];
   subjectIncome: { subjectId: number; subjectName: string; income: number; orderCount: number }[];
   statusDistribution: { status: number; statusName: string; count: number }[];
+  startDate?: string;
+  endDate?: string;
+  range?: string | null;
 }
 
 /** 老师视角"我的学生" */
@@ -272,6 +306,9 @@ export interface UserEntity {
   freezeUntil?: string | null;
   /** 是否永久封禁 */
   banned?: boolean;
+  creditScore?: number | null;
+  violationCount?: number | null;
+  penaltyOffline?: number | null;
 }
 
 /** 课时账单逐笔明细（订单快照） */
@@ -393,6 +430,9 @@ export interface WaitlistVO {
   createTime: string;
   notifiedAt?: string | null;
   expireTime?: string | null;
+  studentId?: number;
+  studentName?: string | null;
+  queuePosition?: number | null;
 }
 
 /** 加入候补参数 */
@@ -414,6 +454,8 @@ export interface AnnouncementEntity {
   createBy?: number | null;
   createTime: string;
   updateTime?: string | null;
+  /** 当前登录用户是否已读 */
+  isRead?: boolean;
 }
 
 /** 新增/编辑公告参数 */
@@ -433,4 +475,60 @@ export interface AdminLogEntity {
   targetId: number | null;
   detail: string | null;
   createTime: string;
+}
+
+/** 管理端家教审核详情 */
+export interface AdminTutorAuditVO {
+  id: number;
+  userId: number;
+  tutorName: string;
+  username?: string | null;
+  avatar?: string | null;
+  phone?: string | null;
+  subjectId: number;
+  subjectName?: string | null;
+  grade?: string | null;
+  gradeLevel?: string | null;
+  price: number;
+  introduce?: string | null;
+  city?: string | null;
+  school?: string | null;
+  major?: string | null;
+  status: number;
+  certStatus?: number | null;
+  certTime?: string | null;
+  creditScore?: number | null;
+  createTime?: string | null;
+}
+
+export interface TutorOptionVO {
+  tutorId: number;
+  tutorName: string;
+  subjectName?: string | null;
+  tutorStatus?: number | null;
+}
+
+/** 学生可候补时段 */
+export interface WaitlistSlotVO {
+  tutorId: number;
+  appointDate: string;
+  timeSlot: string;
+  waitCount: number;
+  queueLength: number;
+}
+
+export interface UnreadCountsVO {
+  noticeUnread: number;
+  privateUnread: number;
+  total: number;
+}
+
+export interface AdminContactVO {
+  adminId: number | null;
+  adminName: string;
+  email: string;
+  phone: string;
+  qq: string;
+  wechat: string;
+  tip: string;
 }

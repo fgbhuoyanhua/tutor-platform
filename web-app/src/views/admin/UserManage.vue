@@ -3,58 +3,89 @@
     <el-card>
       <el-table :data="list" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="username" label="用户名" width="130" />
-        <el-table-column prop="realName" label="姓名" width="120" />
-        <el-table-column prop="phone" label="手机号" width="140" />
-        <el-table-column label="角色" width="100">
+        <el-table-column prop="username" label="用户名" width="120" />
+        <el-table-column prop="realName" label="姓名" width="100" />
+        <el-table-column prop="phone" label="手机号" width="130" />
+        <el-table-column label="角色" width="95">
           <template #default="{ row }">
             <el-tag size="small" :type="roleTag(row.role)">{{ roleLabel(row.role) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="120">
+        <el-table-column label="账号状态" width="120">
           <template #default="{ row }">
             <el-tag v-if="row.banned" size="small" type="danger" effect="dark">永久封禁</el-tag>
             <el-tag v-else-if="row.status === 1" size="small" type="success">正常</el-tag>
             <el-tag v-else-if="row.freezeUntil" size="small" type="warning">冻结中</el-tag>
-            <el-tag v-else size="small" type="danger">禁用</el-tag>
+            <el-tag v-else size="small" type="danger">禁用/封禁</el-tag>
+            <div v-if="row.freezeUntil && !row.banned" class="penalty-line">冻结至 {{ formatDateTime(row.freezeUntil) }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="本月违规 / 处罚" width="240">
+        <el-table-column label="信用 / 违规 / 限制" width="230">
           <template #default="{ row }">
             <template v-if="row.role === 2">
-              <el-tag size="small" :type="(row.monthlyViolationCount ?? 0) >= 3 ? 'danger' : 'info'" effect="plain">
-                本月违规 {{ row.monthlyViolationCount ?? 0 }} 次
-              </el-tag>
-              <div v-if="row.restrictUntil" class="penalty-line">限制接单至 {{ formatDateTime(row.restrictUntil) }}</div>
-              <div v-if="row.freezeUntil" class="penalty-line">冻结至 {{ formatDateTime(row.freezeUntil) }}</div>
+              <div class="tutor-meta-line">
+                <el-tag size="small" :type="creditTag(row.creditScore)" effect="plain">
+                  信用 {{ row.creditScore ?? 100 }} 分 · 有效违规 {{ row.violationCount ?? 0 }} 次
+                </el-tag>
+              </div>
+              <div class="penalty-line">本月违规 {{ row.monthlyViolationCount ?? 0 }} 次</div>
+              <div v-if="row.restrictUntil" class="penalty-line danger">限制接单至 {{ formatDateTime(row.restrictUntil) }}</div>
+              <div v-if="row.penaltyOffline" class="penalty-line danger">处罚下架标记</div>
               <div v-if="row.banned" class="penalty-line danger">已永久封禁</div>
             </template>
             <span v-else class="penalty-line">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="注册时间" width="160">
+        <el-table-column label="注册时间" width="150">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="360" fixed="right">
           <template #default="{ row }">
-            <el-button
-              link
-              type="warning"
-              size="small"
-              :disabled="row.id === userStore.user?.userId"
-              @click="resetPwd(row)"
-            >
-              重置密码
-            </el-button>
-            <el-button
-              v-if="row.role !== ROLE_ADMIN"
-              link
-              :type="row.status === 1 ? 'danger' : 'success'"
-              size="small"
-              @click="toggle(row)"
-            >
-              {{ row.status === 1 ? '禁用' : '启用' }}
-            </el-button>
+            <div class="ops">
+              <el-button
+                v-if="row.id !== userStore.user?.userId"
+                link
+                type="primary"
+                size="small"
+                @click="goMessage(row)"
+              >
+                发消息
+              </el-button>
+              <el-button link type="primary" size="small" @click="resetPwd(row)">重置密码</el-button>
+              <template v-if="row.role === 2">
+                <el-button link type="warning" size="small" @click="openCredit(row)">调整信用分</el-button>
+                <el-button
+                  v-if="row.restrictUntil || row.penaltyOffline"
+                  link
+                  type="success"
+                  size="small"
+                  @click="clearRestriction(row)"
+                >
+                  解除接单限制
+                </el-button>
+                <el-button link type="info" size="small" @click="goViolations(row)">违规记录</el-button>
+              </template>
+              <template v-if="row.role !== ROLE_ADMIN">
+                <el-button
+                  v-if="row.status !== 1 || row.banned || row.freezeUntil"
+                  link
+                  type="success"
+                  size="small"
+                  @click="unfreeze(row)"
+                >
+                  解冻 / 解封
+                </el-button>
+                <el-button
+                  v-else
+                  link
+                  type="danger"
+                  size="small"
+                  @click="toggle(row)"
+                >
+                  禁用
+                </el-button>
+              </template>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -69,16 +100,40 @@
         @current-change="load"
       />
     </el-card>
+
+    <!-- 调整信用分弹窗 -->
+    <el-dialog v-model="creditVisible" title="调整老师信用分" width="440px">
+      <el-form label-width="90px">
+        <el-form-item label="老师">
+          <span>{{ creditTarget?.realName || creditTarget?.username }}（当前信用分 {{ creditTarget?.creditScore ?? 100 }}）</span>
+        </el-form-item>
+        <el-form-item label="调整分值" required>
+          <el-input-number v-model="creditForm.delta" :min="-50" :max="50" :step="1" />
+          <div class="tip">正数加分，负数扣分，范围 -50 ~ 50</div>
+        </el-form-item>
+        <el-form-item label="调整原因" required>
+          <el-input v-model="creditForm.reason" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="必填，将写入操作日志并通知老师" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="creditVisible = false">取消</el-button>
+        <el-button type="primary" :loading="creditSubmitting" @click="submitCredit">确认调整</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   pageUsers,
   changeUserStatus,
   resetUserPassword,
+  unfreezeUser,
+  clearUserRestriction,
+  adjustUserCredit,
   ROLE_ADMIN,
   ROLE_LABELS,
   formatDateTime,
@@ -86,11 +141,17 @@ import {
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
+const router = useRouter();
 const userStore = useUserStore();
 const loading = ref(false);
 const list = ref<UserEntity[]>([]);
 const total = ref(0);
 const query = reactive({ page: 1, size: 10 });
+
+const creditVisible = ref(false);
+const creditSubmitting = ref(false);
+const creditTarget = ref<UserEntity | null>(null);
+const creditForm = reactive({ delta: 0, reason: '' });
 
 function roleLabel(role: number): string {
   return ROLE_LABELS[role] ?? '未知';
@@ -99,6 +160,13 @@ function roleTag(role: number): 'primary' | 'warning' | 'danger' {
   if (role === ROLE_ADMIN) return 'danger';
   if (role === 2) return 'warning';
   return 'primary';
+}
+function creditTag(score?: number | null): 'success' | 'primary' | 'warning' | 'danger' {
+  const s = score ?? 100;
+  if (s >= 90) return 'success';
+  if (s >= 75) return 'primary';
+  if (s >= 60) return 'warning';
+  return 'danger';
 }
 
 onMounted(() => load(1));
@@ -117,6 +185,14 @@ async function load(page: number) {
   }
 }
 
+function goMessage(row: UserEntity) {
+  router.push({ path: '/messages', query: { chatWith: String(row.id), name: row.realName || row.username } });
+}
+
+function goViolations(row: UserEntity) {
+  router.push({ path: '/admin/violations', query: { tutorId: String(row.id) } });
+}
+
 async function toggle(row: UserEntity) {
   const next = row.status === 1 ? 0 : 1;
   try {
@@ -131,6 +207,73 @@ async function toggle(row: UserEntity) {
   } catch (e) {
     if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
+  }
+}
+
+async function unfreeze(row: UserEntity) {
+  try {
+    await ElMessageBox.confirm(
+      `确认对用户「${row.realName || row.username}」解除冻结/封禁并恢复正常状态？`,
+      '解冻 / 解封',
+      { type: 'warning', confirmButtonText: '确认解封' }
+    );
+    await unfreezeUser(row.id);
+    ElMessage.success('已解冻/解封');
+    await load(query.page);
+  } catch (e) {
+    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    ElMessage.error((e as Error).message);
+  }
+}
+
+async function clearRestriction(row: UserEntity) {
+  try {
+    await ElMessageBox.confirm(
+      `确认解除「${row.realName || row.username}」的接单限制并清除处罚下架标记？`,
+      '解除接单限制',
+      { type: 'warning', confirmButtonText: '确认解除' }
+    );
+    await clearUserRestriction(row.id);
+    ElMessage.success('已解除接单限制');
+    await load(query.page);
+  } catch (e) {
+    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    ElMessage.error((e as Error).message);
+  }
+}
+
+function openCredit(row: UserEntity) {
+  creditTarget.value = row;
+  creditForm.delta = 0;
+  creditForm.reason = '';
+  creditVisible.value = true;
+}
+
+async function submitCredit() {
+  if (!creditTarget.value) return;
+  const delta = Number(creditForm.delta);
+  if (!delta || Number.isNaN(delta)) {
+    ElMessage.warning('调整分值不能为 0');
+    return;
+  }
+  if (delta < -50 || delta > 50) {
+    ElMessage.warning('调整分值范围为 -50 ~ 50');
+    return;
+  }
+  if (!creditForm.reason.trim()) {
+    ElMessage.warning('请填写调整原因');
+    return;
+  }
+  creditSubmitting.value = true;
+  try {
+    await adjustUserCredit(creditTarget.value.id, delta, creditForm.reason.trim());
+    ElMessage.success('信用分已调整');
+    creditVisible.value = false;
+    await load(query.page);
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  } finally {
+    creditSubmitting.value = false;
   }
 }
 
@@ -155,17 +298,11 @@ async function resetPwd(row: UserEntity) {
 </script>
 
 <style scoped>
-.pager {
-  margin-top: 12px;
-  justify-content: flex-end;
-}
-.penalty-line {
-  font-size: 12px;
-  color: #909399;
-  margin-top: 2px;
-}
-.penalty-line.danger {
-  color: #f56c6c;
-  font-weight: 600;
-}
+.pager { margin-top: 12px; justify-content: flex-end; }
+.penalty-line { font-size: 12px; color: #909399; margin-top: 2px; }
+.penalty-line.danger { color: #f56c6c; font-weight: 600; }
+.tutor-meta-line { margin-bottom: 2px; }
+.ops { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.ops .el-button { margin-left: 0; }
+.tip { margin-left: 10px; color: #909399; font-size: 12px; }
 </style>

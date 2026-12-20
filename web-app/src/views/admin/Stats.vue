@@ -1,88 +1,216 @@
 <template>
-  <div>
-    <el-row :gutter="16" v-loading="loading">
+  <div v-loading="loading">
+    <el-row :gutter="16">
       <el-col :span="6">
         <el-card class="stat-card" shadow="hover">
-          <div class="stat-num">{{ stats.userCount ?? '-' }}</div>
-          <div class="stat-label">注册用户</div>
+          <div class="stat-num">{{ stats.userCount ?? 0 }}</div>
+          <div class="stat-label">平台总用户</div>
         </el-card>
       </el-col>
       <el-col :span="6">
         <el-card class="stat-card" shadow="hover">
-          <div class="stat-num">{{ stats.tutorCount ?? '-' }}</div>
-          <div class="stat-label">家教信息</div>
+          <div class="stat-num">{{ stats.studentCount ?? 0 }}</div>
+          <div class="stat-label">学生用户</div>
         </el-card>
       </el-col>
       <el-col :span="6">
         <el-card class="stat-card" shadow="hover">
-          <div class="stat-num">{{ stats.orderCount ?? '-' }}</div>
-          <div class="stat-label">总订单</div>
+          <div class="stat-num">{{ stats.teacherCount ?? 0 }}</div>
+          <div class="stat-label">老师用户（管理员 {{ stats.adminCount ?? 0 }}）</div>
         </el-card>
       </el-col>
       <el-col :span="6">
         <el-card class="stat-card" shadow="hover">
-          <div class="stat-num">{{ stats.finishedOrderCount ?? '-' }}</div>
-          <div class="stat-label">已完成订单</div>
+          <div class="stat-num">{{ stats.todayNewUsers ?? 0 }}</div>
+          <div class="stat-label">今日新增用户</div>
         </el-card>
       </el-col>
     </el-row>
-    <el-card class="chart-card">
-      <h4>订单完成率</h4>
-      <el-progress
-        :percentage="finishRate"
-        :stroke-width="18"
-        :format="() => `${finishRate}%`"
-        color="#67c23a"
-      />
-      <p class="chart-tip">已完成 {{ stats.finishedOrderCount ?? 0 }} / 总订单 {{ stats.orderCount ?? 0 }}</p>
-    </el-card>
+
+    <el-row :gutter="16" class="row-second">
+      <el-col :span="6">
+        <el-card class="stat-card clickable" shadow="hover" @click="$router.push('/admin/orders')">
+          <div class="stat-num">{{ stats.orderCount ?? 0 }}</div>
+          <div class="stat-label">平台总订单</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card class="stat-card clickable" shadow="hover" @click="$router.push({ path: '/admin/orders', query: { status: '0' } })">
+          <div class="stat-num">{{ stats.pendingOrderCount ?? 0 }}</div>
+          <div class="stat-label">待处理订单</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card class="stat-card clickable" shadow="hover" @click="$router.push('/admin/tutor-audit')">
+          <div class="stat-num">{{ stats.onlineTutorCount ?? 0 }}</div>
+          <div class="stat-label">已上架家教（待审核 {{ stats.pendingTutorCount ?? 0 }}）</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card class="stat-card" shadow="hover">
+          <div class="stat-num">¥{{ Number(stats.totalIncome ?? 0).toFixed(2) }}</div>
+          <div class="stat-label">累计成交额（已完成 {{ stats.finishedOrderCount ?? 0 }} 单）</div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-row :gutter="16" class="row-second">
+      <el-col :span="6">
+        <el-card class="stat-card clickable" shadow="hover" @click="$router.push('/admin/complaints')">
+          <div class="stat-num">{{ stats.pendingComplaints ?? 0 }}</div>
+          <div class="stat-label">待处理投诉</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card class="stat-card clickable" shadow="hover" @click="$router.push('/admin/violations')">
+          <div class="stat-num">{{ stats.violationCount ?? 0 }}</div>
+          <div class="stat-label">有效违规记录</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card class="stat-card" shadow="hover">
+          <div class="stat-num">{{ stats.cancelledOrderCount ?? 0 }}</div>
+          <div class="stat-label">已取消订单</div>
+        </el-card>
+      </el-col>
+      <el-col :span="6">
+        <el-card class="stat-card clickable" shadow="hover" @click="$router.push('/admin/pending-orders')">
+          <div class="stat-num">{{ stats.pendingOrderCount ?? 0 }}</div>
+          <div class="stat-label">待介入订单处理 →</div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-row :gutter="16" class="row-second">
+      <el-col :span="10">
+        <el-card class="chart-card">
+          <template #header><span class="chart-title">订单状态分布（平台全部订单）</span></template>
+          <div v-if="stats.statusDistribution && stats.statusDistribution.length" class="status-list">
+            <div
+              v-for="s in stats.statusDistribution"
+              :key="s.status"
+              class="status-row"
+              @click="goOrders(s.status)"
+            >
+              <span class="status-name">{{ s.name }}</span>
+              <el-progress
+                :percentage="statusPercent(s.count)"
+                :stroke-width="12"
+                :show-text="false"
+                class="status-bar"
+              />
+              <span class="status-count">{{ s.count }} 单（{{ statusPercent(s.count) }}%）</span>
+            </div>
+          </div>
+          <el-empty v-else description="暂无订单数据" :image-size="60" />
+        </el-card>
+      </el-col>
+      <el-col :span="14">
+        <el-card class="chart-card">
+          <template #header><span class="chart-title">近30天平台趋势（新增用户与订单）</span></template>
+          <div ref="trendRef" class="chart"></div>
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
+import * as echarts from 'echarts';
 import { getStats, type StatsVO } from '@tutor-platform/frontend-common';
 
+const router = useRouter();
 const loading = ref(false);
 const stats = ref<StatsVO>({ userCount: 0, tutorCount: 0, orderCount: 0, finishedOrderCount: 0 });
+const trendRef = ref<HTMLElement>();
+let trendChart: echarts.ECharts | null = null;
 
-const finishRate = computed(() => {
-  if (!stats.value.orderCount) return 0;
-  return Math.round((stats.value.finishedOrderCount / stats.value.orderCount) * 100);
-});
+function statusPercent(count: number): number {
+  const total = stats.value.orderCount || 0;
+  if (!total) return 0;
+  return Math.round((count / total) * 100);
+}
+
+function goOrders(status: number) {
+  router.push({ path: '/admin/orders', query: { status: String(status) } });
+}
+
+function initTrend() {
+  if (!trendRef.value) return;
+  trendChart = echarts.init(trendRef.value);
+  const trend = stats.value.trend || [];
+  trendChart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['新增用户', '新增订单'], top: 0 },
+    grid: { left: 45, right: 20, top: 40, bottom: 45 },
+    xAxis: {
+      type: 'category',
+      data: trend.map((t) => t.date.slice(5)),
+      axisLabel: { color: '#666', rotate: 40 },
+    },
+    yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#f0f0f0' } } },
+    series: [
+      {
+        name: '新增用户', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
+        data: trend.map((t) => t.users), itemStyle: { color: '#3b82f6' },
+      },
+      {
+        name: '新增订单', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
+        data: trend.map((t) => t.orders), itemStyle: { color: '#10b981' },
+      },
+    ],
+  });
+}
+
+function handleResize() {
+  trendChart?.resize();
+}
 
 onMounted(async () => {
   loading.value = true;
   try {
     stats.value = await getStats();
+    await nextTick();
+    initTrend();
+    window.addEventListener('resize', handleResize);
   } catch (e) {
     ElMessage.error((e as Error).message);
   } finally {
     loading.value = false;
   }
 });
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize);
+  trendChart?.dispose();
+});
 </script>
 
 <style scoped>
-.stat-card {
-  text-align: center;
-  padding: 12px 0;
-}
-.stat-num {
-  font-size: 32px;
-  font-weight: 700;
-  color: #409eff;
-}
-.stat-label {
-  color: #909399;
-  margin-top: 6px;
-}
-.chart-card {
-  margin-top: 16px;
-}
-.chart-tip {
-  color: #909399;
+.stat-card { text-align: center; padding: 10px 0; border-radius: 12px; border: none; }
+.stat-card.clickable { cursor: pointer; transition: transform 0.2s; }
+.stat-card.clickable:hover { transform: translateY(-2px); }
+.stat-num { font-size: 30px; font-weight: 700; color: #409eff; }
+.stat-label { color: #909399; margin-top: 6px; font-size: 13px; }
+.row-second { margin-top: 16px; }
+.chart-card { border-radius: 12px; border: none; }
+.chart-title { font-weight: 600; color: #1f2d3d; }
+.chart { height: 280px; }
+.status-list { padding: 4px 0; }
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  border-radius: 6px;
+  cursor: pointer;
   font-size: 13px;
 }
+.status-row:hover { background: #f5f7fa; }
+.status-name { width: 70px; color: #475569; flex-shrink: 0; }
+.status-bar { flex: 1; }
+.status-count { width: 120px; text-align: right; color: #606266; flex-shrink: 0; }
 </style>

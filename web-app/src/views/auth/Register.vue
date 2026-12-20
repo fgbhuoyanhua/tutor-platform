@@ -75,6 +75,15 @@
               class="custom-input"
             />
           </el-form-item>
+          <el-form-item prop="region">
+            <el-input
+              v-model="form.region"
+              placeholder="所在地区/城市（如：苏州，用于默认筛选家教）"
+              size="large"
+              :prefix-icon="Location"
+              class="custom-input"
+            />
+          </el-form-item>
           <el-form-item prop="password">
             <el-input
               v-model="form.password"
@@ -126,7 +135,7 @@
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
-import { User, Lock, Avatar, Iphone, Reading, EditPen } from '@element-plus/icons-vue';
+import { User, Lock, Avatar, Iphone, Reading, EditPen, Location } from '@element-plus/icons-vue';
 import { ROLE_STUDENT, ROLE_TUTOR } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
@@ -139,6 +148,7 @@ const form = reactive({
   username: '',
   realName: '',
   phone: '',
+  region: '',
   password: '',
   role: ROLE_STUDENT,
 });
@@ -168,6 +178,7 @@ async function onSubmit() {
     await userStore.register({
       username: form.username,
       realName: form.realName,
+      region: form.region,
       phone: form.phone,
       password: form.password,
       code: '123456',

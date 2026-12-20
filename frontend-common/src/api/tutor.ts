@@ -20,8 +20,14 @@ export interface TutorQuery {
   priceMin?: number;
   priceMax?: number;
   keyword?: string;
-  /** 城市（精确匹配，空则不过滤） */
+  /** 城市（模糊匹配，空则不过滤） */
   city?: string;
+}
+
+export interface DashboardQuery {
+  startDate?: string;
+  endDate?: string;
+  range?: '1m' | '3m' | '1y' | '';
 }
 
 /** 分页+多条件查询家教（公开） */
@@ -67,14 +73,14 @@ export function onlineTutor(id: number): Promise<void> {
   return put<void>(`/tutors/${id}/online`);
 }
 
-/** 老师近6个月收入趋势 */
-export function getIncomeTrend(): Promise<IncomeVO[]> {
-  return get<IncomeVO[]>('/tutors/income/trend');
+/** 老师收入趋势（默认近6个月，可传 startDate/endDate 或 range） */
+export function getIncomeTrend(params: DashboardQuery = {}): Promise<IncomeVO[]> {
+  return get<IncomeVO[]>('/tutors/income/trend', params as Record<string, unknown>);
 }
 
-/** 老师端数据看板 */
-export function getTutorDashboard(): Promise<TutorDashboardVO> {
-  return get<TutorDashboardVO>('/tutors/dashboard');
+/** 老师端数据看板（默认近6个月，可传 startDate/endDate 或 range） */
+export function getTutorDashboard(params: DashboardQuery = {}): Promise<TutorDashboardVO> {
+  return get<TutorDashboardVO>('/tutors/dashboard', params as Record<string, unknown>);
 }
 
 /** 老师的我的学生列表 */
@@ -129,7 +135,9 @@ export function submitReport(orderId: number, content: string): Promise<void> {
   return post<void>('/reports', { orderId, content });
 }
 
-/** 学生查看学习报告 */
-export function getReport(orderId: number): Promise<{ id: number; content: string; createTime: string } | null> {
+/** 学习报告（订单学生/订单老师/管理员可看；未写返回 null） */
+export function getReport(
+  orderId: number
+): Promise<{ id: number; content: string; createTime: string; updateTime?: string | null } | null> {
   return get(`/reports/${orderId}`);
 }

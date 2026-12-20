@@ -84,9 +84,27 @@
         </div>
 
         <div class="links">
+          <el-link type="info" @click="openContact">忘记密码？联系管理员</el-link>
+          <span class="link-sep">｜</span>
           还没有账号？
           <el-link type="primary" @click="$router.push('/register')">立即注册</el-link>
         </div>
+
+        <el-dialog v-model="contactVisible" title="联系管理员" width="420px" append-to-body>
+          <div v-if="contact" class="contact-box">
+            <p class="contact-tip">{{ contact.tip }}</p>
+            <div class="contact-row"><span>管理员</span><b>{{ contact.adminName }}</b></div>
+            <div v-if="contact.email" class="contact-row"><span>邮箱</span><b class="copyable" @click="copyText(contact.email)">{{ contact.email }}</b></div>
+            <div v-if="contact.phone" class="contact-row"><span>电话</span><b class="copyable" @click="copyText(contact.phone)">{{ contact.phone }}</b></div>
+            <div v-if="contact.qq" class="contact-row"><span>QQ</span><b class="copyable" @click="copyText(contact.qq)">{{ contact.qq }}</b></div>
+            <div v-if="contact.wechat" class="contact-row"><span>微信</span><b class="copyable" @click="copyText(contact.wechat)">{{ contact.wechat }}</b></div>
+            <p class="contact-hint">点击内容可复制；请向管理员说明用户名申请重置密码。</p>
+          </div>
+          <div v-else class="contact-loading">加载中...</div>
+          <template #footer>
+            <el-button @click="contactVisible = false">关闭</el-button>
+          </template>
+        </el-dialog>
 
         <div class="demo-accounts">
           <div class="demo-title">演示账号</div>
@@ -107,7 +125,31 @@ import { reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { User, Lock } from '@element-plus/icons-vue';
+import { getAdminContact, type AdminContactVO } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
+
+const contactVisible = ref(false);
+const contact = ref<AdminContactVO | null>(null);
+
+async function openContact() {
+  contactVisible.value = true;
+  if (!contact.value) {
+    try {
+      contact.value = await getAdminContact();
+    } catch (e) {
+      ElMessage.error((e as Error).message);
+    }
+  }
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    ElMessage.success('已复制：' + text);
+  } catch {
+    ElMessage.info(text);
+  }
+}
 
 const router = useRouter();
 const route = useRoute();
@@ -362,10 +404,24 @@ async function onSubmit() {
 }
 
 .links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
   text-align: center;
   font-size: 14px;
   color: #64748b;
 }
+.link-sep { color: #cbd5e1; margin: 0 4px; }
+.contact-box { line-height: 1.8; }
+.contact-tip { margin: 0 0 12px; color: #475569; }
+.contact-row { display: flex; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #e2e8f0; }
+.contact-row span { width: 56px; color: #64748b; flex-shrink: 0; }
+.contact-row b { color: #1e293b; word-break: break-all; }
+.copyable { cursor: pointer; color: #2563eb !important; }
+.contact-hint { margin: 12px 0 0; font-size: 12px; color: #94a3b8; }
+.contact-loading { text-align: center; color: #94a3b8; padding: 20px 0; }
 
 .demo-accounts {
   margin-top: 36px;

@@ -2,30 +2,25 @@
   <div class="msg-page">
     <!-- 顶部标签切换 -->
     <div class="tab-bar">
-      <div
-        class="tab-item"
-        :class="{ active: activeTab === 'chat' }"
-        @click="activeTab = 'chat'"
-      >
+      <div class="tab-item" :class="{ active: activeTab === 'chat' }" @click="activeTab = 'chat'">
         私信
-        <el-badge v-if="chatUnread > 0" :value="chatUnread" class="tab-badge" />
+        <el-badge v-if="privateUnread > 0" :value="privateUnread" class="tab-badge" />
       </div>
-      <div
-        class="tab-item"
-        :class="{ active: activeTab === 'notice' }"
-        @click="switchToNotice"
-      >
+      <div class="tab-item" :class="{ active: activeTab === 'notice' }" @click="switchToNotice">
         通知
         <el-badge v-if="noticeUnread > 0" :value="noticeUnread" class="tab-badge" />
+      </div>
+      <div class="tab-item" :class="{ active: activeTab === 'ann' }" @click="switchToAnn">
+        公告
+        <el-badge v-if="annUnread > 0" :value="annUnread" class="tab-badge" />
       </div>
     </div>
 
     <!-- 私信区域 -->
     <div v-show="activeTab === 'chat'" class="chat-layout">
-      <!-- 会话列表 -->
       <div class="session-pane" :class="{ hidden: activeOtherId }">
         <div class="pane-title">会话列表</div>
-        <div v-if="sessions.length === 0" class="empty">还没有对话，去"找家教"联系老师吧</div>
+        <div v-if="sessions.length === 0" class="empty">还没有对话，去“找家教”联系老师或管理员吧</div>
         <div
           v-for="s in sessions"
           :key="s.otherId"
@@ -47,7 +42,6 @@
         </div>
       </div>
 
-      <!-- 聊天区 -->
       <div class="chat-pane" v-loading="loadingMsgs">
         <template v-if="activeOtherId">
           <div class="chat-header">
@@ -58,8 +52,18 @@
             <div v-if="msgs.length === 0" class="empty">开始你们的第一次对话吧</div>
             <div v-for="m in msgs" :key="m.id" class="msg-row" :class="mine(m) ? 'me' : 'other'">
               <div class="bubble">
-                <div class="bubble-content">{{ m.content }}</div>
-                <div class="bubble-time">{{ formatDateTime(m.createTime) }}</div>
+                <template v-if="m.recalled">
+                  <div class="bubble-content recalled">消息已撤回</div>
+                </template>
+                <template v-else>
+                  <div class="bubble-content">{{ m.content }}</div>
+                  <div class="bubble-actions">
+                    <span class="bubble-time">{{ formatDateTime(m.createTime) }}</span>
+                    <el-button v-if="mine(m) && canRecall(m)" link type="primary" size="small" @click="recallClick(m)">撤回</el-button>
+                    <el-button link type="danger" size="small" @click="deleteMsgClick(m)">删除</el-button>
+                  </div>
+                </template>
+                <div v-if="m.recalled" class="bubble-time">{{ formatDateTime(m.createTime) }}</div>
               </div>
             </div>
           </div>
@@ -75,17 +79,17 @@
           </div>
         </template>
         <div v-else class="chat-empty">
-          <el-empty description="选择左侧会话，或从老师主页点击发消息" />
+          <el-empty description="选择左侧会话，或从老师主页/用户管理点击发消息" />
         </div>
       </div>
     </div>
 
-    <!-- 通知区域 -->
+    <!-- 通知区域（仅系统通知 type 1/2/3，不含私信） -->
     <div v-show="activeTab === 'notice'" class="notice-layout">
       <div class="notice-toolbar">
-        <span class="notice-count">共 {{ notices.length }} 条通知</span>
+        <span class="notice-count">共 {{ notices.length }} 条通知，未读 {{ noticeUnread }} 条</span>
         <div>
-          <el-button size="small" @click="markAllReadClick" :disabled="noticeUnread === 0">全部已读</el-button>
+          <el-button size="small" @click="markAllNoticeClick" :disabled="noticeUnread === 0">全部已读</el-button>
           <el-button size="small" type="danger" plain @click="deleteReadClick">删除已读</el-button>
         </div>
       </div>
@@ -100,16 +104,65 @@
         <div class="notice-dot" v-if="n.isRead === 0"></div>
         <div class="notice-body">
           <div class="notice-content">{{ n.content }}</div>
-          <div class="notice-time">{{ formatDateTime(n.createTime) }}</div>
+          <div class="notice-time">{{ formatDateTime(n.createTime) }} · 点击查看详情</div>
         </div>
         <el-tag v-if="n.isRead === 0" size="small" type="warning" class="notice-tag">未读</el-tag>
+        <el-tag v-else size="small" type="info" class="notice-tag">已读</el-tag>
       </div>
     </div>
+
+    <!-- 公告历史区域 -->
+    <div v-show="activeTab === 'ann'" class="notice-layout">
+      <div class="notice-toolbar">
+        <span class="notice-count">共 {{ announcements.length }} 条公告，未读 {{ annUnread }} 条</span>
+        <el-button size="small" @click="markAllAnnClick" :disabled="annUnread === 0">全部已读</el-button>
+      </div>
+      <div v-if="announcements.length === 0" class="empty">暂无公告</div>
+      <div
+        v-for="a in announcements"
+        :key="a.id"
+        class="notice-item"
+        :class="{ unread: !a.isRead }"
+        @click="tapAnnouncement(a)"
+      >
+        <div class="notice-dot" v-if="!a.isRead"></div>
+        <div class="notice-body">
+          <div class="notice-content">
+            <el-tag v-if="a.pinned === 1" size="small" type="danger" style="margin-right: 6px">置顶</el-tag>
+            {{ a.title }}
+          </div>
+          <div class="notice-time">{{ formatDateTime(a.createTime) }} · 点击查看完整内容</div>
+        </div>
+        <el-tag v-if="!a.isRead" size="small" type="warning" class="notice-tag">未读</el-tag>
+        <el-tag v-else size="small" type="info" class="notice-tag">已读</el-tag>
+      </div>
+    </div>
+
+    <!-- 通知详情弹窗 -->
+    <el-dialog v-model="noticeDetailVisible" :title="noticeDetailTitle" width="520px">
+      <div v-if="noticeDetail" class="detail-content">{{ noticeDetail.content }}</div>
+      <template #footer>
+        <el-button type="primary" @click="noticeDetailVisible = false">知道了</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 公告详情弹窗 -->
+    <el-dialog v-model="annDetailVisible" :title="annDetail?.title || '公告详情'" width="620px">
+      <div v-if="annDetail">
+        <div class="detail-meta">
+          {{ formatDateTime(annDetail.createTime) }} · {{ annDetail.pinned === 1 ? '置顶公告' : '系统公告' }}
+        </div>
+        <div class="detail-content">{{ annDetail.content }}</div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="annDetailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -117,19 +170,28 @@ import {
   listConversation,
   sendMessage,
   listMessages,
+  unreadCounts,
   markAllRead,
   markOneRead,
   deleteReadMessages,
+  recallMessage,
+  deleteMessage,
+  pageAnnouncements,
+  getAnnouncement,
+  markAnnouncementRead,
+  markAllAnnouncementsRead,
+  messageTypeLabel,
   formatDateTime,
   type ConversationVO,
   type MessageEntity,
+  type AnnouncementEntity,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
 const route = useRoute();
 const userStore = useUserStore();
 
-const activeTab = ref<'chat' | 'notice'>('chat');
+const activeTab = ref<'chat' | 'notice' | 'ann'>('chat');
 
 // 私信
 const sessions = ref<ConversationVO[]>([]);
@@ -141,11 +203,19 @@ const sending = ref(false);
 const loadingMsgs = ref(false);
 const streamRef = ref<HTMLElement | null>(null);
 
-// 通知
+// 通知与公告
 const notices = ref<MessageEntity[]>([]);
+const announcements = ref<AnnouncementEntity[]>([]);
+const privateUnread = ref(0);
+const noticeUnreadApi = ref(0);
+const annUnread = ref(0);
+const noticeDetailVisible = ref(false);
+const noticeDetail = ref<MessageEntity | null>(null);
+const noticeDetailTitle = ref('通知详情');
+const annDetailVisible = ref(false);
+const annDetail = ref<AnnouncementEntity | null>(null);
 
-const chatUnread = computed(() => sessions.value.reduce((s, c) => s + (c.unread || 0), 0));
-const noticeUnread = computed(() => notices.value.filter((n) => n.isRead === 0).length);
+const noticeUnread = computed(() => noticeUnreadApi.value || notices.value.filter((n) => n.isRead === 0).length);
 
 function mine(m: MessageEntity): boolean {
   return m.fromId === userStore.user?.userId;
@@ -154,6 +224,15 @@ function mine(m: MessageEntity): boolean {
 function shortTime(t: string | null): string {
   if (!t) return '';
   return formatDateTime(t).substring(5, 16);
+}
+
+/** 发送者可在 2 分钟内撤回私信 */
+function canRecall(m: MessageEntity): boolean {
+  if (m.type !== 4 || m.recalled) return false;
+  if (!m.createTime) return false;
+  const ts = new Date(m.createTime.replace(/-/g, '/')).getTime();
+  if (Number.isNaN(ts)) return false;
+  return Date.now() - ts <= 2 * 60 * 1000;
 }
 
 async function loadSessions() {
@@ -174,6 +253,7 @@ async function loadMsgs() {
     await nextTick();
     streamRef.value?.scrollTo({ top: streamRef.value.scrollHeight });
     await loadSessions();
+    await refreshCounts();
   } catch (e) {
     ElMessage.error((e as Error).message);
   } finally {
@@ -196,24 +276,70 @@ async function send() {
   }
 }
 
+async function recallClick(m: MessageEntity) {
+  try {
+    await ElMessageBox.confirm('确定撤回这条消息吗？撤回后对方将看到“消息已撤回”。', '撤回消息', { type: 'warning' });
+    await recallMessage(m.id);
+    ElMessage.success('已撤回');
+    await loadMsgs();
+  } catch (e) {
+    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    ElMessage.error((e as Error).message);
+  }
+}
+
+async function deleteMsgClick(m: MessageEntity) {
+  try {
+    await ElMessageBox.confirm('确定删除这条消息吗？删除后仅自己不可见。', '删除消息', { type: 'warning' });
+    await deleteMessage(m.id);
+    ElMessage.success('已删除');
+    await loadMsgs();
+  } catch (e) {
+    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    ElMessage.error((e as Error).message);
+  }
+}
+
 function backToList() {
   activeOtherId.value = null;
   activeName.value = '';
 }
 
-// 通知
+async function refreshCounts() {
+  try {
+    const c = await unreadCounts();
+    privateUnread.value = c.privateUnread || 0;
+    noticeUnreadApi.value = c.noticeUnread || 0;
+  } catch { /* 忽略 */ }
+}
+
 async function loadNotices() {
   try {
-    const all = await listMessages();
-    notices.value = all.filter((m) => m.type !== 4);
+    notices.value = await listMessages();
   } catch (e) {
     notices.value = [];
+  }
+}
+
+async function loadAnnouncements() {
+  try {
+    const res = await pageAnnouncements({ page: 1, size: 50 });
+    announcements.value = res.records;
+    annUnread.value = announcements.value.filter((a) => !a.isRead).length;
+  } catch {
+    announcements.value = [];
   }
 }
 
 async function switchToNotice() {
   activeTab.value = 'notice';
   await loadNotices();
+  await refreshCounts();
+}
+
+async function switchToAnn() {
+  activeTab.value = 'ann';
+  await loadAnnouncements();
 }
 
 async function tapNotice(n: MessageEntity) {
@@ -221,15 +347,21 @@ async function tapNotice(n: MessageEntity) {
     try {
       await markOneRead(n.id);
       n.isRead = 1;
+      await refreshCounts();
     } catch { /* 忽略 */ }
   }
+  noticeDetail.value = n;
+  noticeDetailTitle.value = `${messageTypeLabel(n.type)}通知 · ${formatDateTime(n.createTime)}`;
+  noticeDetailVisible.value = true;
 }
 
-async function markAllReadClick() {
+async function markAllNoticeClick() {
   try {
     await markAllRead();
     notices.value.forEach((n) => (n.isRead = 1));
-    ElMessage.success('已全部标记为已读');
+    noticeUnreadApi.value = 0;
+    await refreshCounts();
+    ElMessage.success('通知已全部标为已读');
   } catch (e) {
     ElMessage.error((e as Error).message);
   }
@@ -241,16 +373,57 @@ async function deleteReadClick() {
     await deleteReadMessages();
     ElMessage.success('已删除');
     await loadNotices();
+    await refreshCounts();
   } catch (e) {
     if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
   }
 }
 
+async function tapAnnouncement(a: AnnouncementEntity) {
+  try {
+    const detail = await getAnnouncement(a.id);
+    annDetail.value = detail;
+    annDetailVisible.value = true;
+    if (!detail.isRead) {
+      await markAnnouncementRead(a.id);
+      a.isRead = true;
+      annUnread.value = announcements.value.filter((x) => !x.isRead).length;
+    }
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  }
+}
+
+async function markAllAnnClick() {
+  try {
+    await markAllAnnouncementsRead();
+    announcements.value.forEach((a) => (a.isRead = true));
+    annUnread.value = 0;
+    ElMessage.success('公告已全部标为已读');
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  }
+}
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'notice') switchToNotice();
+    else if (tab === 'ann') switchToAnn();
+    else if (tab === 'chat') activeTab.value = 'chat';
+  }
+);
+
 onMounted(async () => {
-  await Promise.all([loadSessions(), loadNotices()]);
-  // 支持从老师主页 ?uid=2&name=王老师 直达对话
-  const uid = Number(route.query.uid);
+  await Promise.all([loadSessions(), loadNotices(), loadAnnouncements(), refreshCounts()]);
+  if (route.query.tab === 'notice') {
+    activeTab.value = 'notice';
+  } else if (route.query.tab === 'ann') {
+    activeTab.value = 'ann';
+  }
+  // 支持 ?uid=2&name=王老师 或 ?chatWith=2 直达对话
+  const uid = Number(route.query.uid || route.query.chatWith);
   if (uid && !Number.isNaN(uid)) {
     activeTab.value = 'chat';
     activeOtherId.value = uid;
@@ -287,9 +460,7 @@ onMounted(async () => {
   font-weight: 600;
   border-bottom: 2px solid var(--primary, #409eff);
 }
-.tab-badge {
-  margin-left: 6px;
-}
+.tab-badge { margin-left: 6px; }
 .chat-layout {
   display: flex;
   flex: 1;
@@ -302,6 +473,7 @@ onMounted(async () => {
   border-right: 1px solid #e4e7ed;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
 .pane-title {
   padding: 14px 16px;
@@ -315,26 +487,11 @@ onMounted(async () => {
   cursor: pointer;
   align-items: center;
 }
-.session-item:hover,
-.session-item.active {
-  background: #f0f7ff;
-}
-.session-body {
-  flex: 1;
-  min-width: 0;
-}
-.session-top {
-  display: flex;
-  justify-content: space-between;
-}
-.session-name {
-  font-weight: 600;
-  font-size: 14px;
-}
-.session-time {
-  font-size: 11px;
-  color: #909399;
-}
+.session-item:hover, .session-item.active { background: #f0f7ff; }
+.session-body { flex: 1; min-width: 0; }
+.session-top { display: flex; justify-content: space-between; }
+.session-name { font-weight: 600; font-size: 14px; }
+.session-time { font-size: 11px; color: #909399; }
 .session-last {
   font-size: 12px;
   color: #909399;
@@ -343,9 +500,7 @@ onMounted(async () => {
   text-overflow: ellipsis;
   margin-top: 2px;
 }
-.unread {
-  margin-left: 6px;
-}
+.unread { margin-left: 6px; }
 .chat-pane {
   flex: 1;
   display: flex;
@@ -359,47 +514,42 @@ onMounted(async () => {
   gap: 12px;
   align-items: center;
 }
-.back {
-  color: #409eff;
-  cursor: pointer;
-}
-.chat-title {
-  font-weight: 600;
-}
+.back { color: #409eff; cursor: pointer; }
+.chat-title { font-weight: 600; }
 .msg-stream {
   flex: 1;
   overflow-y: auto;
   padding: 16px;
   background: #f7f8fa;
 }
-.msg-row {
-  display: flex;
-  margin-bottom: 12px;
-}
-.msg-row.me {
-  justify-content: flex-end;
-}
-.bubble {
-  max-width: 60%;
-}
+.msg-row { display: flex; margin-bottom: 12px; }
+.msg-row.me { justify-content: flex-end; }
+.bubble { max-width: 65%; }
 .bubble-content {
   padding: 8px 12px;
   border-radius: 10px;
   background: #fff;
   word-break: break-word;
+  white-space: pre-wrap;
 }
 .me .bubble-content {
   background: linear-gradient(135deg, #3b82f6, #06b6d4);
   color: #fff;
 }
-.bubble-time {
-  font-size: 11px;
-  color: #909399;
-  margin-top: 4px;
+.bubble-content.recalled {
+  background: #f3f4f6 !important;
+  color: #9ca3af !important;
+  font-style: italic;
 }
-.me .bubble-time {
-  text-align: right;
+.bubble-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
 }
+.me .bubble-actions { justify-content: flex-end; }
+.bubble-time { font-size: 11px; color: #909399; }
+.me .bubble-time { text-align: right; }
 .chat-input {
   padding: 10px 14px;
   border-top: 1px solid #f0f0f0;
@@ -407,18 +557,9 @@ onMounted(async () => {
   gap: 10px;
   align-items: flex-end;
 }
-.chat-input .el-textarea {
-  flex: 1;
-}
-.empty,
-.chat-empty {
-  color: #909399;
-  font-size: 13px;
-  padding: 24px;
-  text-align: center;
-}
+.chat-input .el-textarea { flex: 1; }
+.empty, .chat-empty { color: #909399; font-size: 13px; padding: 24px; text-align: center; }
 
-/* 通知 */
 .notice-layout {
   flex: 1;
   background: #fff;
@@ -437,26 +578,19 @@ onMounted(async () => {
   background: #fff;
   z-index: 1;
 }
-.notice-count {
-  font-size: 13px;
-  color: #909399;
-}
+.notice-count { font-size: 13px; color: #909399; }
 .notice-item {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 14px 0;
+  padding: 14px 8px;
   border-bottom: 1px solid #f5f5f5;
   cursor: pointer;
   transition: background 0.2s;
+  border-radius: 6px;
 }
-.notice-item:hover {
-  background: #fafafa;
-}
-.notice-item.unread .notice-content {
-  font-weight: 600;
-  color: #1a1b1c;
-}
+.notice-item:hover { background: #fafafa; }
+.notice-item.unread .notice-content { font-weight: 600; color: #1a1b1c; }
 .notice-dot {
   width: 8px;
   height: 8px;
@@ -465,30 +599,15 @@ onMounted(async () => {
   margin-top: 6px;
   flex-shrink: 0;
 }
-.notice-body {
-  flex: 1;
-  min-width: 0;
-}
-.notice-content {
-  font-size: 14px;
-  color: #606266;
-  line-height: 1.6;
-}
-.notice-time {
-  font-size: 12px;
-  color: #c0c4cc;
-  margin-top: 4px;
-}
-.notice-tag {
-  flex-shrink: 0;
-}
+.notice-body { flex: 1; min-width: 0; }
+.notice-content { font-size: 14px; color: #606266; line-height: 1.6; }
+.notice-time { font-size: 12px; color: #c0c4cc; margin-top: 4px; }
+.notice-tag { flex-shrink: 0; }
+.detail-meta { color: #94a3b8; font-size: 13px; margin-bottom: 12px; }
+.detail-content { white-space: pre-wrap; line-height: 1.8; color: #374151; font-size: 14px; }
 
 @media (max-width: 768px) {
-  .session-pane {
-    width: 100%;
-  }
-  .session-pane.hidden {
-    display: none;
-  }
+  .session-pane { width: 100%; }
+  .session-pane.hidden { display: none; }
 }
 </style>

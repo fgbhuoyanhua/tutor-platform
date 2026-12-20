@@ -7,8 +7,8 @@
           <el-button type="primary" size="small" @click="$router.push('/tutors')">去找家教</el-button>
         </div>
         <div class="tip">
-          候补规则：仅当时段已被占用时可加入；老师拒绝 / 学生取消 / 超时关闭释放时段后，按排队顺序通知队首，
-          收到通知后请在 30 分钟内下单，逾期自动过期并顺延下一位。
+          候补规则：老师主页会直接列出未来 30 天内已被约满的时段，点击选择即可加入候补，系统自动排队并显示你的位置；
+          老师拒绝 / 学生取消 / 超时关闭释放时段后，按排队顺序通知队首，收到通知后请在 30 分钟内下单，逾期自动过期并顺延下一位。
         </div>
       </template>
       <el-table :data="list" v-loading="loading" stripe>
@@ -16,6 +16,16 @@
         <el-table-column prop="subjectName" label="科目" width="110" />
         <el-table-column prop="appointDate" label="候补日期" width="130" />
         <el-table-column prop="timeSlot" label="时间段" width="140" />
+        <el-table-column label="排队位置" width="130">
+          <template #default="{ row }">
+            <template v-if="row.status === 0 || row.status === 1">
+              <el-tag size="small" type="warning" effect="plain">
+                第 {{ row.queuePosition ?? '—' }} 位
+              </el-tag>
+            </template>
+            <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="状态" width="110">
           <template #default="{ row }">
             <el-tag size="small" :type="statusTag(row.status)">{{ row.statusLabel }}</el-tag>
@@ -123,4 +133,5 @@ async function cancel(row: WaitlistVO) {
   color: #e6a23c;
   font-weight: 600;
 }
+.muted { color: #c0c4cc; font-size: 12px; }
 </style>

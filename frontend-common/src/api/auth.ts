@@ -1,5 +1,5 @@
 import { get, post, put } from './request';
-import type { LoginVO, RegisterDTO } from '../models';
+import type { AdminContactVO, LoginVO, RegisterDTO } from '../models';
 
 /** 发送短信验证码（Redis 可用时有效） */
 export function sendCode(phone: string): Promise<void> {
@@ -22,4 +22,9 @@ export function login(username: string, password: string): Promise<LoginVO> {
  */
 export function updatePassword(oldPassword: string, newPassword: string): Promise<void> {
   return put<void>('/users/password', { oldPassword, newPassword });
+}
+
+/** 管理员联系方式（公开，用于忘记密码说明与联系管理员） */
+export function getAdminContact(): Promise<AdminContactVO> {
+  return get<AdminContactVO>('/messages/admin-contact');
 }

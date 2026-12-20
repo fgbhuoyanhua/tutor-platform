@@ -219,4 +219,18 @@ class EvaluationServiceTest {
         assertFalse(sent.stream().anyMatch(s -> s.contains("评价：   ")));
         verify(cacheEvictor, times(2)).evictTutorList();
     }
+
+    @Test
+    @DisplayName("已评价订单 ID：按当前学生查询并去重")
+    void listEvaluatedOrderIdsDistinct() {
+        EvaluationEntity a = new EvaluationEntity();
+        a.setOrderId(11L);
+        EvaluationEntity b = new EvaluationEntity();
+        b.setOrderId(12L);
+        EvaluationEntity dup = new EvaluationEntity();
+        dup.setOrderId(11L);
+        when(evaluationMapper.selectList(any())).thenReturn(List.of(a, b, dup));
+        List<Long> ids = service.listEvaluatedOrderIds(STUDENT_ID);
+        assertEquals(List.of(11L, 12L), ids);
+    }
 }

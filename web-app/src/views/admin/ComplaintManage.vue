@@ -87,11 +87,30 @@
         <el-button type="primary" :loading="submitting" @click="confirmHandle">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 证据材料页内预览 -->
+    <el-dialog v-model="previewVisible" title="证据材料" width="700px" @closed="clearPreview">
+      <div v-loading="previewLoading" class="preview-wrap">
+        <div v-if="previewError" class="preview-error">{{ previewError }}</div>
+        <el-image
+          v-else-if="previewKind === 'image' && previewUrl"
+          :src="previewUrl"
+          :preview-src-list="[previewUrl]"
+          fit="contain"
+          class="preview-image"
+        />
+        <iframe v-else-if="previewKind === 'pdf' && previewUrl" :src="previewUrl" class="preview-pdf"></iframe>
+        <div v-else-if="!previewLoading && previewKind === 'other'" class="muted">该文件类型暂不支持页内预览</div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="previewVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   adminComplaints,
@@ -110,6 +129,11 @@ const accept = ref(true);
 const deduct = ref(10);
 const note = ref('');
 const current = ref<ComplaintVO | null>(null);
+const previewVisible = ref(false);
+const previewLoading = ref(false);
+const previewError = ref('');
+const previewUrl = ref('');
+const previewKind = ref<'image' | 'pdf' | 'other'>('other');
 
 function statusTag(status: number): 'warning' | 'success' | 'info' {
   if (status === 1) return 'success';
@@ -139,15 +163,40 @@ function openHandle(row: ComplaintVO, pass: boolean) {
   dialogVisible.value = true;
 }
 
-/** 证据是私有资源，管理员也得带 token 取二进制 */
+/** 证据是私有资源，管理员也得带 token 取二进制，在当前页弹窗预览 */
 async function previewEvidence(url: string) {
+  clearPreview();
+  previewVisible.value = true;
+  previewLoading.value = true;
   try {
     const blob = await getBlob(url);
-    window.open(URL.createObjectURL(blob), '_blank');
+    const type = blob.type || '';
+    if (type.includes('pdf') || /\.pdf($|\?)/i.test(url)) {
+      previewKind.value = 'pdf';
+      previewUrl.value = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    } else if (type.startsWith('image/')) {
+      previewKind.value = 'image';
+      previewUrl.value = URL.createObjectURL(blob);
+    } else {
+      previewKind.value = 'other';
+    }
   } catch (e) {
-    ElMessage.error((e as Error).message);
+    previewError.value = (e as Error).message || '证据加载失败';
+  } finally {
+    previewLoading.value = false;
   }
 }
+
+function clearPreview() {
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value);
+    previewUrl.value = '';
+  }
+  previewError.value = '';
+  previewKind.value = 'other';
+}
+
+onBeforeUnmount(() => clearPreview());
 
 async function confirmHandle() {
   if (!current.value) return;
@@ -199,4 +248,8 @@ async function confirmHandle() {
   color: #909399;
   font-size: 12px;
 }
+.preview-wrap { min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.preview-image { width: 100%; max-height: 480px; background: #f8fafc; border-radius: 8px; }
+.preview-pdf { width: 100%; height: 480px; border: 1px solid #e2e8f0; border-radius: 8px; }
+.preview-error { color: #f56c6c; font-size: 13px; }
 </style>

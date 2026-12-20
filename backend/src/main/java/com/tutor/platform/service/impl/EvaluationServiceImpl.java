@@ -99,6 +99,20 @@ public class EvaluationServiceImpl implements EvaluationService {
         return p.convert(this::toVO);
     }
 
+    @Override
+    public java.util.List<Long> listEvaluatedOrderIds(Long studentId) {
+        java.util.List<EvaluationEntity> rows = evaluationMapper.selectList(
+                new LambdaQueryWrapper<EvaluationEntity>()
+                        .eq(EvaluationEntity::getStudentId, studentId));
+        java.util.List<Long> ids = new java.util.ArrayList<>();
+        for (EvaluationEntity e : rows) {
+            if (e.getOrderId() != null && !ids.contains(e.getOrderId())) {
+                ids.add(e.getOrderId());
+            }
+        }
+        return ids;
+    }
+
     private EvaluationVO toVO(EvaluationEntity e) {
         UserEntity stu = userMapper.selectById(e.getStudentId());
         return EvaluationVO.builder()

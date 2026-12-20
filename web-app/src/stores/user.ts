@@ -60,6 +60,13 @@ export const useUserStore = defineStore('user', () => {
     setUserJSON(JSON.stringify(user.value));
   }
 
+  /** 更新本地登录态里的资料字段（地区/真实姓名） */
+  function updateLocal(patch: Partial<LoginVO>): void {
+    if (!user.value) return;
+    user.value = { ...user.value, ...patch };
+    setUserJSON(JSON.stringify(user.value));
+  }
+
   return {
     token,
     user,
@@ -72,5 +79,6 @@ export const useUserStore = defineStore('user', () => {
     register,
     logout,
     setAvatar,
+    updateLocal,
   };
 });

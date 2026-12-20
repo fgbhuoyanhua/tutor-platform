@@ -40,6 +40,13 @@ public class EvaluationController {
         return ApiResponse.ok();
     }
 
+    @Operation(summary = "当前学生已评价的订单 ID 列表")
+    @GetMapping("/my/order-ids")
+    @RequireRole({UserContext.ROLE_STUDENT})
+    public ApiResponse<java.util.List<Long>> myEvaluatedOrderIds() {
+        return ApiResponse.ok(evaluationService.listEvaluatedOrderIds(UserContext.getUid()));
+    }
+
     @Operation(summary = "老师历史评价列表（公开，分页）")
     @GetMapping("/tutor/{userId}")
     public ApiResponse<PageResult<EvaluationVO>> listByTutor(@PathVariable Long userId,

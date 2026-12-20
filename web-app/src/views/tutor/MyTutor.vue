@@ -6,10 +6,15 @@
         <el-tag :type="certTag(cert.certStatus)" size="small">{{ certStatusLabel(cert.certStatus) }}</el-tag>
       </div>
 
-      <!-- 已认证：只读展示 -->
-      <div v-if="cert.certStatus === 2">
+      <!-- 已认证：展示完整材料，可重新认证更新材料 -->
+      <div v-if="cert.certStatus === 2 && !showCertForm">
         <p>院校：{{ cert.school }}　专业：{{ cert.major }}　年级：{{ cert.gradeLevel }}</p>
+        <p>证明类型：{{ certTypeLabel(cert.certType) }}<span v-if="cert.certNo">　编号：{{ cert.certNo }}</span></p>
+        <p v-if="cert.note">补充说明：{{ cert.note }}</p>
+        <p v-if="cert.certUrl">证明材料：<a :href="cert.certUrl" target="_blank" rel="noopener" class="cert-link">查看已上传材料</a></p>
+        <p v-if="cert.createTime" class="hint">提交时间：{{ formatDateTime(cert.createTime) }}</p>
         <p v-if="cert.reviewTime" class="hint">认证通过时间：{{ formatDateTime(cert.reviewTime) }}</p>
+        <el-button size="small" style="margin-top: 8px" @click="startRecert">更新认证材料（重新认证）</el-button>
       </div>
 
       <!-- 待审：提示 -->
@@ -20,7 +25,7 @@
         title="认证材料已提交，等待管理员审核，审核结果会通过站内消息通知你"
       />
 
-      <!-- 未提交或已驳回：表单 -->
+      <!-- 未提交、已驳回或点击更新认证：表单 -->
       <div v-else>
         <el-alert
           v-if="cert.certStatus === 3"
@@ -29,6 +34,10 @@
           :title="'上次认证未通过：' + (cert.reviewNote || '材料不清晰') + '，请核对后重新提交'"
           style="margin-bottom: 12px"
         />
+        <div v-if="cert.certStatus === 2" class="recert-tip">
+          <span>正在更新认证材料，重新提交后需管理员重新审核。</span>
+          <el-button link type="info" size="small" @click="showCertForm = false">取消更新</el-button>
+        </div>
         <el-form :model="certForm" label-width="100px" style="max-width: 560px">
           <el-form-item label="就读院校" required>
             <el-input v-model="certForm.school" placeholder="如：苏州大学" maxlength="100" />
@@ -196,6 +205,22 @@ const certForm = reactive({
 });
 const uploading = ref(false);
 const certSaving = ref(false);
+const showCertForm = ref(false);
+
+function certTypeLabel(type?: number | null): string {
+  return certTypes.find((t) => t.value === type)?.label || '未填写';
+}
+
+function startRecert() {
+  certForm.school = cert.value.school || '';
+  certForm.major = cert.value.major || '';
+  certForm.gradeLevel = cert.value.gradeLevel || '';
+  certForm.certType = cert.value.certType || 1;
+  certForm.certNo = cert.value.certNo || '';
+  certForm.certUrl = cert.value.certUrl || '';
+  certForm.note = cert.value.note || '';
+  showCertForm.value = true;
+}
 
 function certTag(status?: number): 'success' | 'warning' | 'danger' | 'info' {
   if (status === 2) return 'success';
@@ -208,12 +233,13 @@ async function loadCert() {
   try {
     const res = await getMyCert();
     cert.value = res;
-    if (res.certStatus === 3) {
+    if (res.certStatus !== 1 && (res.certStatus === 3 || res.certStatus === 2)) {
       certForm.school = res.school || '';
       certForm.major = res.major || '';
       certForm.gradeLevel = res.gradeLevel || '';
       certForm.certType = res.certType || 1;
       certForm.certNo = res.certNo || '';
+      certForm.certUrl = res.certUrl || '';
       certForm.note = res.note || '';
     }
   } catch (e) {
@@ -254,6 +280,7 @@ async function submitCertForm() {
       note: certForm.note.trim() || undefined,
     });
     ElMessage.success('已提交，等待管理员审核');
+    showCertForm.value = false;
     await loadCert();
   } catch (e) {
     ElMessage.error((e as Error).message);
@@ -310,7 +337,9 @@ async function toggleOnline(row: TutorVO) {
   try {
     await ElMessageBox.confirm(
       isOffline
-        ? '下架后学生端将看不到你的家教信息，确认下架？'
+        ? (row.ongoingCount && row.ongoingCount > 0
+          ? `该老师还有 ${row.ongoingCount} 个进行中订单，下架后这些已预约订单将继续履约，学生端将不再展示新的家教信息，确认下架？`
+          : '下架后学生端将看不到你的家教信息，确认下架？')
         : '重新上架后学生端会恢复展示，确认上架？',
       isOffline ? '下架家教信息' : '重新上架',
       { type: 'warning', confirmButtonText: isOffline ? '确认下架' : '确认上架' }
@@ -386,6 +415,18 @@ async function submit() {
 .uploaded {
   margin-left: 12px;
   color: #67c23a;
+  font-size: 13px;
+}
+.cert-link { color: #409eff; text-decoration: underline; }
+.recert-tip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: #fdf6ec;
+  border-radius: 6px;
+  color: #b88230;
   font-size: 13px;
 }
 </style>

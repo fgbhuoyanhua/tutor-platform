@@ -4,6 +4,10 @@ import type { PageResult, OrderVO, AppointmentCreateDTO } from '../models';
 export interface OrderQuery {
   page?: number;
   size?: number;
+  status?: number;
+  startDate?: string;
+  endDate?: string;
+  studentId?: number;
 }
 
 /** 我的订单列表（学生看发出的，老师看收到的） */

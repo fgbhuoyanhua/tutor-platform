@@ -48,16 +48,20 @@
             <el-icon><Money /></el-icon>
             <span>收入统计</span>
           </el-menu-item>
-          <el-menu-item index="/tutor/bill">
+          <el-menu-item v-if="userStore.isTutor" index="/tutor/waitlist">
+            <el-icon><AlarmClock /></el-icon>
+            <span>候补队列</span>
+          </el-menu-item>
+          <el-menu-item v-if="userStore.isTutor" index="/tutor/bill">
             <el-icon><Tickets /></el-icon>
             <span>课时账单</span>
           </el-menu-item>
         </template>
-        <el-menu-item index="/orders">
+        <el-menu-item v-if="!userStore.isAdmin" index="/orders">
           <el-icon><List /></el-icon>
           <span>我的订单</span>
         </el-menu-item>
-        <el-menu-item v-if="!userStore.isAdmin" index="/messages">
+        <el-menu-item index="/messages">
           <el-icon><ChatDotRound /></el-icon>
           <span>我的消息</span>
         </el-menu-item>
@@ -66,6 +70,10 @@
           <span>系统公告</span>
         </el-menu-item>
         <template v-if="userStore.isAdmin">
+          <el-menu-item index="/admin/orders">
+            <el-icon><List /></el-icon>
+            <span>订单管理</span>
+          </el-menu-item>
           <el-menu-item index="/admin/stats">
             <el-icon><DataAnalysis /></el-icon>
             <span>数据统计</span>
@@ -117,16 +125,39 @@
             <div class="notify-pop">
               <div class="notify-head">
                 <span>通知中心</span>
-                <el-button link type="primary" @click="readAll">全部已读</el-button>
-              </div>
-              <div v-if="notices.length === 0" class="notify-empty">暂无通知</div>
-              <div v-for="n in notices" :key="n.id" class="notify-item" :class="{ unread: n.isRead === 0 }">
-                <div class="notify-top">
-                  <el-tag size="small" :type="notifyTagType(n.type)">{{ messageTypeLabel(n.type) }}</el-tag>
-                  <span class="notify-time">{{ formatDateTime(n.createTime) }}</span>
+                <div>
+                  <el-button link type="primary" @click="readAll">全部已读</el-button>
                 </div>
-                <div class="notify-content">{{ n.content }}</div>
               </div>
+              <div class="notify-tabs">
+                <span :class="{ active: notifyTab === 'msg' }" @click="notifyTab = 'msg'">
+                  通知 <b v-if="msgUnread > 0">{{ msgUnread }}</b>
+                </span>
+                <span :class="{ active: notifyTab === 'ann' }" @click="notifyTab = 'ann'">
+                  公告 <b v-if="annUnread > 0">{{ annUnread }}</b>
+                </span>
+              </div>
+              <template v-if="notifyTab === 'msg'">
+                <div v-if="notices.length === 0" class="notify-empty">暂无通知</div>
+                <div v-for="n in notices" :key="n.id" class="notify-item" :class="{ unread: n.isRead === 0 }" @click="openNotice(n)">
+                  <div class="notify-top">
+                    <el-tag size="small" :type="notifyTagType(n.type)">{{ messageTypeLabel(n.type) }}</el-tag>
+                    <span class="notify-time">{{ formatDateTime(n.createTime) }}</span>
+                  </div>
+                  <div class="notify-content">{{ n.content }}</div>
+                </div>
+              </template>
+              <template v-else>
+                <div v-if="bellAnnouncements.length === 0" class="notify-empty">暂无公告</div>
+                <div v-for="a in bellAnnouncements" :key="a.id" class="notify-item" :class="{ unread: !a.isRead }" @click="openAnnouncement(a)">
+                  <div class="notify-top">
+                    <el-tag v-if="a.pinned === 1" size="small" type="danger">置顶</el-tag>
+                    <span class="notify-time">{{ formatDateTime(a.createTime) }}</span>
+                  </div>
+                  <div class="notify-content">{{ a.title }}</div>
+                </div>
+                <div v-if="bellAnnouncements.length > 0" class="notify-more" @click="goMessages('ann')">查看全部历史公告 →</div>
+              </template>
             </div>
           </el-popover>
           <el-dropdown @command="onCommand">
@@ -142,6 +173,10 @@
                 <el-dropdown-item command="avatar">
                   <el-icon><Picture /></el-icon>
                   修改头像
+                </el-dropdown-item>
+                <el-dropdown-item command="profile">
+                  <el-icon><User /></el-icon>
+                  个人资料（姓名/地区）
                 </el-dropdown-item>
                 <el-dropdown-item command="password">
                   <el-icon><Lock /></el-icon>
@@ -164,6 +199,49 @@
         <router-view />
       </el-main>
     </el-container>
+
+    <!-- 个人资料弹窗 -->
+    <el-dialog v-model="profileVisible" title="个人资料" width="420px">
+      <el-form label-width="80px">
+        <el-form-item label="真实姓名">
+          <el-input v-model="profileForm.realName" maxlength="30" placeholder="请输入真实姓名" />
+        </el-form-item>
+        <el-form-item label="所在地区">
+          <el-input v-model="profileForm.region" maxlength="64" placeholder="如：苏州（找家教时默认按地区筛选）" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="profileVisible = false">取消</el-button>
+        <el-button type="primary" :loading="profileSaving" @click="saveProfile">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 新公告弹窗 -->
+    <el-dialog v-model="annPopupVisible" title="📢 新公告" width="520px">
+      <div v-if="unreadAnnouncements.length === 0" class="notify-empty">暂无未读公告</div>
+      <div v-for="a in unreadAnnouncements" :key="a.id" class="pop-ann-item" @click="openAnnouncement(a)">
+        <div class="pop-ann-title">
+          <el-tag v-if="a.pinned === 1" size="small" type="danger">置顶</el-tag>
+          {{ a.title }}
+        </div>
+        <div class="pop-ann-time">{{ formatDateTime(a.createTime) }}</div>
+      </div>
+      <template #footer>
+        <el-button @click="dismissAnnPopup">关闭</el-button>
+        <el-button type="primary" @click="markAllAnn">全部已读</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 公告详情弹窗 -->
+    <el-dialog v-model="annDetailVisible" :title="annDetail?.title || '公告详情'" width="600px">
+      <div v-if="annDetail" class="ann-detail">
+        <div class="ann-detail-meta">{{ formatDateTime(annDetail.createTime) }} · {{ annDetail.pinned === 1 ? '置顶' : '公告' }}</div>
+        <div class="ann-detail-content">{{ annDetail.content }}</div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="annDetailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </el-container>
 </template>
 
@@ -191,17 +269,26 @@ import {
   AlarmClock,
   Picture,
 } from '@element-plus/icons-vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   ROLE_LABELS,
   listMessages,
-  unreadCount,
+  unreadCounts,
   markAllRead,
+  markOneRead,
   messageTypeLabel,
   formatDateTime,
   uploadAvatar,
   avatarUrl,
+  getProfile,
+  updateProfile,
+  pageAnnouncements,
+  getAnnouncement,
+  announcementUnreadCount,
+  markAnnouncementRead,
+  markAllAnnouncementsRead,
   type MessageEntity,
+  type AnnouncementEntity,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
@@ -215,28 +302,126 @@ const roleTagType = computed(() =>
   userStore.isAdmin ? 'danger' : userStore.isTutor ? 'warning' : 'primary'
 );
 
-const unread = ref(0);
+const msgUnread = ref(0);
+const annUnread = ref(0);
+const unread = computed(() => msgUnread.value + annUnread.value);
 const notices = ref<MessageEntity[]>([]);
+const bellAnnouncements = ref<AnnouncementEntity[]>([]);
 const notifyVisible = ref(false);
+const notifyTab = ref<'msg' | 'ann'>('msg');
 const avatarInput = ref<HTMLInputElement | null>(null);
 const avatarUploading = ref(false);
 let timer: ReturnType<typeof setInterval> | null = null;
 
+// 个人资料
+const profileVisible = ref(false);
+const profileSaving = ref(false);
+const profileForm = ref({ realName: '', region: '' });
+
+// 公告弹窗
+const annPopupVisible = ref(false);
+const allAnnouncements = ref<AnnouncementEntity[]>([]);
+const unreadAnnouncements = computed(() => allAnnouncements.value.filter((a) => !a.isRead));
+const annDetailVisible = ref(false);
+const annDetail = ref<AnnouncementEntity | null>(null);
+
 async function refreshUnread() {
   try {
-    unread.value = await unreadCount();
+    const [c, a] = await Promise.all([unreadCounts(), announcementUnreadCount()]);
+    msgUnread.value = c.total || 0;
+    annUnread.value = a || 0;
   } catch { /* 忽略轮询失败 */ }
 }
 
 async function openNotices() {
-  notices.value = await listMessages();
+  try {
+    notices.value = await listMessages();
+    const ann = await pageAnnouncements({ page: 1, size: 8 });
+    bellAnnouncements.value = ann.records;
+  } catch { /* 忽略 */ }
   await refreshUnread();
 }
 
 async function readAll() {
-  await markAllRead();
-  notices.value.forEach((n) => (n.isRead = 1));
-  unread.value = 0;
+  try {
+    await markAllRead();
+    await markAllAnnouncementsRead();
+    notices.value.forEach((n) => (n.isRead = 1));
+    bellAnnouncements.value.forEach((a) => (a.isRead = true));
+    allAnnouncements.value.forEach((a) => (a.isRead = true));
+    annUnread.value = 0;
+    await refreshUnread();
+    ElMessage.success('已全部标为已读');
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  }
+}
+
+async function openNotice(n: MessageEntity) {
+  if (n.isRead === 0) {
+    try { await markOneRead(n.id); n.isRead = 1; await refreshUnread(); } catch { /* 忽略 */ }
+  }
+  await ElMessageBox.alert(n.content, `${messageTypeLabel(n.type)}通知 · ${formatDateTime(n.createTime)}`, {
+    confirmButtonText: '知道了',
+  });
+}
+
+async function openAnnouncement(a: AnnouncementEntity) {
+  try {
+    const detail = await getAnnouncement(a.id);
+    annDetail.value = detail;
+    annDetailVisible.value = true;
+    if (!detail.isRead) {
+      await markAnnouncementRead(a.id);
+      a.isRead = true;
+      const local = allAnnouncements.value.find((x) => x.id === a.id);
+      if (local) local.isRead = true;
+      await refreshUnread();
+    }
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  }
+}
+
+async function markAllAnn() {
+  try {
+    await markAllAnnouncementsRead();
+    allAnnouncements.value.forEach((a) => (a.isRead = true));
+    bellAnnouncements.value.forEach((a) => (a.isRead = true));
+    annUnread.value = 0;
+    annPopupVisible.value = false;
+    await refreshUnread();
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  }
+}
+
+function dismissAnnPopup() {
+  annPopupVisible.value = false;
+  const maxId = Math.max(0, ...unreadAnnouncements.value.map((a) => a.id));
+  if (userStore.user && maxId > 0) {
+    sessionStorage.setItem(`ann_popup_dismissed_${userStore.user.userId}_${maxId}`, '1');
+  }
+}
+
+function goMessages(tab: 'chat' | 'notice' | 'ann') {
+  notifyVisible.value = false;
+  router.push({ path: '/messages', query: { tab } });
+}
+
+async function initAnnouncementPopup() {
+  try {
+    const ann = await pageAnnouncements({ page: 1, size: 20 });
+    allAnnouncements.value = ann.records;
+    const unread = ann.records.filter((a) => !a.isRead);
+    if (unread.length > 0 && userStore.user) {
+      const maxId = Math.max(...unread.map((a) => a.id));
+      const key = `ann_popup_dismissed_${userStore.user.userId}_${maxId}`;
+      if (!sessionStorage.getItem(key)) {
+        annPopupVisible.value = true;
+      }
+    }
+  } catch { /* 忽略 */ }
 }
 
 watch(notifyVisible, (v) => {
@@ -250,13 +435,40 @@ function notifyTagType(type: number): 'primary' | 'success' | 'warning' | 'info'
   return 'success';
 }
 
-onMounted(() => {
-  refreshUnread();
+onMounted(async () => {
+  await refreshUnread();
+  initAnnouncementPopup();
   timer = setInterval(refreshUnread, 30000);
 });
 onUnmounted(() => {
   if (timer) clearInterval(timer);
 });
+
+async function openProfile() {
+  profileForm.value = {
+    realName: userStore.user?.realName || '',
+    region: userStore.user?.region || '',
+  };
+  profileVisible.value = true;
+  try {
+    const p = await getProfile();
+    profileForm.value = { realName: p.realName || '', region: p.region || '' };
+  } catch { /* 用本地缓存兜底 */ }
+}
+
+async function saveProfile() {
+  profileSaving.value = true;
+  try {
+    await updateProfile({ realName: profileForm.value.realName.trim(), region: profileForm.value.region.trim() });
+    userStore.updateLocal({ realName: profileForm.value.realName.trim(), region: profileForm.value.region.trim() });
+    ElMessage.success('个人资料已更新');
+    profileVisible.value = false;
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  } finally {
+    profileSaving.value = false;
+  }
+}
 
 function onCommand(cmd: string) {
   if (cmd === 'logout') {
@@ -266,6 +478,8 @@ function onCommand(cmd: string) {
     router.push('/me/password');
   } else if (cmd === 'avatar') {
     avatarInput.value?.click();
+  } else if (cmd === 'profile') {
+    openProfile();
   }
 }
 
@@ -279,8 +493,8 @@ async function onAvatarPicked(e: Event) {
     input.value = '';
     return;
   }
-  if (file.size > 2 * 1024 * 1024) {
-    ElMessage.error('头像不能超过 2MB');
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.error('头像不能超过 5MB');
     input.value = '';
     return;
   }
@@ -369,9 +583,12 @@ async function onAvatarPicked(e: Event) {
   font-weight: 600;
 }
 .notify-item {
-  padding: 10px 0;
+  padding: 10px 8px;
   border-bottom: 1px solid #f0f0f0;
+  cursor: pointer;
+  border-radius: 6px;
 }
+.notify-item:hover { background: #f5f7fa; }
 .notify-item.unread {
   background: #f7faff;
 }
@@ -395,6 +612,54 @@ async function onAvatarPicked(e: Event) {
   text-align: center;
   padding: 16px 0;
 }
+.notify-tabs {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid #ebeef5;
+  margin-bottom: 6px;
+}
+.notify-tabs span {
+  padding: 6px 2px;
+  font-size: 13px;
+  color: #606266;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.notify-tabs span.active {
+  color: #409eff;
+  font-weight: 600;
+  border-bottom-color: #409eff;
+}
+.notify-tabs b {
+  display: inline-block;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #f56c6c;
+  color: #fff;
+  font-size: 11px;
+  text-align: center;
+  margin-left: 3px;
+}
+.notify-more {
+  text-align: center;
+  color: #409eff;
+  font-size: 12px;
+  padding: 10px 0 4px;
+  cursor: pointer;
+}
+.pop-ann-item {
+  padding: 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.pop-ann-item:hover { background: #f7faff; }
+.pop-ann-title { font-weight: 600; color: #1f2937; margin-bottom: 4px; }
+.pop-ann-time { font-size: 12px; color: #94a3b8; }
+.ann-detail-meta { color: #94a3b8; font-size: 13px; margin-bottom: 12px; }
+.ann-detail-content { white-space: pre-wrap; line-height: 1.8; color: #374151; font-size: 14px; }
 .page-title {
   font-size: 17px;
   font-weight: 700;

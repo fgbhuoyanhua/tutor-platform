@@ -58,6 +58,12 @@ const router = createRouter({
           meta: { title: '我的家教信息', roles: [2] },
         },
         {
+          path: 'tutor/waitlist',
+          name: 'tutorWaitlist',
+          component: () => import('@/views/tutor/TutorWaitlist.vue'),
+          meta: { title: '候补队列', roles: [2] },
+        },
+        {
           path: 'tutor/calendar',
           name: 'tutorCalendar',
           component: () => import('@/views/tutor/TutorCalendar.vue'),
@@ -109,7 +115,7 @@ const router = createRouter({
           path: 'messages',
           name: 'messages',
           component: () => import('@/views/message/MessageCenter.vue'),
-          meta: { title: '我的消息', roles: [1, 2] },
+          meta: { title: '我的消息', roles: [1, 2, ROLE_ADMIN] },
         },
         {
           path: 'me/password',
@@ -122,6 +128,12 @@ const router = createRouter({
           name: 'adminStats',
           component: () => import('@/views/admin/Stats.vue'),
           meta: { title: '数据统计', roles: [ROLE_ADMIN] },
+        },
+        {
+          path: 'admin/orders',
+          name: 'adminOrders',
+          component: () => import('@/views/admin/OrderManage.vue'),
+          meta: { title: '订单管理', roles: [ROLE_ADMIN] },
         },
         {
           path: 'admin/tutor-audit',
