@@ -31,7 +31,7 @@
           :class="{ active: s.otherId === activeOtherId }"
           @click="openSession(s)"
         >
-          <el-avatar :size="40">{{ (s.otherName || '?')[0] }}</el-avatar>
+          <el-avatar :size="32">{{ (s.otherName || '?')[0] }}</el-avatar>
           <div class="session-body">
             <div class="session-top">
               <span class="session-name">{{ s.otherName }}</span>
@@ -181,7 +181,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -224,6 +224,10 @@ const draft = ref('');
 const sending = ref(false);
 const loadingMsgs = ref(false);
 const streamRef = ref<HTMLElement | null>(null);
+const CHAT_POLL_MS = 5000;
+let chatPollTimer: ReturnType<typeof setInterval> | null = null;
+let chatPolling = false;
+let lastMsgKey = '';
 
 // 通知与公告
 const notices = ref<MessageEntity[]>([]);
@@ -284,11 +288,17 @@ async function openSession(s: ConversationVO) {
   await loadMsgs();
 }
 
+function msgsFingerprint(list: MessageEntity[]): string {
+  return list.map((m) => `${m.id}:${m.recalled ? 1 : 0}:${m.content ?? ''}`).join('|');
+}
+
 async function loadMsgs() {
   if (!activeOtherId.value) return;
   loadingMsgs.value = true;
   try {
-    msgs.value = await listConversation(activeOtherId.value);
+    const list = await listConversation(activeOtherId.value);
+    msgs.value = list;
+    lastMsgKey = msgsFingerprint(list);
     await nextTick();
     streamRef.value?.scrollTo({ top: streamRef.value.scrollHeight });
     await loadSessions();
@@ -298,6 +308,42 @@ async function loadMsgs() {
     ElMessage.error((e as Error).message);
   } finally {
     loadingMsgs.value = false;
+  }
+}
+
+/** 每 5 秒静默同步当前对话与会话列表，避免两端聊天不同步 */
+async function pollMessages() {
+  if (chatPolling) return;
+  chatPolling = true;
+  try {
+    if (activeOtherId.value && activeTab.value === 'chat') {
+      const list = await listConversation(activeOtherId.value);
+      const key = msgsFingerprint(list);
+      if (key !== lastMsgKey) {
+        lastMsgKey = key;
+        msgs.value = list;
+        await nextTick();
+        streamRef.value?.scrollTo({ top: streamRef.value.scrollHeight });
+      }
+    }
+    await loadSessions();
+    await refreshCounts();
+  } catch {
+    /* 后台轮询失败不打断用户，下个周期自动重试 */
+  } finally {
+    chatPolling = false;
+  }
+}
+
+function startChatPoll() {
+  stopChatPoll();
+  chatPollTimer = setInterval(pollMessages, CHAT_POLL_MS);
+}
+
+function stopChatPoll() {
+  if (chatPollTimer) {
+    clearInterval(chatPollTimer);
+    chatPollTimer = null;
   }
 }
 
@@ -527,6 +573,11 @@ onMounted(async () => {
     activeName.value = (route.query.name as string) || `用户${uid}`;
     await loadMsgs();
   }
+  startChatPoll();
+});
+
+onUnmounted(() => {
+  stopChatPoll();
 });
 </script>
 
@@ -568,7 +619,8 @@ onMounted(async () => {
   overflow: hidden;
 }
 .session-pane {
-  width: 280px;
+  width: 188px;
+  flex: 0 0 188px;
   border-right: 1px solid #e4e7ed;
   display: flex;
   flex-direction: column;
@@ -581,18 +633,26 @@ onMounted(async () => {
 }
 .session-item {
   display: flex;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 10px;
   cursor: pointer;
   align-items: center;
 }
 .session-item:hover, .session-item.active { background: #f0f7ff; }
 .session-body { flex: 1; min-width: 0; }
-.session-top { display: flex; justify-content: space-between; }
-.session-name { font-weight: 600; font-size: 14px; }
-.session-time { font-size: 11px; color: #909399; }
+.session-top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+.session-name {
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session-time { flex-shrink: 0; font-size: 10px; color: #909399; }
 .session-last {
-  font-size: 12px;
+  font-size: 11px;
   color: #909399;
   white-space: nowrap;
   overflow: hidden;
@@ -716,7 +776,7 @@ onMounted(async () => {
 .detail-content { white-space: pre-wrap; line-height: 1.8; color: #374151; font-size: 14px; }
 
 @media (max-width: 768px) {
-  .session-pane { width: 100%; }
+  .session-pane { width: 100%; flex-basis: auto; }
   .session-pane.hidden { display: none; }
 }
 </style>

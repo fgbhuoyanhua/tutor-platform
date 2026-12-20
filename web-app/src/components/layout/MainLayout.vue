@@ -199,7 +199,7 @@
       <el-main class="main">
         <router-view />
       </el-main>
-      <el-footer class="site-footer">
+      <el-footer v-if="route.path === '/home'" class="site-footer">
         <span>大学生家教服务预约平台 · © 2026 · 仅供学习与演示使用</span>
         <span class="footer-links">
           <el-button link type="primary" size="small" @click="policyVisible = true">隐私政策</el-button>
