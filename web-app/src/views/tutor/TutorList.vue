@@ -8,7 +8,16 @@
           </el-select>
         </el-form-item>
         <el-form-item label="城市">
-          <el-input v-model="query.city" placeholder="如：苏州" clearable style="width: 130px" @keyup.enter="load(1)" @clear="load(1)" />
+          <el-autocomplete
+            v-model="query.city"
+            :fetch-suggestions="fetchCitySuggestions"
+            placeholder="输入城市，如：苏州"
+            clearable
+            style="width: 170px"
+            @keyup.enter="load(1)"
+            @clear="load(1)"
+            @select="onCitySelect"
+          />
         </el-form-item>
         <el-form-item label="关键词">
           <el-input v-model="query.keyword" placeholder="老师姓名/科目/简介/城市" clearable style="width: 220px" @keyup.enter="load(1)" @clear="load(1)" />
@@ -278,6 +287,7 @@ import {
   getRecommendWeights,
   getTutor,
   rankingTutors,
+  tutorCitySuggestions,
   joinWaitlist,
   availableWaitlistSlots,
   TIME_SLOTS,
@@ -516,6 +526,21 @@ onMounted(async () => {
     } catch { /* 老师可能已下架，忽略定位 */ }
   }
 });
+
+/** 城市输入联想：从已上架家教的城市里模糊匹配，最多 10 个 */
+async function fetchCitySuggestions(qs: string, cb: (items: { value: string }[]) => void) {
+  try {
+    const cities = await tutorCitySuggestions((qs || '').trim());
+    cb((cities || []).map((c) => ({ value: c })));
+  } catch {
+    cb([]);
+  }
+}
+
+function onCitySelect(item: { value: string }) {
+  query.city = item.value;
+  load(1);
+}
 
 async function load(page: number) {
   loading.value = true;

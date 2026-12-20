@@ -1,0 +1,201 @@
+<template>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+    <view class="tip-card">
+      <text class="tip-text">这里展示学生在你已约满时段提交的候补排队情况；时段释放后系统会按排队顺序通知队首学生，请留意订单变化。</text>
+    </view>
+    <view class="filter-row">
+      <text :class="filter == 'all' ? 'filter-chip filter-chip-on' : 'filter-chip'" @click="setFilter('all')">全部</text>
+      <text :class="filter == 'active' ? 'filter-chip filter-chip-on' : 'filter-chip'" @click="setFilter('active')">排队中 / 已通知</text>
+      <text :class="filter == 'done' ? 'filter-chip filter-chip-on' : 'filter-chip'" @click="setFilter('done')">已转化 / 已取消 / 已过期</text>
+    </view>
+    <view v-for="(w: UTSJSONObject, i: number) in filtered()" :key="i" class="card">
+      <view class="row-head">
+        <text class="student-name">{{ studentText(w) }}</text>
+        <text class="status">{{ statusText(w) }}</text>
+      </view>
+      <text class="subject">{{ w['subjectName'] }}</text>
+      <text class="slot">{{ w['appointDate'] }} {{ w['timeSlot'] }}</text>
+      <view v-if="queuePosition(w) > 0" class="queue-row">
+        <text class="queue-label">排队位置</text>
+        <text class="queue-value">当前排第 {{ queuePosition(w) }} 位</text>
+      </view>
+      <text v-if="w['createTime'] != null" class="time">加入时间：{{ w['createTime'] }}</text>
+      <text v-if="w['notifiedAt'] != null" class="time">通知时间：{{ w['notifiedAt'] }}</text>
+      <text v-if="w['expireTime'] != null" class="time">截止时间：{{ w['expireTime'] }}</text>
+    </view>
+    <text v-if="!loading && filtered().length == 0" class="empty">当前筛选下暂无候补记录</text>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import { tutorWaitlist } from '../../api/waitlist'
+
+export default {
+  data() {
+    return {
+      list: [] as UTSJSONObject[],
+      loading: false,
+      filter: 'all'
+    }
+  },
+  onShow() {
+    this.load()
+  },
+  methods: {
+    setFilter(f: string) {
+      this.filter = f
+    },
+    statusNum(w: UTSJSONObject): number {
+      const s = w['status']
+      return s == null ? -1 : (s as number)
+    },
+    queuePosition(w: UTSJSONObject): number {
+      const p = w['queuePosition']
+      return p == null ? 0 : (p as number)
+    },
+    studentText(w: UTSJSONObject): string {
+      const n = w['studentName']
+      if (n != null && ('' + n) != '') return '' + n
+      const sid = w['studentId']
+      return sid == null ? '学生' : '学生 #' + sid
+    },
+    statusText(w: UTSJSONObject): string {
+      const l = w['statusLabel']
+      if (l != null && ('' + l) != '') return '' + l
+      const s = this.statusNum(w)
+      if (s == 0) return '等待中'
+      if (s == 1) return '已通知'
+      if (s == 2) return '已转化'
+      if (s == 3) return '已取消'
+      if (s == 4) return '已过期'
+      return '未知'
+    },
+    filtered(): UTSJSONObject[] {
+      const arr: UTSJSONObject[] = []
+      for (let i = 0; i < this.list.length; i++) {
+        const w = this.list[i]
+        const s = this.statusNum(w)
+        if (this.filter == 'active') {
+          if (s == 0 || s == 1) arr.push(w)
+        } else if (this.filter == 'done') {
+          if (s >= 2) arr.push(w)
+        } else {
+          arr.push(w)
+        }
+      }
+      return arr
+    },
+    async load() {
+      this.loading = true
+      try {
+        const res = await tutorWaitlist()
+        const raw = res['list']
+        this.list = raw == null ? ([] as UTSJSONObject[]) : (raw as UTSJSONObject[])
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.loading = false
+      }
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  background: #f5f7fa;
+  padding: 20rpx;
+  padding-bottom: 120rpx;
+}
+.tip-card {
+  background: #fff7e6;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  margin-bottom: 20rpx;
+}
+.tip-text {
+  font-size: 24rpx;
+  color: #b88230;
+  line-height: 36rpx;
+}
+.filter-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-bottom: 16rpx;
+}
+.filter-chip {
+  font-size: 24rpx;
+  color: #606266;
+  background: #ffffff;
+  border-radius: 28rpx;
+  padding: 10rpx 22rpx;
+  margin-right: 14rpx;
+  margin-bottom: 10rpx;
+}
+.filter-chip-on {
+  color: #ffffff;
+  background: #4f6ef7;
+}
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 28rpx;
+  margin-bottom: 20rpx;
+}
+.row-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.student-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.status {
+  font-size: 24rpx;
+  color: #4f6ef7;
+}
+.subject {
+  display: block;
+  font-size: 26rpx;
+  color: #606266;
+  margin-top: 8rpx;
+}
+.slot {
+  font-size: 28rpx;
+  color: #303133;
+  margin-top: 10rpx;
+}
+.time {
+  display: block;
+  font-size: 24rpx;
+  color: #909399;
+  margin-top: 8rpx;
+}
+.queue-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 12rpx;
+}
+.queue-label {
+  font-size: 24rpx;
+  color: #909399;
+  width: 130rpx;
+}
+.queue-value {
+  font-size: 26rpx;
+  color: #e6a23c;
+  font-weight: 600;
+}
+.empty {
+  text-align: center;
+  color: #909399;
+  padding: 120rpx 0;
+  font-size: 28rpx;
+}
+</style>

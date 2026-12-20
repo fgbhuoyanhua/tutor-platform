@@ -96,6 +96,7 @@
           <text class="dialog-close" @click="closeDetail">×</text>
         </view>
         <text class="dialog-time">{{ detailTime }}</text>
+        <text v-if="detailOrderNo != ''" class="dialog-order">关联订单：{{ detailOrderNo }}</text>
         <scroll-view class="dialog-body" scroll-y="true" style="max-height: 600px;">
           <text v-for="(line: string, li: number) in detailLines" :key="li" class="dialog-line">{{ line }}</text>
         </scroll-view>
@@ -130,6 +131,7 @@ export default {
       showDetail: false,
       detailType: '通知详情',
       detailTime: '',
+      detailOrderNo: '',
       detailContent: '',
       timer: 0,
       polling: false
@@ -285,6 +287,8 @@ export default {
       this.detailType = this.typeLabel(m) + '通知'
       const t = m['createTime']
       this.detailTime = t == null ? '' : ('' + t)
+      const o = m['relatedOrderNo']
+      this.detailOrderNo = o == null ? '' : ('' + o)
       const c = m['content']
       this.detailContent = c == null ? '' : ('' + c)
       this.showDetail = true
@@ -636,6 +640,15 @@ export default {
   font-size: 22rpx;
   color: #909399;
   margin-top: 8rpx;
+  margin-bottom: 16rpx;
+}
+.dialog-order {
+  display: block;
+  font-size: 24rpx;
+  color: #4f6ef7;
+  background: #eef2ff;
+  border-radius: 8rpx;
+  padding: 10rpx 16rpx;
   margin-bottom: 16rpx;
 }
 .dialog-body {

@@ -144,6 +144,14 @@ public class TutorServiceImpl implements TutorService {
         }
     }
 
+    @Override
+    public List<String> citySuggestions(String keyword) {
+        String kw = keyword == null ? "" : keyword.trim();
+        if (kw.length() > 50) kw = kw.substring(0, 50);
+        List<String> cities = tutorMapper.selectCitySuggestions(kw);
+        return cities == null ? Collections.emptyList() : cities;
+    }
+
     /**
      * 老师列表分页查询（仅已上架的老师）
      * 

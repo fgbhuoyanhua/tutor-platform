@@ -1,6 +1,7 @@
 package com.tutor.platform.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -41,4 +42,8 @@ public class MessageEntity {
 
     /** 接收方是否已删除 */
     private Integer deletedTo;
+
+    /** 非数据库字段：从通知正文“订单号：xxx”解析出的关联订单号，便于详情页单独展示 */
+    @TableField(exist = false)
+    private String relatedOrderNo;
 }

@@ -75,6 +75,11 @@ public interface TutorMapper extends BaseMapper<TutorEntity> {
                         @Param("period") String period,
                         @Param("level") int level);
 
+    /** 已上架家教的去重城市联想列表（用于找家教城市输入自动补全） */
+    @Select("SELECT DISTINCT city FROM tutor WHERE status = 1 AND city IS NOT NULL AND TRIM(city) <> '' " +
+            "AND city LIKE CONCAT('%', #{kw}, '%') ORDER BY city LIMIT 10")
+    List<String> selectCitySuggestions(@Param("kw") String kw);
+
     /**
      * 热门家教榜：只统计已上架老师（tutor.status=1），一次聚合查询完成，避免 N+1。
      *

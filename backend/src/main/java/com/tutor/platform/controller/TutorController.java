@@ -46,6 +46,12 @@ public class TutorController {
         return ApiResponse.ok(PageResult.of(p));
     }
 
+    @Operation(summary = "已上架家教城市联想（按关键词模糊匹配，最多 10 个）")
+    @GetMapping("/cities")
+    public ApiResponse<java.util.List<String>> cities(@RequestParam(required = false) String keyword) {
+        return ApiResponse.ok(tutorService.citySuggestions(keyword));
+    }
+
     @Operation(summary = "热门家教榜（公开；sort=score/orders/favorites，limit 默认10上限50）")
     @GetMapping("/ranking")
     public ApiResponse<java.util.List<com.tutor.platform.vo.TutorRankingVO>> ranking(

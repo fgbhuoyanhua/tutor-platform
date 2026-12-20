@@ -389,7 +389,8 @@ async function openNotice(n: MessageEntity) {
   if (n.isRead === 0) {
     try { await markOneRead(n.id); n.isRead = 1; await refreshUnread(); } catch { /* 忽略 */ }
   }
-  await ElMessageBox.alert(n.content, `${messageTypeLabel(n.type)}通知 · ${formatDateTime(n.createTime)}`, {
+  const orderLine = n.relatedOrderNo ? `\n\n关联订单：${n.relatedOrderNo}` : '';
+  await ElMessageBox.alert(n.content + orderLine, `${messageTypeLabel(n.type)}通知 · ${formatDateTime(n.createTime)}`, {
     confirmButtonText: '知道了',
   });
 }

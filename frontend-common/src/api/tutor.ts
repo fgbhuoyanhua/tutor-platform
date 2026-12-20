@@ -35,6 +35,11 @@ export function pageTutors(params: TutorQuery = {}): Promise<PageResult<TutorVO>
   return get<PageResult<TutorVO>>('/tutors', params as Record<string, unknown>);
 }
 
+/** 已上架家教城市联想（公开）：按关键词模糊匹配，最多返回 10 个城市 */
+export function tutorCitySuggestions(keyword = ''): Promise<string[]> {
+  return get<string[]>('/tutors/cities', { keyword });
+}
+
 /** 热门家教榜（公开）：sort=score/orders/favorites，limit 默认 10 上限 50 */
 export function rankingTutors(
   limit = 10,

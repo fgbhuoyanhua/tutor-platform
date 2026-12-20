@@ -148,7 +148,18 @@
 
     <!-- 通知详情弹窗 -->
     <el-dialog v-model="noticeDetailVisible" :title="noticeDetailTitle" width="520px">
-      <div v-if="noticeDetail" class="detail-content">{{ noticeDetail.content }}</div>
+      <div v-if="noticeDetail">
+        <div class="detail-meta">类型：{{ messageTypeLabel(noticeDetail.type) }}通知 · 时间：{{ formatDateTime(noticeDetail.createTime) }}</div>
+        <div
+          v-if="noticeDetail.relatedOrderNo"
+          style="margin-bottom: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px"
+        >
+          <span>关联订单：</span>
+          <el-tag size="small" type="info">{{ noticeDetail.relatedOrderNo }}</el-tag>
+          <el-button link type="primary" size="small" @click="copyOrderNo(noticeDetail.relatedOrderNo)">复制订单号</el-button>
+        </div>
+        <div class="detail-content">{{ noticeDetail.content }}</div>
+      </div>
       <template #footer>
         <el-button type="primary" @click="noticeDetailVisible = false">知道了</el-button>
       </template>
@@ -393,6 +404,16 @@ async function switchToNotice() {
 async function switchToAnn() {
   activeTab.value = 'ann';
   await loadAnnouncements();
+}
+
+async function copyOrderNo(orderNo: string | null | undefined) {
+  if (!orderNo) return;
+  try {
+    await navigator.clipboard.writeText(orderNo);
+    ElMessage.success('订单号已复制');
+  } catch {
+    ElMessage.warning('复制失败，请手动选择订单号复制');
+  }
 }
 
 async function tapNotice(n: MessageEntity) {

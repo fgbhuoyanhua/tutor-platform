@@ -45,6 +45,10 @@
         <text class="menu-text">课时账单</text>
         <text class="menu-arrow">›</text>
       </view>
+      <view v-if="role == 2" class="menu-item menu-item-gap" @click="goTutorWaitlist">
+        <text class="menu-text">候补队列</text>
+        <text class="menu-arrow">›</text>
+      </view>
       <view v-if="role == 1" class="menu-item menu-item-gap" @click="goWaitlist">
         <text class="menu-text">我的候补</text>
         <text class="menu-arrow">›</text>
@@ -262,6 +266,9 @@ export default {
     },
     goBill() {
       uni.navigateTo({ url: '/pages/tutor/bill' })
+    },
+    goTutorWaitlist() {
+      uni.navigateTo({ url: '/pages/tutor/waitlist' })
     },
     goComplaint() {
       uni.navigateTo({ url: '/pages/student/complaint' })

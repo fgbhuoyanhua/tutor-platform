@@ -108,6 +108,17 @@
       <text class="city-btn" @click="load()">筛选</text>
       <text class="city-btn city-btn-clear" @click="clearCity">清空</text>
     </view>
+    <scroll-view v-if="citySuggestions.length > 0" class="city-suggest-scroll" scroll-x="true">
+      <view class="city-suggest-row">
+        <text class="city-suggest-tip">可选城市：</text>
+        <text
+          v-for="(c: string, ci: number) in citySuggestions"
+          :key="ci"
+          class="city-suggest-chip"
+          @click="pickCity(c)"
+        >{{ c }}</text>
+      </view>
+    </scroll-view>
     <view class="city-row keyword-row">
       <input class="city-input" v-model="keyword" placeholder="老师姓名/科目/简介/城市" />
       <text class="city-btn" @click="load()">搜索</text>
@@ -171,7 +182,7 @@
 </template>
 
 <script lang="uts">
-import { pageTutors, recommendRanked, rankingTutors } from '../../api/tutor'
+import { pageTutors, recommendRanked, rankingTutors, tutorCitySuggestions } from '../../api/tutor'
 import { pageAnnouncements } from '../../api/waitlist'
 import { updateMessageBadge } from '../../utils/badge'
 import { listSubjects } from '../../api/subject'
@@ -194,6 +205,7 @@ export default {
       rankings: [] as UTSJSONObject[],
       cityKeyword: '',
       keyword: '',
+      citySuggestions: [] as string[],
       regionInited: false,
       lastRegion: ''
     }
@@ -301,8 +313,18 @@ export default {
         this.lastRegion = region
         this.cityKeyword = region
       }
+      await this.loadCitySuggestions()
       await this.load()
       await this.checkAnnouncementPopup()
+    },
+    async loadCitySuggestions() {
+      try {
+        const res = await tutorCitySuggestions('')
+        const raw = res['list']
+        if (raw != null) {
+          this.citySuggestions = raw as string[]
+        }
+      } catch (e) {}
     },
     async checkAnnouncementPopup() {
       if (getToken() == '') return
@@ -354,6 +376,10 @@ export default {
     },
     clearCity() {
       this.cityKeyword = ''
+      this.load()
+    },
+    pickCity(city: string) {
+      this.cityKeyword = city
       this.load()
     },
     goWaitlist() {
@@ -795,6 +821,30 @@ export default {
 .city-btn-clear {
   color: #606266;
   background: #f0f2f5;
+}
+.city-suggest-scroll {
+  width: 100%;
+  background: #ffffff;
+  padding-bottom: 12rpx;
+}
+.city-suggest-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 20rpx;
+}
+.city-suggest-tip {
+  font-size: 22rpx;
+  color: #909399;
+  margin-right: 8rpx;
+}
+.city-suggest-chip {
+  font-size: 22rpx;
+  color: #4f6ef7;
+  background: #eef2ff;
+  border-radius: 24rpx;
+  padding: 8rpx 18rpx;
+  margin-right: 12rpx;
 }
 .ranking-panel {
   margin: 20rpx;

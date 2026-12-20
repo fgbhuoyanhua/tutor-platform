@@ -18,6 +18,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -112,14 +114,31 @@ public class MessageServiceImpl implements MessageService {
         return new ArrayList<>(map.values());
     }
 
+    /** 通知正文中的订单号写法：订单号：20261220102047160406、（订单 2026...）、订单 2026...（兼容半角冒号、空格与括号） */
+    private static final Pattern ORDER_NO_PATTERN = Pattern.compile("订单(?:号)?\\s*[：:]?\\s*([A-Za-z0-9]{6,})");
+
     @Override
     public List<MessageEntity> listByUser(Long uid) {
         // 通知列表只展示通知类消息（type 1/2/3），不混入私信 type=4
-        return messageMapper.selectList(new LambdaQueryWrapper<MessageEntity>()
+        List<MessageEntity> list = messageMapper.selectList(new LambdaQueryWrapper<MessageEntity>()
                 .eq(MessageEntity::getToId, uid)
                 .in(MessageEntity::getType, 1, 2, 3)
                 .eq(MessageEntity::getDeletedTo, 0)
                 .orderByDesc(MessageEntity::getCreateTime));
+        fillRelatedOrderNo(list);
+        return list;
+    }
+
+    /** 从通知正文解析关联订单号写入非持久化字段，供两端通知详情结构化展示 */
+    private void fillRelatedOrderNo(List<MessageEntity> list) {
+        if (list == null || list.isEmpty()) return;
+        for (MessageEntity m : list) {
+            if (m == null || m.getType() == null || m.getType() == 4 || m.getContent() == null) continue;
+            Matcher matcher = ORDER_NO_PATTERN.matcher(m.getContent());
+            if (matcher.find()) {
+                m.setRelatedOrderNo(matcher.group(1));
+            }
+        }
     }
 
     @Override

@@ -4,6 +4,13 @@ export function pageTutors(params: Map<string, any>): Promise<UTSJSONObject> {
   return get('/tutors', params)
 }
 
+/** 已上架家教城市联想（公开）：按关键词模糊匹配，最多 10 个城市 */
+export function tutorCitySuggestions(keyword: string): Promise<UTSJSONObject> {
+  const params = new Map<string, any>()
+  if (keyword != '') params.set('keyword', keyword)
+  return get('/tutors/cities', params)
+}
+
 export function getTutor(id: number): Promise<UTSJSONObject> {
   return get('/tutors/' + id, null)
 }

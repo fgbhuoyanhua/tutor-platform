@@ -228,6 +228,8 @@ export interface MessageEntity {
   recalledTime?: string | null;
   deletedFrom?: number;
   deletedTo?: number;
+  /** 从通知正文解析出的关联订单号（非持久化，供通知详情展示） */
+  relatedOrderNo?: string | null;
 }
 
 /** 私信会话（与某用户最近一条消息） */
