@@ -62,6 +62,10 @@
           <text class="label">取消说明</text>
           <text class="value cancel-note">{{ o['cancelNote'] }}</text>
         </view>
+        <view v-if="o['status'] == 5 && o['rejectReason'] != null" class="row">
+          <text class="label">拒绝原因</text>
+          <text class="value cancel-note">{{ o['rejectReason'] }}</text>
+        </view>
       </view>
 
       <!-- 调课申请信息：学生申请 / 老师同意或拒绝后都能看到 -->
@@ -72,6 +76,8 @@
         </view>
         <text class="rs-line">原时间：{{ rsOldText(o) }}</text>
         <text class="rs-line">申请改为：{{ rsNewText(o) }}</text>
+        <text v-if="o['rescheduleApplyTime'] != null" class="rs-line">申请时间：{{ o['rescheduleApplyTime'] }}</text>
+        <text v-if="o['rescheduleHandleTime'] != null" class="rs-line">处理时间：{{ o['rescheduleHandleTime'] }}</text>
         <text v-if="rsPending(o)" class="rs-hint">{{ isTutor ? '请处理该调课申请：同意后订单时间改为新时间，拒绝后按原时间上课' : '已申请调课，等待老师处理；处理前不能重复申请' }}</text>
         <text v-if="rsRejected(o)" class="rs-line rs-reject">拒绝原因：{{ rsRejectReason(o) }}</text>
         <text v-if="rsApproved(o)" class="rs-line rs-ok">老师已同意，订单时间已按新时间更新</text>
@@ -453,9 +459,11 @@ export default {
           this.reportContent = ''
           this.reportMissing = true
         }
-      } catch (e) {
-        this.reportContent = ''
-        this.reportMissing = true
+      } catch (e: any) {
+        // 仅 200 且无内容时显示“暂无报告”；403/网络/500 等错误明确提示，不伪装成暂无报告
+        const msg = (e != null && e.message != null) ? (e.message as string) : '报告加载失败'
+        this.closeReport()
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       } finally {
         this.reportLoading = false
       }
@@ -469,7 +477,8 @@ export default {
         await submitReport(o['id'] as number, this.reportContent)
         uni.showToast({ title: '报告已保存', icon: 'success' })
         this.closeReport()
-        this.load(false)
+        // 操作成功后从第一页重新加载，避免当前 page 已自增导致请求第 2 页覆盖列表
+        this.resetAndLoad()
       } catch (e: any) {
         const msg = (e != null && e.message != null) ? (e.message as string) : '提交失败'
         uni.showToast({ title: msg, icon: 'none', duration: 4000 })
@@ -491,7 +500,7 @@ export default {
         uni.showToast({ title: '评价成功', icon: 'success' })
         this.closeEval()
         await this.loadEvaluated()
-        this.load(false)
+        this.resetAndLoad()
       } catch (e: any) {
         const msg = (e != null && e.message != null) ? (e.message as string) : '评价失败'
         uni.showToast({ title: msg, icon: 'none', duration: 4000 })
@@ -528,7 +537,7 @@ export default {
         else if (action == 'rsAccept') await rescheduleAccept(id)
         else if (action == 'rsReject') await rescheduleReject(id)
         uni.showToast({ title: '操作成功', icon: 'success' })
-        this.load(false)
+        this.resetAndLoad()
       } catch (e: any) {
         const msg = (e != null && e.message != null) ? (e.message as string) : '操作失败'
         uni.showToast({ title: msg, icon: 'none', duration: 4000 })

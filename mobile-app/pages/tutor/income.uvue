@@ -33,7 +33,7 @@
 
       <!-- 统计卡片 2x2，全部可点击下钻 -->
       <view class="stat-grid">
-        <view class="stat-card" @click="goOrders('')">
+        <view class="stat-card" @click="goOrders('3')">
           <text class="stat-num">¥{{ totalIncomeText() }}</text>
           <text class="stat-label">累计收入</text>
           <text class="stat-hint">点击看明细 ›</text>

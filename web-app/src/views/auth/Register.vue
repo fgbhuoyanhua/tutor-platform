@@ -126,7 +126,22 @@
           已有账号？
           <el-link type="primary" @click="$router.push('/login')">去登录</el-link>
         </div>
+        <div class="auth-footer">
+          大学生家教服务预约平台 · © 2026 · 仅供学习与演示使用
+          <span class="auth-links">
+            <el-button link type="primary" size="small" @click="policyVisible = true">隐私政策</el-button>
+            <el-button link type="primary" size="small" @click="agreementVisible = true">用户协议</el-button>
+          </span>
+        </div>
       </div>
+      <el-dialog v-model="policyVisible" title="隐私政策" width="520px">
+        <div class="policy-text">本平台仅用于毕业设计学习与演示，收集的账号、手机号、地区与订单信息仅用于家教预约流程展示，认证材料仅老师本人与审核管理员可查看，不用于任何商业用途。</div>
+        <template #footer><el-button type="primary" @click="policyVisible = false">我知道了</el-button></template>
+      </el-dialog>
+      <el-dialog v-model="agreementVisible" title="用户协议" width="520px">
+        <div class="policy-text">使用本平台即表示同意如实填写注册与认证信息、遵守预约时间与调课规则、不得发布违法违规信息；违规账号将被限制接单或封禁。</div>
+        <template #footer><el-button type="primary" @click="agreementVisible = false">我知道了</el-button></template>
+      </el-dialog>
     </div>
   </div>
 </template>
@@ -140,6 +155,8 @@ import { ROLE_STUDENT, ROLE_TUTOR } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
 const router = useRouter();
+const policyVisible = ref(false);
+const agreementVisible = ref(false);
 const userStore = useUserStore();
 
 const formRef = ref<FormInstance>();
@@ -337,6 +354,7 @@ async function onSubmit() {
 .form-side {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   background: #f8fafc;
@@ -346,8 +364,19 @@ async function onSubmit() {
   width: 100%;
   max-width: 400px;
   padding: 40px 20px;
+  margin-top: auto;
   animation: fadeUp 0.8s ease 0.2s backwards;
 }
+.auth-footer {
+  width: 100%;
+  margin-top: auto;
+  padding: 12px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.auth-links { display: inline-flex; align-items: center; margin-left: 6px; }
+.policy-text { line-height: 1.8; color: #606266; font-size: 14px; }
 .form-header {
   margin-bottom: 32px;
 }

@@ -126,6 +126,12 @@ export default {
     // 避免在别处取消收藏后本页仍显示「已收藏」
     if (this.tutorId > 0) {
       this.syncFavState()
+      // 从候补列表/预约页返回时刷新可候补时段并清空旧选择，避免已加入的时段仍可重复提交
+      if (this.waitLoaded) {
+        this.appointDate = ''
+        this.timeSlot = ''
+        this.loadWaitSlots()
+      }
     }
   },
   methods: {
@@ -150,6 +156,9 @@ export default {
         const res = await availableWaitlistSlots(this.tutorId)
         this.waitSlots = res['list'] as UTSJSONObject[]
         this.waitLoaded = true
+        // 刷新后原选中时段可能已不再可候补，清空选中避免误导
+        this.appointDate = ''
+        this.timeSlot = ''
       } catch (e: any) {
         const msg = (e != null && e.message != null) ? (e.message as string) : '查询候补时段失败'
         uni.showToast({ title: msg, icon: 'none', duration: 5000 })
@@ -173,6 +182,8 @@ export default {
       this.waitSubmitting = true
       try {
         await joinWaitlist(this.tutorId, this.appointDate, this.timeSlot)
+        this.appointDate = ''
+        this.timeSlot = ''
         uni.showToast({ title: '已加入候补队列', icon: 'success', duration: 2000 })
         setTimeout(() => {
           uni.navigateTo({ url: '/pages/waitlist/list' })

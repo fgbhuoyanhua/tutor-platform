@@ -53,8 +53,11 @@ public class MessageServiceImpl implements MessageService {
                         .or(o -> o.eq(MessageEntity::getToId, uid).eq(MessageEntity::getDeletedTo, 0)))
                 .and(w -> w.eq(MessageEntity::getFromId, uid).eq(MessageEntity::getToId, otherId)
                         .or(o -> o.eq(MessageEntity::getFromId, otherId).eq(MessageEntity::getToId, uid)))
-                .orderByAsc(MessageEntity::getCreateTime)
+                // 先按时间倒序取最新 200 条，再反转成聊天流需要的升序，避免超过 200 条后最新消息看不到
+                .orderByDesc(MessageEntity::getCreateTime)
+                .orderByDesc(MessageEntity::getId)
                 .last("limit 200"));
+        java.util.Collections.reverse(list);
         for (MessageEntity m : list) {
             if (m.getRecalled() != null && m.getRecalled() == 1) {
                 m.setContent(RECALLED_TEXT);

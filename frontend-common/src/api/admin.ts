@@ -59,13 +59,13 @@ export function adminOrderDetail(id: number): Promise<OrderVO> {
 }
 
 /** 用户管理：解冻/解封 */
-export function unfreezeUser(id: number): Promise<void> {
-  return put<void>(`/admin/users/${id}/unfreeze`);
+export function unfreezeUser(id: number, reason?: string): Promise<void> {
+  return put<void>(`/admin/users/${id}/unfreeze`, undefined, reason ? { reason } : undefined);
 }
 
 /** 用户管理：解除老师接单限制 */
-export function clearUserRestriction(id: number): Promise<void> {
-  return put<void>(`/admin/users/${id}/restriction/clear`);
+export function clearUserRestriction(id: number, reason?: string): Promise<void> {
+  return put<void>(`/admin/users/${id}/restriction/clear`, undefined, reason ? { reason } : undefined);
 }
 
 /** 调整老师信用分 */
@@ -87,13 +87,13 @@ export function auditTutor(id: number, pass: boolean, reason?: string): Promise<
 }
 
 /** 用户管理：禁用/启用 */
-export function changeUserStatus(id: number, status: number): Promise<void> {
-  return put<void>(`/admin/users/${id}/status`, undefined, { status });
+export function changeUserStatus(id: number, status: number, reason?: string): Promise<void> {
+  return put<void>(`/admin/users/${id}/status`, undefined, reason ? { status, reason } : { status });
 }
 
 /** 用户管理：管理员重置密码，返回一次性临时密码 */
-export function resetUserPassword(id: number): Promise<string> {
-  return put<string>(`/admin/users/${id}/reset-password`);
+export function resetUserPassword(id: number, reason?: string): Promise<string> {
+  return put<string>(`/admin/users/${id}/reset-password`, undefined, reason ? { reason } : undefined);
 }
 
 /** 用户列表（管理员） */

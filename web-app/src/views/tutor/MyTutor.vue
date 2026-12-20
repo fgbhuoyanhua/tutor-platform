@@ -11,19 +11,27 @@
         <p>院校：{{ cert.school }}　专业：{{ cert.major }}　年级：{{ cert.gradeLevel }}</p>
         <p>证明类型：{{ certTypeLabel(cert.certType) }}<span v-if="cert.certNo">　编号：{{ cert.certNo }}</span></p>
         <p v-if="cert.note">补充说明：{{ cert.note }}</p>
-        <p v-if="cert.certUrl">证明材料：<a :href="cert.certUrl" target="_blank" rel="noopener" class="cert-link">查看已上传材料</a></p>
+        <p v-if="cert.certUrl">证明材料：<el-button link type="primary" size="small" class="cert-link" @click="openCertPreview(cert.certUrl)">查看已上传材料</el-button></p>
         <p v-if="cert.createTime" class="hint">提交时间：{{ formatDateTime(cert.createTime) }}</p>
         <p v-if="cert.reviewTime" class="hint">认证通过时间：{{ formatDateTime(cert.reviewTime) }}</p>
         <el-button size="small" style="margin-top: 8px" @click="startRecert">更新认证材料（重新认证）</el-button>
       </div>
 
-      <!-- 待审：提示 -->
-      <el-alert
-        v-else-if="cert.certStatus === 1"
-        type="warning"
-        :closable="false"
-        title="认证材料已提交，等待管理员审核，审核结果会通过站内消息通知你"
-      />
+      <!-- 待审：提示 + 可查看已提交材料 -->
+      <div v-else-if="cert.certStatus === 1">
+        <el-alert
+          type="warning"
+          :closable="false"
+          title="认证材料已提交，等待管理员审核，审核结果会通过站内消息通知你"
+        />
+        <div style="margin-top: 12px">
+          <p>院校：{{ cert.school }}　专业：{{ cert.major }}　年级：{{ cert.gradeLevel }}</p>
+          <p>证明类型：{{ certTypeLabel(cert.certType) }}<span v-if="cert.certNo">　编号：{{ cert.certNo }}</span></p>
+          <p v-if="cert.note">补充说明：{{ cert.note }}</p>
+          <p v-if="cert.certUrl">证明材料：<el-button link type="primary" size="small" class="cert-link" @click="openCertPreview(cert.certUrl)">查看已提交材料</el-button></p>
+          <p v-if="cert.createTime" class="hint">提交时间：{{ formatDateTime(cert.createTime) }}</p>
+        </div>
+      </div>
 
       <!-- 未提交、已驳回或点击更新认证：表单 -->
       <div v-else>
@@ -63,6 +71,7 @@
               <el-button :loading="uploading">选择文件（jpg/png/pdf，不超过5MB）</el-button>
             </el-upload>
             <span v-if="certForm.certUrl" class="uploaded">已上传，可提交</span>
+            <el-button v-if="certForm.certUrl" link type="primary" size="small" class="cert-link" style="margin-left: 8px" @click="openCertPreview(certForm.certUrl)">查看已上传材料</el-button>
           </el-form-item>
           <el-form-item label="补充说明">
             <el-input v-model="certForm.note" type="textarea" :rows="2" maxlength="500" show-word-limit />
@@ -122,6 +131,21 @@
       <el-empty v-if="!loading && list.length === 0" description="还没有发布家教信息，点击右上角发布" />
     </el-card>
 
+    <!-- 证明材料页内预览（携带 token 拉 Blob，避免裸链接 401） -->
+    <el-dialog v-model="certPreviewVisible" title="证明材料预览" width="720px" @closed="closeCertPreview">
+      <div v-loading="certPreviewLoading" class="cert-preview-box">
+        <div v-if="certPreviewError" class="preview-error">{{ certPreviewError }}</div>
+        <template v-else-if="certPreviewUrl">
+          <el-image v-if="certPreviewKind === 'image'" :src="certPreviewUrl" fit="contain" class="preview-img" />
+          <iframe v-else-if="certPreviewKind === 'pdf'" :src="certPreviewUrl" class="preview-pdf" title="证明材料预览" />
+          <div v-else class="preview-other">
+            该文件暂不支持页内预览，<a :href="certPreviewUrl" :download="certPreviewName || '证明材料'">点击下载查看</a>
+          </div>
+        </template>
+      </div>
+      <template #footer><el-button type="primary" @click="certPreviewVisible = false">关闭</el-button></template>
+    </el-dialog>
+
     <el-dialog v-model="dialogVisible" :title="editing ? '编辑家教信息' : '发布家教信息'" width="480px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
         <el-form-item label="科目" prop="subjectId">
@@ -167,6 +191,7 @@ import {
   submitCert,
   uploadCertFile,
   certStatusLabel,
+  getBlob,
   type TutorVO,
   type TutorCertVO,
   type SubjectEntity,
@@ -206,6 +231,46 @@ const certForm = reactive({
 const uploading = ref(false);
 const certSaving = ref(false);
 const showCertForm = ref(false);
+const certPreviewVisible = ref(false);
+const certPreviewLoading = ref(false);
+const certPreviewUrl = ref('');
+const certPreviewKind = ref<'image' | 'pdf' | 'other'>('other');
+const certPreviewError = ref('');
+const certPreviewName = ref('');
+
+function closeCertPreview() {
+  if (certPreviewUrl.value) {
+    URL.revokeObjectURL(certPreviewUrl.value);
+    certPreviewUrl.value = '';
+  }
+  certPreviewError.value = '';
+}
+
+async function openCertPreview(url: string) {
+  certPreviewVisible.value = true;
+  certPreviewLoading.value = true;
+  certPreviewError.value = '';
+  closeCertPreview();
+  try {
+    const blob = await getBlob(url);
+    const type = blob.type || '';
+    if (type.includes('pdf') || /\.pdf($|\?)/i.test(url)) {
+      certPreviewKind.value = 'pdf';
+      certPreviewUrl.value = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    } else if (type.startsWith('image/')) {
+      certPreviewKind.value = 'image';
+      certPreviewUrl.value = URL.createObjectURL(blob);
+    } else {
+      certPreviewKind.value = 'other';
+      certPreviewUrl.value = URL.createObjectURL(blob);
+    }
+    certPreviewName.value = url.split('/').pop()?.split('?')[0] || '证明材料';
+  } catch (e) {
+    certPreviewError.value = (e as Error).message || '证明材料加载失败';
+  } finally {
+    certPreviewLoading.value = false;
+  }
+}
 
 function certTypeLabel(type?: number | null): string {
   return certTypes.find((t) => t.value === type)?.label || '未填写';
@@ -429,4 +494,10 @@ async function submit() {
   color: #b88230;
   font-size: 13px;
 }
+.cert-link { padding: 0; }
+.cert-preview-box { min-height: 220px; display: flex; align-items: center; justify-content: center; }
+.preview-img { max-height: 65vh; width: 100%; }
+.preview-pdf { width: 100%; height: 65vh; border: none; }
+.preview-error { color: #f56c6c; font-size: 14px; }
+.preview-other { color: #606266; font-size: 14px; }
 </style>

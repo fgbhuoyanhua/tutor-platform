@@ -121,7 +121,7 @@
         <el-col :span="6">
           <el-card class="stat-card" shadow="hover">
             <div class="stat-num">{{ stats.orderCount ?? '-' }}</div>
-            <div class="stat-label">平台总订单（待处理 {{ stats.pendingOrderCount ?? 0 }}）</div>
+            <div class="stat-label">平台总订单（待确认 {{ stats.pendingOrderCount ?? 0 }}，超时待介入 {{ stats.pendingInterventionCount ?? 0 }}）</div>
           </el-card>
         </el-col>
         <el-col :span="6">

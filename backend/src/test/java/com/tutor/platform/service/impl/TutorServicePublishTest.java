@@ -130,4 +130,73 @@ class TutorServicePublishTest {
         assertEquals(403, e.getCode());
         assertEquals("无权操作该家教信息", e.getMessage());
     }
+
+    @Test
+    @DisplayName("发布白名单：前端伪造的状态/评分/认证/信用/处罚字段一律忽略")
+    void publishIgnoresSensitiveFields() {
+        TutorEntity t = valid();
+        t.setStatus(1);
+        t.setRating(new BigDecimal("5.00"));
+        t.setCreditScore(999);
+        t.setCertStatus(1);
+        t.setViolationCount(0);
+        t.setPenaltyOffline(0);
+        t.setPenaltyLevel(0);
+        when(tutorMapper.insert(any(TutorEntity.class))).thenReturn(1);
+
+        tutorService.publish(7L, t);
+
+        org.mockito.ArgumentCaptor<TutorEntity> captor = org.mockito.ArgumentCaptor.forClass(TutorEntity.class);
+        verify(tutorMapper).insert(captor.capture());
+        TutorEntity saved = captor.getValue();
+        assertEquals(7L, saved.getUserId());
+        assertEquals(0, saved.getStatus(), "新发布只能待审核");
+        assertEquals(0, saved.getCertStatus());
+        assertEquals(100, saved.getCreditScore(), "信用分由系统初始化为100");
+        assertEquals(0, saved.getViolationCount());
+        assertEquals(0, saved.getPenaltyLevel());
+    }
+
+    @Test
+    @DisplayName("编辑白名单：不写入信用分/认证状态/违规处罚字段，编辑后回到待审核且保留归属人")
+    void updateIgnoresSensitiveFields() {
+        TutorEntity old = valid();
+        old.setId(5L);
+        old.setUserId(7L);
+        old.setStatus(1);
+        old.setCreditScore(85);
+        old.setCertStatus(1);
+        old.setViolationCount(2);
+        old.setPenaltyLevel(1);
+        old.setPenaltyOffline(1);
+        old.setRating(new BigDecimal("4.50"));
+        when(tutorMapper.selectById(5L)).thenReturn(old);
+
+        TutorEntity req = valid();
+        req.setId(5L);
+        req.setUserId(999L);
+        req.setStatus(1);
+        req.setCreditScore(100);
+        req.setCertStatus(0);
+        req.setViolationCount(0);
+        req.setPenaltyLevel(0);
+        req.setPenaltyOffline(0);
+        req.setRating(new BigDecimal("5.00"));
+        req.setPrice(new BigDecimal("150.00"));
+
+        tutorService.update(7L, req);
+
+        org.mockito.ArgumentCaptor<TutorEntity> captor = org.mockito.ArgumentCaptor.forClass(TutorEntity.class);
+        verify(tutorMapper).updateById(captor.capture());
+        TutorEntity patch = captor.getValue();
+        assertEquals(7L, patch.getUserId());
+        assertEquals(new BigDecimal("150.00"), patch.getPrice(), "白名单内的可编辑字段正常更新");
+        assertEquals(0, patch.getStatus(), "编辑后至少回到待审核，不能自行恢复上架");
+        org.junit.jupiter.api.Assertions.assertNull(patch.getCreditScore(), "信用分不随编辑写入");
+        org.junit.jupiter.api.Assertions.assertNull(patch.getCertStatus(), "认证状态不随编辑写入");
+        org.junit.jupiter.api.Assertions.assertNull(patch.getViolationCount());
+        org.junit.jupiter.api.Assertions.assertNull(patch.getPenaltyLevel());
+        org.junit.jupiter.api.Assertions.assertNull(patch.getPenaltyOffline());
+        org.junit.jupiter.api.Assertions.assertNull(patch.getRating());
+    }
 }

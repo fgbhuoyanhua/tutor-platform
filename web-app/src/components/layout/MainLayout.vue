@@ -61,9 +61,10 @@
           <el-icon><List /></el-icon>
           <span>我的订单</span>
         </el-menu-item>
-        <el-menu-item index="/messages">
+        <el-menu-item index="/messages" class="menu-msg">
           <el-icon><ChatDotRound /></el-icon>
           <span>我的消息</span>
+          <el-badge v-if="privateUnread > 0" :value="privateUnread" class="menu-badge" />
         </el-menu-item>
         <el-menu-item v-if="!userStore.isAdmin" index="/announcements">
           <el-icon><Bell /></el-icon>
@@ -198,7 +199,29 @@
       <el-main class="main">
         <router-view />
       </el-main>
+      <el-footer class="site-footer">
+        <span>大学生家教服务预约平台 · © 2026 · 仅供学习与演示使用</span>
+        <span class="footer-links">
+          <el-button link type="primary" size="small" @click="policyVisible = true">隐私政策</el-button>
+          <el-button link type="primary" size="small" @click="agreementVisible = true">用户协议</el-button>
+        </span>
+      </el-footer>
     </el-container>
+
+    <el-dialog v-model="policyVisible" title="隐私政策" width="560px">
+      <div class="policy-text">
+        本平台仅用于毕业设计学习与演示，收集的账号、手机号、地区、预约订单、消息及认证材料仅用于家教预约流程的功能展示；
+        手机号在管理端列表脱敏展示，认证证明材料仅老师本人与审核管理员可查看，系统不会将信息用于任何商业用途。
+      </div>
+      <template #footer><el-button type="primary" @click="policyVisible = false">我知道了</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="agreementVisible" title="用户协议" width="560px">
+      <div class="policy-text">
+        使用本平台即表示同意：如实填写注册与认证信息、遵守预约时间与调课规则、不得发布违法违规或虚假信息；
+        平台仅提供线上预约与信息撮合，线下授课期间请双方注意人身与财产安全，违规账号将被限制接单或封禁。
+      </div>
+      <template #footer><el-button type="primary" @click="agreementVisible = false">我知道了</el-button></template>
+    </el-dialog>
 
     <!-- 个人资料弹窗 -->
     <el-dialog v-model="profileVisible" title="个人资料" width="420px">
@@ -303,7 +326,10 @@ const roleTagType = computed(() =>
 );
 
 const msgUnread = ref(0);
+const privateUnread = ref(0);
 const annUnread = ref(0);
+const policyVisible = ref(false);
+const agreementVisible = ref(false);
 const unread = computed(() => msgUnread.value + annUnread.value);
 const notices = ref<MessageEntity[]>([]);
 const bellAnnouncements = ref<AnnouncementEntity[]>([]);
@@ -328,7 +354,9 @@ const annDetail = ref<AnnouncementEntity | null>(null);
 async function refreshUnread() {
   try {
     const [c, a] = await Promise.all([unreadCounts(), announcementUnreadCount()]);
-    msgUnread.value = c.total || 0;
+    // 铃铛只统计系统通知（type 1/2/3）+ 公告；私信未读单独显示在“我的消息”菜单
+    msgUnread.value = c.noticeUnread || 0;
+    privateUnread.value = c.privateUnread || 0;
     annUnread.value = a || 0;
   } catch { /* 忽略轮询失败 */ }
 }
@@ -516,6 +544,29 @@ async function onAvatarPicked(e: Event) {
 .layout {
   height: 100%;
 }
+.menu-msg {
+  position: relative;
+}
+.menu-badge {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.site-footer {
+  height: auto;
+  padding: 10px 24px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #909399;
+  font-size: 12px;
+  background: transparent;
+}
+.footer-links { display: inline-flex; align-items: center; }
+.policy-text { line-height: 1.8; color: #606266; font-size: 14px; }
 .aside {
   background: linear-gradient(180deg, #1a1d2e 0%, #252a42 100%);
   box-shadow: 2px 0 12px rgba(0,0,0,0.1);

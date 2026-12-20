@@ -207,11 +207,12 @@ async function audit(row: AdminTutorAuditVO, pass: boolean, fromDialog = false) 
     if (pass) {
       await ElMessageBox.confirm('确认通过该家教信息并上架？', '通过审核', { type: 'warning' });
     } else {
-      const res = await ElMessageBox.prompt('请填写驳回理由（选填），老师会看到这条说明', '驳回家教信息', {
+      const res = await ElMessageBox.prompt('请填写驳回理由（必填），老师会看到这条说明', '驳回家教信息', {
         inputPlaceholder: '如：简介/价格信息不完整，请修改后重新提交',
         confirmButtonText: '确认驳回',
+        inputValidator: (v: string) => (v && v.trim().length > 0) || '驳回理由不能为空',
       });
-      reason = res.value?.trim() || undefined;
+      reason = res.value.trim();
     }
     await auditTutor(row.id, pass, reason);
     ElMessage.success('操作成功');

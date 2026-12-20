@@ -21,6 +21,9 @@ public interface OrderService {
 
     void reject(Long orderId, Long tutorId);
 
+    /** 老师拒绝预约（可附带拒绝原因，写入订单备注并随消息通知学生） */
+    void reject(Long orderId, Long tutorId, String reason);
+
     void cancel(Long orderId, Long studentId);
 
     void start(Long orderId, Long tutorId);
@@ -52,6 +55,9 @@ public interface OrderService {
     /** 老师"我的学生"聚合列表 */
     List<MyStudentVO> myStudents(Long tutorId);
 
+    /** 老师"我的学生"单人聚合统计（与列表同口径） */
+    MyStudentVO myStudentSummary(Long tutorId, Long studentId);
+
     /** 管理员：全量订单分页查询（可按状态筛选） */
     IPage<OrderVO> adminPage(Integer status, long page, long size);
 
@@ -70,4 +76,7 @@ public interface OrderService {
 
     /** 老师拒绝调课 */
     void rescheduleReject(Long orderId, Long tutorId);
+
+    /** 老师拒绝调课（可附带拒绝理由，落库 reschedule.reject_reason 并通知学生） */
+    void rescheduleReject(Long orderId, Long tutorId, String reason);
 }

@@ -62,6 +62,8 @@ public class OrderVO {
 
     /** 取消说明/理由 */
     private String cancelNote;
+    /** 老师拒绝预约的原因（status=5） */
+    private String rejectReason;
 
     /** 最新调课申请信息（无申请时均为 null） */
     private Long rescheduleId;

@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -181,6 +182,19 @@ class OrderServiceCreateTest {
         assertTrue(saved.getOrderNo().length() >= 14, "订单号应为时间戳+随机后缀");
 
         verify(messageService).send(eq(10L), eq(2L), any(Integer.class), anyString());
+    }
+
+    @Test
+    @DisplayName("并发防重：下单先锁学生行再锁家教行，同学生并发请求串行化后由冲突校验拦住第二单")
+    void createLocksStudentThenTutor() {
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, 1));
+        when(appointmentMapper.countConflict(anyLong(), any(), anyString())).thenReturn(0L);
+
+        orderService.create(10L, dto());
+
+        org.mockito.InOrder inOrder = inOrder(userMapper, tutorMapper);
+        inOrder.verify(userMapper).lockById(10L);
+        inOrder.verify(tutorMapper).lockById(1L);
     }
 
     @Test

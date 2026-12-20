@@ -6,28 +6,28 @@
         <view class="avatar"><text class="avatar-text">{{ initial() }}</text></view>
         <view class="head-info">
           <text class="name">{{ studentName == '' ? '学生' : studentName }}</text>
-          <text class="sub">共 {{ totalCount }} 次预约</text>
+          <text class="sub">全部订单记录 {{ totalCount }} 条</text>
         </view>
         <button class="msg-btn" @click="goChat">发消息</button>
       </view>
       <view class="stats">
         <view class="stat">
-          <text class="num">{{ totalCount }}</text>
+          <text class="num">{{ statOrderCount }}</text>
           <text class="label">总预约</text>
         </view>
         <view class="stat">
-          <text class="num">{{ finishedCount() }}</text>
+          <text class="num">{{ statFinishedCount }}</text>
           <text class="label">已完成</text>
         </view>
         <view class="stat">
-          <text class="num">{{ waitingCount() }}</text>
+          <text class="num">{{ statWaitingCount }}</text>
           <text class="label">待上</text>
         </view>
       </view>
-      <text class="last-line">最近上课日期：{{ lastDate() == '' ? '—' : lastDate() }}</text>
+      <text class="last-line">最近上课日期：{{ statLastDate == '' ? '—' : statLastDate }}</text>
     </view>
 
-    <text class="section-title">与该学生的订单（{{ totalCount }}）</text>
+    <text class="section-title">与该学生的全部订单记录（{{ totalCount }}）</text>
     <text v-if="!loading && list.length == 0" class="empty">暂无订单记录</text>
 
     <view v-for="(o: UTSJSONObject, i: number) in list" :key="i" class="card order-card">
@@ -80,7 +80,7 @@
 </template>
 
 <script lang="uts">
-import { getStudentOrders, getReport } from '../../api/tutor'
+import { getStudentOrders, getReport, getMyStudentSummary } from '../../api/tutor'
 import { orderStatusLabel } from '../../constants'
 
 export default {
@@ -90,6 +90,10 @@ export default {
       studentName: '',
       list: [] as UTSJSONObject[],
       totalCount: 0,
+      statOrderCount: 0,
+      statFinishedCount: 0,
+      statWaitingCount: 0,
+      statLastDate: '',
       page: 1,
       size: 20,
       loading: false,
@@ -184,7 +188,23 @@ export default {
       this.list = [] as UTSJSONObject[]
       this.totalCount = 0
       this.hasMore = true
+      this.loadSummary()
       this.load(false)
+    },
+    async loadSummary() {
+      try {
+        const res = await getMyStudentSummary(this.studentId)
+        const oc = res['orderCount']
+        const fc = res['finishedCount']
+        const wc = res['waitingCount']
+        this.statOrderCount = oc == null ? 0 : (oc as number)
+        this.statFinishedCount = fc == null ? 0 : (fc as number)
+        this.statWaitingCount = wc == null ? 0 : (wc as number)
+        const ld = res['lastDate']
+        this.statLastDate = ld == null ? '' : ('' + ld)
+      } catch (e: any) {
+        // 统计加载失败不影响订单列表，保留上次统计值
+      }
     },
     async load(append: boolean) {
       if (append) {
@@ -241,8 +261,10 @@ export default {
         } else {
           this.reportMissing = true
         }
-      } catch (e) {
-        this.reportMissing = true
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '报告加载失败'
+        this.closeReport()
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       } finally {
         this.reportLoading = false
       }

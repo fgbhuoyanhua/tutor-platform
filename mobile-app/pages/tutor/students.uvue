@@ -50,6 +50,8 @@ export default {
       return (n as string).substring(0, 1)
     },
     pendingCount(s: UTSJSONObject): number {
+      // 优先使用后端聚合的待上口径（status 1/2），避免用总预约-已完成把待确认/取消混进来
+      if (s['waitingCount'] != null) return s['waitingCount'] as number
       const total = s['orderCount'] != null ? (s['orderCount'] as number) : 0
       const fin = s['finishedCount'] != null ? (s['finishedCount'] as number) : 0
       return total - fin

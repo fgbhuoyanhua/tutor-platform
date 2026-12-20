@@ -88,6 +88,13 @@ public class TutorController {
         return ApiResponse.ok(orderService.myStudents(UserContext.getUid()));
     }
 
+    @Operation(summary = "我的学生：单人聚合统计（总预约/已完成/待上/最近上课，与列表同口径）")
+    @GetMapping("/my-students/{studentId}")
+    @RequireRole({UserContext.ROLE_TUTOR})
+    public ApiResponse<MyStudentVO> myStudentSummary(@PathVariable Long studentId) {
+        return ApiResponse.ok(orderService.myStudentSummary(UserContext.getUid(), studentId));
+    }
+
     @Operation(summary = "智能推荐老师（按科目+价格+评分）")
     @GetMapping("/recommend")
     public ApiResponse<java.util.List<TutorVO>> recommend(@RequestParam(required = false) Long subjectId,

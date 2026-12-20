@@ -26,8 +26,8 @@ export function confirmOrder(id: number): Promise<void> {
 }
 
 /** 老师拒绝预约 */
-export function rejectOrder(id: number): Promise<void> {
-  return put<void>(`/appointments/${id}/reject`);
+export function rejectOrder(id: number, reason?: string): Promise<void> {
+  return put<void>(`/appointments/${id}/reject`, undefined, reason ? { reason } : undefined);
 }
 
 /** 学生取消预约（仅待确认） */
@@ -56,6 +56,6 @@ export function rescheduleAccept(id: number): Promise<void> {
 }
 
 /** 老师拒绝调课 */
-export function rescheduleReject(id: number): Promise<void> {
-  return put<void>(`/appointments/${id}/reschedule/reject`);
+export function rescheduleReject(id: number, reason?: string): Promise<void> {
+  return put<void>(`/appointments/${id}/reschedule/reject`, undefined, reason ? { reason } : undefined);
 }

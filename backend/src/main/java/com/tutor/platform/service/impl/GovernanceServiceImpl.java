@@ -101,6 +101,19 @@ public class GovernanceServiceImpl implements GovernanceService {
                 .apply("DATE_FORMAT(appoint_date, '%Y-%m') = {0}", m)
                 .orderByAsc(AppointmentEntity::getAppointDate)
                 .orderByAsc(AppointmentEntity::getTimeSlot));
+        // 按订单 id / 订单号去重，避免同一订单重复计入课时与金额
+        Map<Long, AppointmentEntity> uniqueOrders = new java.util.LinkedHashMap<>();
+        for (AppointmentEntity o : orders) {
+            if (o == null) continue;
+            if (o.getId() != null) {
+                uniqueOrders.putIfAbsent(o.getId(), o);
+            } else if (o.getOrderNo() != null) {
+                boolean exists = uniqueOrders.values().stream()
+                        .anyMatch(x -> o.getOrderNo().equals(x.getOrderNo()));
+                if (!exists) uniqueOrders.put(-1L - uniqueOrders.size(), o);
+            }
+        }
+        orders = new ArrayList<>(uniqueOrders.values());
         List<BillItemVO> items = new ArrayList<>();
         Map<Long, UserEntity> userMap = BatchLoader.load(
                 orders.stream()

@@ -29,7 +29,7 @@
     </el-card>
 
     <el-row :gutter="16" v-loading="loading">
-      <el-col v-for="t in list" :key="t.id" :span="8" class="tutor-col">
+      <el-col v-for="t in list" :key="t.id" :xs="24" :sm="12" :md="8" :span="8" class="tutor-col">
         <el-card shadow="hover" class="tutor-card">
           <el-icon class="fav-icon" :class="{ fav: favIds.has(t.id) }" @click.stop="toggleFav(t)">
             <StarFilled />
@@ -60,15 +60,17 @@
             <span class="price">{{ formatPrice(t.price) }}<em>/小时</em></span>
             <span class="rating">★ {{ t.rating }}</span>
           </div>
-          <el-button v-if="!isBookable(t)" type="info" size="small" class="order-btn" disabled>
-            {{ t.restricted ? '限制接单中' : '暂不可预约' }}
-          </el-button>
-          <el-button v-else type="primary" size="small" class="order-btn" @click="openOrder(t)">
-            预约 TA
-          </el-button>
-          <el-button link type="warning" size="small" class="wait-btn" @click="openWaitlist(t)">
-            时段已满？加入候补
-          </el-button>
+          <div class="card-actions">
+            <el-button link type="warning" size="small" @click="openWaitlist(t)">
+              时段已满？加入候补
+            </el-button>
+            <el-button v-if="!isBookable(t)" type="info" size="small" disabled>
+              {{ t.restricted ? '限制接单中' : '暂不可预约' }}
+            </el-button>
+            <el-button v-else type="primary" size="small" @click="openOrder(t)">
+              预约 TA
+            </el-button>
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -84,7 +86,7 @@
       @current-change="load"
     />
 
-    <el-dialog v-model="recommendVisible" title="智能推荐老师（加权排序）" width="620px">
+    <el-dialog v-model="recommendVisible" title="智能推荐老师（加权排序）" width="620px" class="scroll-dialog">
       <div class="weights">
         排序公式：
         <el-tag size="small">认证 {{ pct(weights?.cert) }}</el-tag>
@@ -141,7 +143,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="rankingVisible" title="热门家教榜" width="640px">
+    <el-dialog v-model="rankingVisible" title="热门家教榜" width="640px" class="scroll-dialog">
       <el-radio-group v-model="rankingSort" size="small" style="margin-bottom:12px" @change="loadRanking">
         <el-radio-button label="score">综合评分</el-radio-button>
         <el-radio-button label="orders">完成订单数</el-radio-button>
@@ -261,7 +263,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { StarFilled } from '@element-plus/icons-vue';
 import {
@@ -294,6 +296,7 @@ import { useUserStore } from '@/stores/user';
 
 const userStore = useUserStore();
 const router = useRouter();
+const route = useRoute();
 const loading = ref(false);
 const list = ref<TutorVO[]>([]);
 const total = ref(0);
@@ -482,7 +485,7 @@ function fromDetailOrder() {
 function goChat() {
   if (!detailTutor.value) return;
   detailVisible.value = false;
-  router.push({ path: '/messages', query: { uid: detailTutor.value.userId, name: detailTutor.value.tutorName } });
+  router.push({ path: '/messages', query: { uid: detailTutor.value.userId, name: detailTutor.value.tutorName, from: 'tutors' } });
 }
 
 /** 仅允许今天起 30 天内（与后端 BookingRules 一致） */
@@ -502,6 +505,16 @@ onMounted(async () => {
     /* 科目接口失败不阻断列表 */
   }
   await Promise.all([load(1), loadFavIds()]);
+  // 候补“去下单”带 tutorId/date/slot 定位到对应老师与时段
+  const qTutorId = Number(route.query.tutorId);
+  if (qTutorId && !Number.isNaN(qTutorId)) {
+    try {
+      const t = await getTutor(qTutorId);
+      openOrder(t);
+      if (route.query.date) orderForm.appointDate = String(route.query.date);
+      if (route.query.slot) orderForm.timeSlot = String(route.query.slot);
+    } catch { /* 老师可能已下架，忽略定位 */ }
+  }
 });
 
 async function load(page: number) {
@@ -632,11 +645,32 @@ async function submitOrder() {
   margin-bottom: 20px;
 }
 .tutor-card {
-  height: 245px;
   position: relative;
   border-radius: var(--radius);
   transition: all 0.3s ease;
   border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+}
+.tutor-card :deep(.el-card__body) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #ebeef5;
+}
+.detail-wrap {
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  padding-right: 4px;
 }
 .tutor-card:hover {
   transform: translateY(-4px);
@@ -661,9 +695,13 @@ async function submitOrder() {
 }
 .tutor-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
+.tutor-head :deep(.el-avatar) {
+  flex-shrink: 0;
+}
+.tutor-meta { min-width: 0; flex: 1; }
 .tutor-name {
   font-size: 17px;
   font-weight: 700;
@@ -722,6 +760,9 @@ async function submitOrder() {
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 .ev-item {
   border-bottom: 1px solid #f0f0f0;
@@ -768,12 +809,6 @@ async function submitOrder() {
 .detail-actions .el-button {
   flex: 1;
 }
-.tutor-subject {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
 .school {
   margin-top: 2px;
   font-size: 12px;
@@ -783,17 +818,25 @@ async function submitOrder() {
   color: var(--text-muted);
   font-size: 12px;
 }
+.tutor-subject {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
 .introduce {
   color: var(--text-secondary);
   font-size: 13px;
-  height: 40px;
   line-height: 20px;
+  margin: 8px 0;
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
 .tutor-foot {
+  margin-top: auto;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -813,17 +856,17 @@ async function submitOrder() {
   color: var(--warning);
   font-weight: 600;
 }
-.order-btn {
-  position: absolute;
-  right: 16px;
-  bottom: 14px;
-  border-radius: 20px;
+.order-btn { border-radius: 20px; }
+.wait-btn { font-size: 12px; }
+:global(.scroll-dialog .el-dialog__body) {
+  max-height: 60vh;
+  overflow-y: auto;
 }
-.wait-btn {
-  position: absolute;
-  left: 16px;
-  bottom: 15px;
-  font-size: 12px;
+:global(.scroll-dialog .el-dialog) {
+  max-width: calc(100vw - 32px);
+}
+@media (max-width: 800px) {
+  .tutor-col { width: 100% !important; max-width: 100%; flex: 0 0 100%; }
 }
 .pager {
   margin-top: 8px;

@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tutor.platform.common.ApiResponse;
 import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.config.PenaltyProperties;
+import com.tutor.platform.config.OrderTimeoutProperties;
 import com.tutor.platform.common.MaskUtil;
 import com.tutor.platform.common.PageParam;
 import com.tutor.platform.common.PageResult;
@@ -69,6 +70,7 @@ public class AdminController {
     private final TutorViolationMapper tutorViolationMapper;
     private final ComplaintMapper complaintMapper;
     private final PenaltyProperties penaltyProperties;
+    private final OrderTimeoutProperties orderTimeoutProperties;
     private final UserStatusCache userStatusCache;
     private final CacheEvictor cacheEvictor;
 
@@ -334,8 +336,9 @@ public class AdminController {
     @PutMapping("/users/{id}/status")
     @RequireRole({UserContext.ROLE_ADMIN})
     @AdminLog(action = "用户状态变更", targetType = "user", target = "#id",
-            detail = "#status == 1 ? '启用用户' : '禁用用户'")
-    public ApiResponse<Void> changeUserStatus(@PathVariable Long id, @RequestParam Integer status) {
+            detail = "(#status == 1 ? '启用用户' : '禁用用户') + (#reason != null && #reason.length() > 0 ? '，原因：' + #reason : '')")
+    public ApiResponse<Void> changeUserStatus(@PathVariable Long id, @RequestParam Integer status,
+                                              @RequestParam(required = false) String reason) {
         if (status == null || (status != 0 && status != 1)) {
             throw new com.tutor.platform.common.BizException(400, "用户状态只能为 0 或 1");
         }
@@ -364,8 +367,10 @@ public class AdminController {
     @Operation(summary = "用户管理：解冻/解封（恢复账号并恢复因处罚强制的下架）")
     @PutMapping("/users/{id}/unfreeze")
     @RequireRole({UserContext.ROLE_ADMIN})
-    @AdminLog(action = "解冻/解封用户", targetType = "user", target = "#id", detail = "'解除冻结/封禁并恢复可接单'")
-    public ApiResponse<Void> unfreezeUser(@PathVariable Long id) {
+    @AdminLog(action = "解冻/解封用户", targetType = "user", target = "#id",
+            detail = "'解除冻结/封禁并恢复可接单' + (#reason != null && #reason.length() > 0 ? '，原因：' + #reason : '')")
+    public ApiResponse<Void> unfreezeUser(@PathVariable Long id,
+                                          @RequestParam(required = false) String reason) {
         userMapper.updateStatusAndFreeze(id, 1, null);
         int relisted = tutorMapper.restoreAfterPenalty(id);
         if (relisted > 0) {
@@ -379,10 +384,21 @@ public class AdminController {
     @Operation(summary = "用户管理：解除老师限制接单")
     @PutMapping("/users/{id}/restriction/clear")
     @RequireRole({UserContext.ROLE_ADMIN})
-    @AdminLog(action = "解除接单限制", targetType = "user", target = "#id", detail = "'清空限制截止时间'")
-    public ApiResponse<Void> clearRestriction(@PathVariable Long id) {
+    @AdminLog(action = "解除接单限制", targetType = "user", target = "#id",
+            detail = "'清空限制截止时间与处罚下架标记' + (#reason != null && #reason.length() > 0 ? '，原因：' + #reason : '')")
+    public ApiResponse<Void> clearRestriction(@PathVariable Long id,
+                                              @RequestParam(required = false) String reason) {
+        UserEntity user = userMapper.selectById(id);
+        boolean active = user != null && user.getStatus() != null && user.getStatus() == 1
+                && user.getFreezeUntil() == null;
+        // 仅当账号正常（未禁用/冻结/封禁）才恢复因处罚强制下架的家教信息；主动下架的保持下架
+        if (active) {
+            tutorMapper.restoreAfterPenalty(id);
+        }
         tutorMapper.clearRestriction(id);
         cacheEvictor.evictTutorList();
+        cacheEvictor.evictDashboard(id);
+        userStatusCache.evict(id);
         return ApiResponse.ok();
     }
 
@@ -390,8 +406,9 @@ public class AdminController {
     @PutMapping("/users/{userId}/reset-password")
     @RequireRole({UserContext.ROLE_ADMIN})
     @AdminLog(action = "重置密码", targetType = "user", target = "#userId",
-            detail = "'管理员重置为临时密码'")
-    public ApiResponse<String> resetUserPassword(@PathVariable Long userId) {
+            detail = "'管理员重置为临时密码' + (#reason != null && #reason.length() > 0 ? '，原因：' + #reason : '')")
+    public ApiResponse<String> resetUserPassword(@PathVariable Long userId,
+                                                 @RequestParam(required = false) String reason) {
         return ApiResponse.ok(userService.resetPasswordByAdmin(userId, UserContext.getUid()));
     }
 
@@ -440,8 +457,8 @@ public class AdminController {
         LocalDateTime todayStart = LocalDate.now().atStartOfDay();
         long todayNewUsers = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>()
                 .ge(UserEntity::getCreateTime, todayStart));
-        long onlineTutorCount = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>()
-                .eq(UserEntity::getRole, 2).eq(UserEntity::getStatus, 1));
+        long onlineTutorCount = tutorMapper.selectCount(new LambdaQueryWrapper<TutorEntity>()
+                .eq(TutorEntity::getStatus, 1));
         long pendingTutorCount = tutorMapper.selectCount(new LambdaQueryWrapper<TutorEntity>()
                 .eq(TutorEntity::getStatus, 0));
         long totalTutorRows = tutorMapper.selectCount(null);
@@ -449,6 +466,8 @@ public class AdminController {
         long orderCount = allOrders.size();
         long finishedOrderCount = 0;
         long pendingOrderCount = 0;
+        long pendingInterventionCount = 0;
+        LocalDateTime t3Deadline = LocalDateTime.now().minus(orderTimeoutProperties.getT3());
         long cancelledOrderCount = 0;
         BigDecimal totalIncome = BigDecimal.ZERO;
         long[] statusCounts = new long[6];
@@ -459,7 +478,12 @@ public class AdminController {
                 finishedOrderCount++;
                 if (o.getTotalPrice() != null) totalIncome = totalIncome.add(o.getTotalPrice());
             }
-            if (st == 0) pendingOrderCount++;
+            if (st == 0) {
+                pendingOrderCount++;
+                if (o.getCreateTime() != null && !o.getCreateTime().isAfter(t3Deadline)) {
+                    pendingInterventionCount++;
+                }
+            }
             if (st == 4 || st == 5) cancelledOrderCount++;
         }
         List<Map<String, Object>> statusDist = new ArrayList<>();
@@ -509,6 +533,7 @@ public class AdminController {
         m.put("orderCount", orderCount);
         m.put("finishedOrderCount", finishedOrderCount);
         m.put("pendingOrderCount", pendingOrderCount);
+        m.put("pendingInterventionCount", pendingInterventionCount);
         m.put("cancelledOrderCount", cancelledOrderCount);
         m.put("totalIncome", totalIncome);
         m.put("statusDistribution", statusDist);

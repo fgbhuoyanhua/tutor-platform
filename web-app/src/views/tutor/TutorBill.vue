@@ -111,7 +111,18 @@ onMounted(load);
 async function load() {
   loading.value = true;
   try {
-    bill.value = await getTutorBill(month.value);
+    const res = await getTutorBill(month.value);
+    if (res) {
+      // 按订单 id / 订单号去重，避免同一订单重复展示
+      const seen = new Set<string>();
+      res.items = (res.items || []).filter((it) => {
+        const key = it.orderId ? `id:${it.orderId}` : `no:${it.orderNo}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+    bill.value = res;
   } catch (e) {
     ElMessage.error((e as Error).message);
   } finally {

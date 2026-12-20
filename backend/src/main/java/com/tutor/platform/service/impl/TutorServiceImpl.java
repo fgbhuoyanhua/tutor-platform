@@ -78,17 +78,26 @@ public class TutorServiceImpl implements TutorService {
             cacheEvictor.evictTutorList();
             return old.getId();
         }
-        tutor.setId(null);
-        tutor.setUserId(userId);
-        if (tutor.getRating() == null) {
-            tutor.setRating(new BigDecimal("5.00"));
-        }
-        tutor.setCity(city);
-        tutor.setStatus(0); // 待审核
-        tutor.setCreateTime(LocalDateTime.now());
-        tutorMapper.insert(tutor);
+        // 白名单构造新实体：忽略请求体中的 userId/status/creditScore/certStatus/violationCount/
+// restrictUntil/penalty* 等敏感字段，防止越权写入
+        TutorEntity clean = new TutorEntity();
+        clean.setUserId(userId);
+        clean.setSubjectId(tutor.getSubjectId());
+        clean.setGrade(tutor.getGrade());
+        clean.setPrice(tutor.getPrice());
+        clean.setIntroduce(tutor.getIntroduce());
+        clean.setCity(city);
+        clean.setRating(new BigDecimal("5.00"));
+        clean.setCreditScore(100);
+        clean.setViolationCount(0);
+        clean.setPenaltyOffline(0);
+        clean.setPenaltyLevel(0);
+        clean.setCertStatus(0);
+        clean.setStatus(0); // 待审核
+        clean.setCreateTime(LocalDateTime.now());
+        tutorMapper.insert(clean);
         cacheEvictor.evictTutorList();
-        return tutor.getId();
+        return clean.getId();
     }
 
     @Override
@@ -98,13 +107,17 @@ public class TutorServiceImpl implements TutorService {
             throw new BizException(403, "无权操作该家教信息");
         }
         validateTutor(tutor);
-        if (tutor.getCity() != null) {
-            tutor.setCity(tutor.getCity().trim());
-        }
-        tutor.setUserId(userId);
-        // 编辑后重新进入待审核
-        tutor.setStatus(0);
-        tutorMapper.updateById(tutor);
+        // 只更新可编辑字段白名单，绝不覆盖信用分/认证/违规处罚/归属等敏感列
+        TutorEntity patch = new TutorEntity();
+        patch.setId(old.getId());
+        patch.setUserId(old.getUserId());
+        patch.setSubjectId(tutor.getSubjectId());
+        patch.setGrade(tutor.getGrade());
+        patch.setPrice(tutor.getPrice());
+        patch.setIntroduce(tutor.getIntroduce());
+        patch.setCity(tutor.getCity() != null ? tutor.getCity().trim() : old.getCity());
+        patch.setStatus(0); // 编辑后重新进入待审核
+        tutorMapper.updateById(patch);
         // 资料变更（资费、科目、简介）会影响列表展示与筛选结果
         cacheEvictor.evictTutorList();
     }

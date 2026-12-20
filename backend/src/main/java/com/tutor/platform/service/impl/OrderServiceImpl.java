@@ -82,6 +82,8 @@ public class OrderServiceImpl implements OrderService {
         }
         LocalDate appointDate = BookingRules.requireValidDate(dto.getAppointDate());
         String timeSlot = BookingRules.requireValidSlot(dto.getTimeSlot());
+        // 先锁学生行：同一学生并发提交不同老师/同时段订单时在事务内依次校验，堵住学生课表双订缺口
+        userMapper.lockById(studentId);
         // 行锁按老师串行化：同一老师同一时段并发下单在事务内依次完成冲突校验
         if (dto.getTutorId() != null) {
             tutorMapper.lockById(dto.getTutorId());
@@ -175,7 +177,13 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public void reject(Long orderId, Long tutorId) {
-        transition(orderId, tutorId, OrderDomain.OP_TUTOR, "reject", OrderDomain.REJECTED);
+        reject(orderId, tutorId, null);
+    }
+
+    @Override
+    @Transactional
+    public void reject(Long orderId, Long tutorId, String reason) {
+        transition(orderId, tutorId, OrderDomain.OP_TUTOR, "reject", OrderDomain.REJECTED, reason);
     }
 
     @Override
@@ -253,6 +261,11 @@ public class OrderServiceImpl implements OrderService {
      * OrderDomain.next 状态机 → updateStatusIf 条件更新。先归属后状态，避免错误文案泄露订单状态。
      */
     void transition(Long orderId, Long operatorId, int operatorType, String action, int expectStatus) {
+        transition(orderId, operatorId, operatorType, action, expectStatus, null);
+    }
+
+    void transition(Long orderId, Long operatorId, int operatorType, String action, int expectStatus,
+                    String reason) {
         AppointmentEntity order = requireOwnedOrder(orderId, operatorId, operatorType);
         // 状态机校验：非法流转直接抛异常
         OrderDomain.next(order.getStatus(), operatorType, action);
@@ -263,6 +276,13 @@ public class OrderServiceImpl implements OrderService {
         // 学生取消：补写取消来源，前端据此显示「学生取消」而不是只显示「已取消」
         if ("cancel".equals(action)) {
             appointmentMapper.updateCancelReasonIfNull(orderId, OrderDomain.CANCEL_STUDENT);
+        }
+        String rejectReason = reason == null ? null : reason.trim();
+        if ("reject".equals(action) && rejectReason != null && !rejectReason.isEmpty()) {
+            if (rejectReason.length() > 300) {
+                rejectReason = rejectReason.substring(0, 300);
+            }
+            appointmentMapper.updateRejectNote(orderId, rejectReason);
         }
         // 状态流转后站内消息通知对端（fromId=操作者，toId=接收者）
         String orderNo = order.getOrderNo();
@@ -275,7 +295,9 @@ public class OrderServiceImpl implements OrderService {
                             "老师已开始授课，订单号：" + orderNo + "，请按时参加");
             case "reject" ->
                     messageService.send(operatorId, order.getStudentId(), 2,
-                            "很抱歉，您的预约被老师拒绝，订单号：" + orderNo);
+                            "很抱歉，您的预约被老师拒绝，订单号：" + orderNo
+                                    + (rejectReason != null && !rejectReason.isEmpty()
+                                    ? "，拒绝原因：" + rejectReason : ""));
             case "cancel" ->
                     messageService.send(operatorId, order.getTutorId(), 2,
                             "学生取消了预约，订单号：" + orderNo);
@@ -588,16 +610,39 @@ public class OrderServiceImpl implements OrderService {
             UserEntity stu = userMap.get(studentId);
             long orderCount = row.get("order_count") == null ? 0 : ((Number) row.get("order_count")).longValue();
             long finished = row.get("finished_count") == null ? 0 : ((Number) row.get("finished_count")).longValue();
+            long waiting = row.get("waiting_count") == null ? 0 : ((Number) row.get("waiting_count")).longValue();
             Object lastDate = row.get("last_date");
             result.add(MyStudentVO.builder()
                     .studentId(studentId)
                     .studentName(stu == null ? "未知" : stu.getRealName())
                     .orderCount(orderCount)
                     .finishedCount(finished)
+                    .waitingCount(waiting)
                     .lastDate(lastDate == null ? null : lastDate.toString())
                     .build());
         }
         return result;
+    }
+
+    @Override
+    public MyStudentVO myStudentSummary(Long tutorId, Long studentId) {
+        if (studentId == null) {
+            throw new BizException(400, "学生ID不能为空");
+        }
+        Map<String, Object> row = appointmentMapper.myStudentSummary(tutorId, studentId);
+        UserEntity stu = userMapper.selectById(studentId);
+        long orderCount = row == null || row.get("order_count") == null ? 0 : ((Number) row.get("order_count")).longValue();
+        long finished = row == null || row.get("finished_count") == null ? 0 : ((Number) row.get("finished_count")).longValue();
+        long waiting = row == null || row.get("waiting_count") == null ? 0 : ((Number) row.get("waiting_count")).longValue();
+        Object lastDate = row == null ? null : row.get("last_date");
+        return MyStudentVO.builder()
+                .studentId(studentId)
+                .studentName(stu == null ? "未知" : stu.getRealName())
+                .orderCount(orderCount)
+                .finishedCount(finished)
+                .waitingCount(waiting)
+                .lastDate(lastDate == null ? null : lastDate.toString())
+                .build();
     }
 
     private IPage<OrderVO> convertPage(IPage<AppointmentEntity> p) {
@@ -670,6 +715,7 @@ public class OrderServiceImpl implements OrderService {
                 .cancelReason(o.getCancelReason())
                 .cancelReasonLabel(OrderDomain.cancelReasonText(o.getCancelReason()))
                 .cancelNote(o.getCancelNote())
+                .rejectReason(o.getStatus() != null && o.getStatus() == 5 ? o.getCancelNote() : null)
                 .rescheduleId(r == null ? null : r.getId())
                 .rescheduleStatus(r == null ? null : r.getStatus())
                 .rescheduleStatusLabel(r == null ? null : rescheduleStatusLabel(r.getStatus()))
@@ -696,6 +742,8 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public void rescheduleRequest(Long orderId, Long studentId, String newDate, String newSlot) {
+        // 先锁订单行，并发重复提交调课申请时串行化「已有待处理」校验
+        appointmentMapper.lockById(orderId);
         AppointmentEntity order = appointmentMapper.selectById(orderId);
         if (order == null || !order.getStudentId().equals(studentId)) {
             throw new BizException("订单不存在或无权操作");
@@ -762,6 +810,8 @@ public class OrderServiceImpl implements OrderService {
         }
         LocalDate newDate = BookingRules.requireValidDate(r.getNewDate());
         String newSlot = BookingRules.requireValidSlot(r.getNewSlot());
+        // 锁学生行，避免调课同意与另一笔并发下单/调课把同一学生排进同一时段
+        userMapper.lockById(order.getStudentId());
         // 老师新时段冲突校验（排除当前订单本身）
         if (appointmentMapper.countConflict(tutorId, newDate, newSlot) > 0) {
             throw new BizException("新时段已被其他预约占用，请与学生协商其他时间");
@@ -791,6 +841,12 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public void rescheduleReject(Long orderId, Long tutorId) {
+        rescheduleReject(orderId, tutorId, null);
+    }
+
+    @Override
+    @Transactional
+    public void rescheduleReject(Long orderId, Long tutorId, String reason) {
         appointmentMapper.lockById(orderId);
         AppointmentEntity order = appointmentMapper.selectById(orderId);
         if (order == null || !order.getTutorId().equals(tutorId)) {
@@ -804,16 +860,25 @@ public class OrderServiceImpl implements OrderService {
         if (r == null) {
             throw new BizException("没有待处理的调课申请");
         }
+        String rejectReason = reason == null ? null : reason.trim();
+        if (rejectReason != null && rejectReason.isEmpty()) {
+            rejectReason = null;
+        }
+        if (rejectReason != null && rejectReason.length() > 300) {
+            rejectReason = rejectReason.substring(0, 300);
+        }
         LocalDateTime rejectAt = LocalDateTime.now();
-        if (rescheduleMapper.handleIfPending(r.getId(), 2, rejectAt, null) != 1) {
+        if (rescheduleMapper.handleIfPending(r.getId(), 2, rejectAt, rejectReason) != 1) {
             throw new BizException(409, "调课申请已处理，请刷新后重试");
         }
         r.setStatus(2);
         r.setHandleTime(rejectAt);
+        r.setRejectReason(rejectReason);
         rescheduleMapper.updateById(r);
         messageService.send(tutorId, order.getStudentId(), 2,
                 "很抱歉，您的调课申请被老师拒绝，仍按原时间上课："
-                        + order.getAppointDate() + " " + order.getTimeSlot());
+                        + order.getAppointDate() + " " + order.getTimeSlot()
+                        + (rejectReason != null ? "，拒绝原因：" + rejectReason : ""));
     }
 
     private String genOrderNo() {

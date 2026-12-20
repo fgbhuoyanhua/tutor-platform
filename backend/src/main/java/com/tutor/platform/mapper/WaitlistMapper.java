@@ -59,6 +59,15 @@ public interface WaitlistMapper extends BaseMapper<WaitlistEntity> {
             "AND status IN (0, 1)")
     int cancelOwn(@Param("id") Long id, @Param("studentId") Long studentId);
 
+    /** 学生下单后：同老师同时段其他已被通知的候补失效(4)，避免“去下单”必然失败 */
+    @Update("UPDATE slot_waitlist SET status = 4 WHERE tutor_id = #{tutorId} " +
+            "AND appoint_date = #{date} AND time_slot = #{timeSlot} AND status = 1 " +
+            "AND student_id <> #{studentId}")
+    int supersedeOtherNotified(@Param("studentId") Long studentId,
+                               @Param("tutorId") Long tutorId,
+                               @Param("date") LocalDate date,
+                               @Param("timeSlot") String timeSlot);
+
     /** 学生成功下单后，把该学生该时段的等待/已通知候补标记为已转化(2) */
     @Update("UPDATE slot_waitlist SET status = 2 WHERE student_id = #{studentId} AND tutor_id = #{tutorId} " +
             "AND appoint_date = #{date} AND time_slot = #{timeSlot} AND status IN (0, 1)")

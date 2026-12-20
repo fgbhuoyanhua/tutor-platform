@@ -66,8 +66,9 @@ public class OrderController {
     @Operation(summary = "老师拒绝预约")
     @PutMapping("/{id}/reject")
     @RequireRole({UserContext.ROLE_TUTOR})
-    public ApiResponse<Void> reject(@PathVariable Long id) {
-        orderService.reject(id, UserContext.getUid());
+    public ApiResponse<Void> reject(@PathVariable Long id,
+                                   @RequestParam(required = false) String reason) {
+        orderService.reject(id, UserContext.getUid(), reason);
         return ApiResponse.ok();
     }
 
@@ -114,8 +115,9 @@ public class OrderController {
     @Operation(summary = "老师拒绝调课")
     @PutMapping("/{id}/reschedule/reject")
     @RequireRole({UserContext.ROLE_TUTOR})
-    public ApiResponse<Void> rescheduleReject(@PathVariable Long id) {
-        orderService.rescheduleReject(id, UserContext.getUid());
+    public ApiResponse<Void> rescheduleReject(@PathVariable Long id,
+                                              @RequestParam(required = false) String reason) {
+        orderService.rescheduleReject(id, UserContext.getUid(), reason);
         return ApiResponse.ok();
     }
 }

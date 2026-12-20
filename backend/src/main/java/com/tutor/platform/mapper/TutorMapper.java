@@ -45,9 +45,9 @@ public interface TutorMapper extends BaseMapper<TutorEntity> {
             "WHERE user_id = #{userId} AND status = 2 AND penalty_offline = 1")
     int restoreAfterPenalty(@Param("userId") Long userId);
 
-    /** 管理员解除老师接单限制（清空限制截止时间与当月处罚档位记忆） */
-    @Update("UPDATE tutor SET restrict_until = NULL, penalty_period = NULL, penalty_level = 0 " +
-            "WHERE user_id = #{userId}")
+    /** 管理员解除老师接单限制（清空限制截止时间、当月处罚档位记忆与处罚下架标记） */
+    @Update("UPDATE tutor SET restrict_until = NULL, penalty_period = NULL, penalty_level = 0, " +
+            "penalty_offline = 0 WHERE user_id = #{userId}")
     int clearRestriction(@Param("userId") Long userId);
 
     /**

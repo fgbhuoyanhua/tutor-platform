@@ -83,6 +83,7 @@
         <text class="ann-preview">{{ a['content'] }}</text>
         <text class="notice-time">{{ a['createTime'] }}</text>
       </view>
+      <text v-if="annHasMore" class="load-more" @click="loadMoreAnnouncements">加载更多公告（已加载 {{ announcements.length }} / {{ annTotal }}）</text>
     </view>
 
     <text class="bottom-spacer"> </text>
@@ -98,7 +99,6 @@
         <scroll-view class="dialog-body" scroll-y="true" style="max-height: 600px;">
           <text v-for="(line: string, li: number) in detailLines" :key="li" class="dialog-line">{{ line }}</text>
         </scroll-view>
-        <text v-if="detailOrderId > 0" class="dialog-order">关联订单 ID：{{ detailOrderId }}</text>
         <button class="dialog-btn" @click="closeDetail">我知道了</button>
       </view>
     </view>
@@ -124,11 +124,13 @@ export default {
       noticeUnread: 0,
       privateUnread: 0,
       annUnread: 0,
+      annPage: 1,
+      annTotal: 0,
+      annHasMore: false,
       showDetail: false,
       detailType: '通知详情',
       detailTime: '',
       detailContent: '',
-      detailOrderId: 0,
       timer: 0,
       polling: false
     }
@@ -195,7 +197,8 @@ export default {
       return p != null && (p as number) == 1
     },
     unreadOf(c: UTSJSONObject): number {
-      const v = c['unreadCount']
+      // 后端 ConversationVO 返回字段为 unread，之前误读 unreadCount 导致私信红点恒为 0
+      const v = c['unread']
       return v == null ? 0 : (v as number)
     },
     async loadAll() {
@@ -217,9 +220,23 @@ export default {
         const convRes = await listConversations()
         const conv = convRes['list']
         this.conversations = conv == null ? [] as UTSJSONObject[] : (conv as UTSJSONObject[])
-        const annRes = await pageAnnouncements(1, 50)
-        const rec = annRes['records']
-        this.announcements = rec == null ? [] as UTSJSONObject[] : (rec as UTSJSONObject[])
+        const pages = this.annPage < 1 ? 1 : this.annPage
+        const annAll: UTSJSONObject[] = []
+        let annTotal = 0
+        for (let p = 1; p <= pages; p++) {
+          const annRes = await pageAnnouncements(p, 20)
+          const rec = annRes['records']
+          if (rec != null) {
+            const arrRec = rec as UTSJSONObject[]
+            for (let i = 0; i < arrRec.length; i++) annAll.push(arrRec[i])
+          }
+          const tt = annRes['total']
+          annTotal = tt == null ? annAll.length : (tt as number)
+          if (annAll.length >= annTotal) break
+        }
+        this.announcements = annAll
+        this.annTotal = annTotal
+        this.annHasMore = annAll.length < annTotal
         try {
           const counts = await unreadCounts()
           const nu = counts['noticeUnread']
@@ -243,14 +260,33 @@ export default {
     loadMoreNotices() {
       this.noticeDisplay = this.noticeDisplay + 20
     },
+    async loadMoreAnnouncements() {
+      if (!this.annHasMore) return
+      try {
+        const nextPage = this.annPage + 1
+        const annRes = await pageAnnouncements(nextPage, 20)
+        const rec = annRes['records']
+        if (rec != null) {
+          const arrRec = rec as UTSJSONObject[]
+          const merged = this.announcements.slice()
+          for (let i = 0; i < arrRec.length; i++) merged.push(arrRec[i])
+          this.announcements = merged
+        }
+        const tt = annRes['total']
+        if (tt != null) this.annTotal = tt as number
+        this.annPage = nextPage
+        this.annHasMore = this.announcements.length < this.annTotal
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载公告失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      }
+    },
     async openNotice(m: UTSJSONObject) {
       this.detailType = this.typeLabel(m) + '通知'
       const t = m['createTime']
       this.detailTime = t == null ? '' : ('' + t)
       const c = m['content']
       this.detailContent = c == null ? '' : ('' + c)
-      const oid = m['orderId']
-      this.detailOrderId = oid == null ? 0 : (oid as number)
       this.showDetail = true
       if (this.noticeUnreadOf(m)) {
         try {
@@ -271,10 +307,10 @@ export default {
     async markAllCurrent() {
       try {
         if (this.tab == 'ann') {
+          // 公告 Tab 只清公告；通知 Tab 只清通知，避免“通知全部已读”误把公告也清掉
           await markAllAnnouncementsRead()
         } else {
           await markRead()
-          await markAllAnnouncementsRead()
         }
         uni.showToast({ title: '已全部标为已读', icon: 'success' })
         await this.loadAll()

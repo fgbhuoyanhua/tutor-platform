@@ -18,6 +18,16 @@
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="resetFilter">重置</el-button>
       </div>
+      <div v-if="query.status !== undefined || dateRange" class="active-filters">
+        <span class="filter-label">当前筛选：</span>
+        <el-tag v-if="query.status !== undefined" closable @close="clearStatusFilter">
+          状态：{{ ORDER_STATUS_LABELS[query.status] || query.status }}
+        </el-tag>
+        <el-tag v-if="dateRange" closable @close="clearDateFilter">
+          日期：{{ dateRange[0] }} ~ {{ dateRange[1] }}
+        </el-tag>
+        <el-button link type="primary" size="small" @click="resetFilter">清除筛选</el-button>
+      </div>
 
       <el-table :data="list" v-loading="loading" stripe>
         <el-table-column label="订单号" width="240">
@@ -46,6 +56,8 @@
                 <span class="rs-arrow">→</span>
                 {{ row.rescheduleNewDate }} {{ row.rescheduleNewSlot }}
               </div>
+              <div v-if="row.rescheduleApplyTime" class="rs-time">申请时间：{{ formatDateTime(row.rescheduleApplyTime) }}</div>
+              <div v-if="row.rescheduleHandleTime" class="rs-time">处理时间：{{ formatDateTime(row.rescheduleHandleTime) }}</div>
               <div v-if="row.rescheduleStatus === 2 && row.rescheduleRejectReason" class="rs-reject">
                 拒绝原因：{{ row.rescheduleRejectReason }}
               </div>
@@ -67,6 +79,9 @@
             </div>
             <div v-if="row.status === 4 && row.cancelNote" class="cancel-note" :title="row.cancelNote">
               {{ row.cancelNote }}
+            </div>
+            <div v-if="row.status === 5 && row.rejectReason" class="cancel-note" :title="row.rejectReason">
+              拒绝原因：{{ row.rejectReason }}
             </div>
           </template>
         </el-table-column>
@@ -99,7 +114,7 @@
                   <el-button link type="warning" size="small" @click="doAction(row, 'rsReject')">拒绝调课</el-button>
                 </template>
               </template>
-              <el-button v-if="row.status === 3" link type="primary" size="small" @click="openReport(row)">写/查看报告</el-button>
+              <el-button link type="primary" size="small" @click="openReport(row)">查看/编辑报告</el-button>
             </template>
             <span v-if="!canOperate(row)" class="noop">—</span>
           </template>
@@ -176,7 +191,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   pageOrders,
@@ -197,11 +212,13 @@ import {
   submitReport as apiSubmitReport,
   getReport,
   createEvaluation,
+  getMyEvaluatedOrderIds,
   type OrderVO,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
 const route = useRoute();
+const router = useRouter();
 const userStore = useUserStore();
 const loading = ref(false);
 const list = ref<OrderVO[]>([]);
@@ -382,12 +399,33 @@ function search() {
   load(1);
 }
 
+function clearStatusFilter() {
+  query.status = undefined;
+  load(1);
+}
+
+function clearDateFilter() {
+  dateRange.value = null;
+  load(1);
+}
+
 function resetFilter() {
   query.status = undefined;
   query.startDate = undefined;
   query.endDate = undefined;
   dateRange.value = null;
+  if (Object.keys(route.query).length > 0) {
+    router.replace({ path: route.path, query: {} });
+  }
   load(1);
+}
+
+async function loadEvaluatedIds() {
+  if (!userStore.isStudent) return;
+  try {
+    const ids = await getMyEvaluatedOrderIds();
+    evaluatedIds.value = new Set(ids || []);
+  } catch { /* 忽略，评价按钮仍可点，由后端兜底 */ }
 }
 
 onMounted(() => {
@@ -415,6 +453,7 @@ async function load(page: number) {
     });
     list.value = res.records;
     total.value = res.total;
+    await loadEvaluatedIds();
   } catch (e) {
     ElMessage.error((e as Error).message);
   } finally {
@@ -426,12 +465,34 @@ async function doAction(row: OrderVO, action: string) {
   const cfg = ACTIONS[action];
   if (!cfg) return;
   try {
+    if (action === 'rsReject') {
+      const res = await ElMessageBox.prompt('拒绝后仍按原时间上课，可填写拒绝原因（选填，学生可见）', '拒绝调课', {
+        confirmButtonText: '确认拒绝',
+        cancelButtonText: '取消',
+        inputPlaceholder: '选填，如：该时段已有其他安排',
+      });
+      await rescheduleReject(row.id, (res.value || '').trim() || undefined);
+      ElMessage.success('操作成功');
+      await load(query.page);
+      return;
+    }
+    if (action === 'reject') {
+      const res = await ElMessageBox.prompt('确定拒绝该预约吗？可填写拒绝原因（选填，学生可见）', '拒绝预约', {
+        confirmButtonText: '确认拒绝',
+        cancelButtonText: '取消',
+        inputPlaceholder: '选填，如：时间冲突无法授课',
+      });
+      await rejectOrder(row.id, (res.value || '').trim() || undefined);
+      ElMessage.success('操作成功');
+      await load(query.page);
+      return;
+    }
     await ElMessageBox.confirm(cfg.text, cfg.title, { type: 'warning' });
     await cfg.fn(row.id);
     ElMessage.success('操作成功');
     await load(query.page);
   } catch (e) {
-    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    if (e === 'cancel' || e === 'close' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
   }
 }
@@ -445,6 +506,9 @@ async function doAction(row: OrderVO, action: string) {
   margin-bottom: 14px;
 }
 .pager { margin-top: 12px; justify-content: flex-end; }
+.active-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 12px; }
+.filter-label { font-size: 13px; color: #909399; }
+.rs-time { font-size: 12px; color: #909399; margin-top: 2px; }
 .noop { color: #c0c4cc; }
 .muted { color: #c0c4cc; }
 .order-no {

@@ -104,11 +104,13 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
      * 老师视角：按学生聚合订单（我的学生列表）
      */
     @Select("SELECT student_id AS student_id, COUNT(*) AS order_count, " +
-            "MAX(appoint_date) AS last_date, SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END) AS finished_count " +
+            "MAX(CASE WHEN status = 3 THEN appoint_date END) AS last_date, " +
+            "SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END) AS finished_count, " +
+            "SUM(CASE WHEN status IN (1,2) THEN 1 ELSE 0 END) AS waiting_count " +
             "FROM appointment " +
             "WHERE tutor_id = #{tutorId} AND status IN (1,2,3) " +
             "GROUP BY student_id " +
-            "ORDER BY last_date DESC")
+            "ORDER BY last_date DESC, student_id ASC")
     List<Map<String, Object>> myStudents(@Param("tutorId") Long tutorId);
 
     /**
@@ -180,4 +182,18 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
     @Update("UPDATE appointment SET cancel_reason = #{reason} " +
             "WHERE id = #{id} AND status = 4 AND cancel_reason IS NULL")
     int updateCancelReasonIfNull(@Param("id") Long id, @Param("reason") String reason);
+
+    /** 老师拒绝预约时写入拒绝原因（复用 cancel_note 列，仅 status=5 时展示） */
+    @Update("UPDATE appointment SET cancel_note = #{note} WHERE id = #{id} AND status = 5")
+    int updateRejectNote(@Param("id") Long id, @Param("note") String note);
+
+    /** 老师视角：单个学生的聚合统计（与 myStudents 同口径） */
+    @Select("SELECT student_id AS student_id, COUNT(*) AS order_count, " +
+            "SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END) AS finished_count, " +
+            "SUM(CASE WHEN status IN (1,2) THEN 1 ELSE 0 END) AS waiting_count, " +
+            "MAX(CASE WHEN status = 3 THEN appoint_date END) AS last_date " +
+            "FROM appointment " +
+            "WHERE tutor_id = #{tutorId} AND student_id = #{studentId} AND status IN (1,2,3) " +
+            "GROUP BY student_id")
+    Map<String, Object> myStudentSummary(@Param("tutorId") Long tutorId, @Param("studentId") Long studentId);
 }

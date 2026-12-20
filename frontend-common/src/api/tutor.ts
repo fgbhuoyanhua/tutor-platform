@@ -88,6 +88,11 @@ export function getMyStudents(): Promise<MyStudentVO[]> {
   return get<MyStudentVO[]>('/tutors/my-students');
 }
 
+/** 我的学生：单个学生聚合统计（总预约/已完成/待上/最近上课） */
+export function getMyStudentSummary(studentId: number): Promise<MyStudentVO> {
+  return get<MyStudentVO>(`/tutors/my-students/${studentId}`);
+}
+
 /** 智能推荐老师 */
 export function recommendTutors(subjectId?: number, priceMax?: number, limit = 3): Promise<TutorVO[]> {
   return get<TutorVO[]>('/tutors/recommend', { subjectId, priceMax, limit });

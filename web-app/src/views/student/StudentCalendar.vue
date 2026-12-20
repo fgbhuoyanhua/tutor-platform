@@ -3,13 +3,34 @@
     <template #header>
       <div class="cal-header">
         <span>我的课程表（{{ weekStart }} ~ {{ weekEnd }}）</span>
-        <div>
+        <div class="cal-tools">
+          <el-date-picker
+            v-model="monthValue"
+            type="month"
+            value-format="YYYY-MM"
+            size="small"
+            :clearable="false"
+            placeholder="选择月份"
+            style="width: 130px"
+            @change="onMonthChange"
+          />
+          <el-date-picker
+            v-model="dateJump"
+            type="date"
+            value-format="YYYY-MM-DD"
+            size="small"
+            :clearable="false"
+            placeholder="跳转到日期"
+            style="width: 140px"
+            @change="onDateJump"
+          />
           <el-button size="small" @click="shiftWeek(-1)">上一周</el-button>
           <el-button size="small" @click="shiftWeek(0)">本周</el-button>
           <el-button size="small" @click="shiftWeek(1)">下一周</el-button>
         </div>
       </div>
     </template>
+    <div class="range-tip">当前加载范围：{{ loadedRangeLabel }}，按周切换会自动刷新该周订单</div>
     <div class="calendar">
       <div v-for="(day, idx) in days" :key="idx" class="day-col">
         <div class="day-head" :class="{ today: isToday(day.date) }">
@@ -42,6 +63,9 @@ import { pageOrders, type OrderVO } from '@tutor-platform/frontend-common';
 const loading = ref(false);
 const allOrders = ref<OrderVO[]>([]);
 const cursor = ref(startOfWeek(new Date()));
+const monthValue = ref(fmt(new Date()).slice(0, 7));
+const dateJump = ref(fmt(new Date()));
+const loadedRangeLabel = ref('');
 
 const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -55,6 +79,11 @@ function startOfWeek(d: Date): Date {
 
 function fmt(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function parseDate(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
 }
 
 const days = computed(() => {
@@ -96,6 +125,32 @@ function statusLabel(s: number): string {
   return '';
 }
 
+/** 按日期范围分页拉全所有订单，避免只缓存前 200 条或只显示首次加载数据 */
+async function loadRange(start: string, end: string) {
+  loading.value = true;
+  try {
+    const all: OrderVO[] = [];
+    const size = 100;
+    let page = 1;
+    while (page <= 20) {
+      const res = await pageOrders({ page, size, startDate: start, endDate: end });
+      all.push(...res.records);
+      if (res.records.length < size || all.length >= res.total) break;
+      page++;
+    }
+    allOrders.value = all;
+    loadedRangeLabel.value = `${start} ~ ${end}`;
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  } finally {
+    loading.value = false;
+  }
+}
+
+function loadWeek() {
+  loadRange(weekStart.value, weekEnd.value);
+}
+
 function shiftWeek(dir: number) {
   if (dir === 0) {
     cursor.value = startOfWeek(new Date());
@@ -104,19 +159,29 @@ function shiftWeek(dir: number) {
     d.setDate(d.getDate() + dir * 7);
     cursor.value = d;
   }
+  dateJump.value = fmt(cursor.value);
+  monthValue.value = fmt(cursor.value).slice(0, 7);
+  loadWeek();
 }
 
-onMounted(async () => {
-  loading.value = true;
-  try {
-    const res = await pageOrders({ page: 1, size: 200 });
-    allOrders.value = res.records;
-  } catch (e) {
-    ElMessage.error((e as Error).message);
-  } finally {
-    loading.value = false;
-  }
-});
+function onMonthChange() {
+  if (!monthValue.value) return;
+  const first = parseDate(`${monthValue.value}-01`);
+  cursor.value = startOfWeek(first);
+  dateJump.value = fmt(first);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+  loadRange(fmt(first), fmt(last));
+}
+
+function onDateJump() {
+  if (!dateJump.value) return;
+  const d = parseDate(dateJump.value);
+  cursor.value = startOfWeek(d);
+  monthValue.value = fmt(d).slice(0, 7);
+  loadWeek();
+}
+
+onMounted(loadWeek);
 </script>
 
 <style scoped>
@@ -124,6 +189,19 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cal-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.range-tip {
+  font-size: 12px;
+  color: #909399;
+  margin-bottom: 10px;
 }
 .calendar {
   display: flex;
@@ -167,25 +245,14 @@ onMounted(async () => {
   font-size: 12px;
   color: #fff;
 }
-.lesson.booked {
-  background: linear-gradient(135deg, #3b82f6, #60a5fa);
-}
-.lesson.teaching {
-  background: linear-gradient(135deg, #f59e0b, #fbbf24);
-}
-.lesson.finished {
-  background: linear-gradient(135deg, #10b981, #34d399);
-}
-.l-time {
-  font-weight: 600;
-}
-.l-name {
-  margin-top: 2px;
-  opacity: 0.95;
-}
-.l-status {
-  margin-top: 4px;
-  font-size: 11px;
-  opacity: 0.85;
+.lesson.booked { background: linear-gradient(135deg, #3b82f6, #60a5fa); }
+.lesson.teaching { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+.lesson.finished { background: linear-gradient(135deg, #10b981, #34d399); }
+.l-time { font-weight: 600; }
+.l-name { margin-top: 2px; opacity: 0.95; }
+.l-status { margin-top: 4px; font-size: 11px; opacity: 0.85; }
+@media (max-width: 900px) {
+  .calendar { overflow-x: auto; }
+  .day-col { min-width: 110px; }
 }
 </style>

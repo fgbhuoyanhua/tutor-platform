@@ -37,7 +37,7 @@
       <el-col :span="6">
         <el-card class="stat-card clickable" shadow="hover" @click="$router.push({ path: '/admin/orders', query: { status: '0' } })">
           <div class="stat-num">{{ stats.pendingOrderCount ?? 0 }}</div>
-          <div class="stat-label">待处理订单</div>
+          <div class="stat-label">待确认订单（全部待老师接单）</div>
         </el-card>
       </el-col>
       <el-col :span="6">
@@ -75,8 +75,8 @@
       </el-col>
       <el-col :span="6">
         <el-card class="stat-card clickable" shadow="hover" @click="$router.push('/admin/pending-orders')">
-          <div class="stat-num">{{ stats.pendingOrderCount ?? 0 }}</div>
-          <div class="stat-label">待介入订单处理 →</div>
+          <div class="stat-num">{{ stats.pendingInterventionCount ?? 0 }}</div>
+          <div class="stat-label">待介入订单（超过 T3 时限）→</div>
         </el-card>
       </el-col>
     </el-row>

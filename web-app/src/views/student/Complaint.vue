@@ -94,6 +94,18 @@
         </el-form>
       </el-tab-pane>
     </el-tabs>
+
+    <el-dialog v-model="previewVisible" title="证据材料预览" width="720px" @closed="closePreview">
+      <div v-loading="previewLoading" class="preview-box">
+        <div v-if="previewError" class="preview-error">{{ previewError }}</div>
+        <template v-else-if="previewUrl">
+          <el-image v-if="previewKind === 'image'" :src="previewUrl" fit="contain" class="preview-img" />
+          <iframe v-else-if="previewKind === 'pdf'" :src="previewUrl" class="preview-pdf" title="证据预览" />
+          <div v-else class="preview-other">该文件暂不支持页内预览，<a :href="previewUrl" download>点击下载查看</a></div>
+        </template>
+      </div>
+      <template #footer><el-button type="primary" @click="previewVisible = false">关闭</el-button></template>
+    </el-dialog>
   </div>
 </template>
 
@@ -205,14 +217,43 @@ async function doUpload(options: { file: File }) {
   }
 }
 
-/** 证据是私有资源，必须带 token 取二进制再本地打开 */
+const previewVisible = ref(false);
+const previewLoading = ref(false);
+const previewUrl = ref('');
+const previewKind = ref<'image' | 'pdf' | 'other'>('other');
+const previewError = ref('');
+
+function closePreview() {
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value);
+    previewUrl.value = '';
+  }
+  previewError.value = '';
+}
+
+/** 证据是私有资源，必须带 token 取二进制后在页内弹窗预览 */
 async function previewEvidence(url: string) {
+  previewVisible.value = true;
+  previewLoading.value = true;
+  previewError.value = '';
+  closePreview();
   try {
     const blob = await getBlob(url);
-    const objUrl = URL.createObjectURL(blob);
-    window.open(objUrl, '_blank');
+    const type = blob.type || '';
+    if (type.includes('pdf') || /\.pdf($|\?)/i.test(url)) {
+      previewKind.value = 'pdf';
+      previewUrl.value = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    } else if (type.startsWith('image/')) {
+      previewKind.value = 'image';
+      previewUrl.value = URL.createObjectURL(blob);
+    } else {
+      previewKind.value = 'other';
+      previewUrl.value = URL.createObjectURL(blob);
+    }
   } catch (e) {
-    ElMessage.error((e as Error).message);
+    previewError.value = (e as Error).message || '证据加载失败';
+  } finally {
+    previewLoading.value = false;
   }
 }
 </script>
@@ -239,4 +280,9 @@ async function previewEvidence(url: string) {
   align-items: center;
   gap: 4px;
 }
+.preview-box { min-height: 220px; display: flex; align-items: center; justify-content: center; }
+.preview-img { max-height: 65vh; width: 100%; }
+.preview-pdf { width: 100%; height: 65vh; border: none; }
+.preview-error { color: #f56c6c; font-size: 14px; }
+.preview-other { color: #606266; font-size: 14px; }
 </style>

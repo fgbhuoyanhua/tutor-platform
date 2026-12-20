@@ -186,6 +186,7 @@ export interface OrderVO {
   /** 取消来源中文：学生取消 / 系统超时自动关闭 / 管理员代取消 */
   cancelReasonLabel?: string | null;
   cancelNote?: string | null;
+  rejectReason?: string | null;
   rescheduleId?: number | null;
   rescheduleStatus?: number | null;
   rescheduleStatusLabel?: string | null;
@@ -251,6 +252,7 @@ export interface StatsVO {
   onlineTutorCount?: number;
   pendingTutorCount?: number;
   pendingOrderCount?: number;
+  pendingInterventionCount?: number;
   cancelledOrderCount?: number;
   totalIncome?: number;
   pendingComplaints?: number;
@@ -286,6 +288,7 @@ export interface MyStudentVO {
   studentName: string;
   orderCount: number;
   finishedCount: number;
+  waitingCount?: number;
   lastDate: string | null;
 }
 

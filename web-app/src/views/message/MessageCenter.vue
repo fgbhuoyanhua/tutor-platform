@@ -19,8 +19,11 @@
     <!-- 私信区域 -->
     <div v-show="activeTab === 'chat'" class="chat-layout">
       <div class="session-pane" :class="{ hidden: activeOtherId }">
-        <div class="pane-title">会话列表</div>
-        <div v-if="sessions.length === 0" class="empty">还没有对话，去“找家教”联系老师或管理员吧</div>
+        <div class="pane-title pane-title-row">
+          <span>会话列表</span>
+          <el-button link type="primary" size="small" @click="contactAdmin">联系管理员</el-button>
+        </div>
+        <div v-if="sessions.length === 0" class="empty">还没有对话，去“找家教”联系老师，或点击右上角“联系管理员”</div>
         <div
           v-for="s in sessions"
           :key="s.otherId"
@@ -47,6 +50,7 @@
           <div class="chat-header">
             <span class="back" @click="backToList">← 会话列表</span>
             <span class="chat-title">与 {{ activeName }} 的对话</span>
+            <el-button v-if="route.query.from === 'tutors'" link type="primary" size="small" @click="backToTutors">返回老师列表</el-button>
           </div>
           <div class="msg-stream" ref="streamRef">
             <div v-if="msgs.length === 0" class="empty">开始你们的第一次对话吧</div>
@@ -136,6 +140,10 @@
         <el-tag v-if="!a.isRead" size="small" type="warning" class="notice-tag">未读</el-tag>
         <el-tag v-else size="small" type="info" class="notice-tag">已读</el-tag>
       </div>
+      <div v-if="annLoading" class="empty">加载中...</div>
+      <div v-else-if="announcements.length > 0 && announcements.length < annTotal" class="load-more">
+        <el-button size="small" @click="loadMoreAnnouncements">加载更多公告（已显示 {{ announcements.length }} / {{ annTotal }}）</el-button>
+      </div>
     </div>
 
     <!-- 通知详情弹窗 -->
@@ -163,7 +171,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   listConversations,
@@ -182,6 +190,7 @@ import {
   markAllAnnouncementsRead,
   messageTypeLabel,
   formatDateTime,
+  getAdminContact,
   type ConversationVO,
   type MessageEntity,
   type AnnouncementEntity,
@@ -189,6 +198,7 @@ import {
 import { useUserStore } from '@/stores/user';
 
 const route = useRoute();
+const router = useRouter();
 const userStore = useUserStore();
 
 const activeTab = ref<'chat' | 'notice' | 'ann'>('chat');
@@ -216,6 +226,10 @@ const annDetailVisible = ref(false);
 const annDetail = ref<AnnouncementEntity | null>(null);
 
 const noticeUnread = computed(() => noticeUnreadApi.value || notices.value.filter((n) => n.isRead === 0).length);
+const annTotal = ref(0);
+const annPage = ref(1);
+const annLoading = ref(false);
+const ANN_PAGE_SIZE = 20;
 
 function mine(m: MessageEntity): boolean {
   return m.fromId === userStore.user?.userId;
@@ -321,14 +335,45 @@ async function loadNotices() {
   }
 }
 
-async function loadAnnouncements() {
+async function loadAnnouncements(append = false) {
+  annLoading.value = true;
   try {
-    const res = await pageAnnouncements({ page: 1, size: 50 });
-    announcements.value = res.records;
-    annUnread.value = announcements.value.filter((a) => !a.isRead).length;
+    const page = append ? annPage.value + 1 : 1;
+    const res = await pageAnnouncements({ page, size: ANN_PAGE_SIZE });
+    annPage.value = page;
+    annTotal.value = res.total;
+    announcements.value = append ? [...announcements.value, ...res.records] : res.records;
+    if (append) annUnread.value = announcements.value.filter((a) => !a.isRead).length;
+    else annUnread.value = announcements.value.filter((a) => !a.isRead).length;
   } catch {
-    announcements.value = [];
+    if (!append) { announcements.value = []; annTotal.value = 0; }
+  } finally {
+    annLoading.value = false;
   }
+}
+
+function loadMoreAnnouncements() {
+  loadAnnouncements(true);
+}
+
+async function contactAdmin() {
+  try {
+    const c = await getAdminContact();
+    if (!c.adminId) {
+      ElMessage.warning('暂未配置管理员联系方式');
+      return;
+    }
+    activeTab.value = 'chat';
+    activeOtherId.value = c.adminId;
+    activeName.value = c.adminName || '管理员';
+    await loadMsgs();
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  }
+}
+
+function backToTutors() {
+  router.push('/tutors');
 }
 
 async function switchToNotice() {
@@ -461,6 +506,8 @@ onMounted(async () => {
   border-bottom: 2px solid var(--primary, #409eff);
 }
 .tab-badge { margin-left: 6px; }
+.pane-title-row { display: flex; align-items: center; justify-content: space-between; }
+.load-more { text-align: center; padding: 14px 0; }
 .chat-layout {
   display: flex;
   flex: 1;

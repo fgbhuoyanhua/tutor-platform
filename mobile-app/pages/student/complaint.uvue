@@ -25,7 +25,11 @@
 
       <text class="sub-label">证据图片（选填，最多 1 张）</text>
       <view v-if="evidenceUrl != ''" class="evidence-box">
-        <image class="evidence-thumb" :src="evidenceDisplay()" mode="aspectFill" @click="previewEvidence" />
+        <view v-if="isPdfOfUrl(evidenceUrl)" class="pdf-card">
+          <text class="pdf-card-tag">PDF</text>
+          <text class="evidence-tip">已上传 PDF 证据，小程序暂不支持预览，请在电脑端查看/下载</text>
+        </view>
+        <image v-else class="evidence-thumb" :src="evidenceDisplay()" mode="aspectFill" @click="previewEvidence" />
         <view class="evidence-ops">
           <text class="evidence-tip">已上传证据图片，点击图片可放大</text>
           <text class="evidence-del" @click="removeEvidence">删除重传</text>
@@ -75,8 +79,12 @@
         </view>
         <text class="claim-content">{{ c['content'] }}</text>
         <text v-if="c['handleNote'] != null && c['handleNote'] != ''" class="claim-note">处理说明：{{ c['handleNote'] }}</text>
+        <view v-if="isPdfEvidence(c)" class="claim-pdf">
+          <text class="pdf-card-tag">PDF</text>
+          <text class="evidence-tip">PDF 证据请在电脑端查看/下载</text>
+        </view>
         <image
-          v-if="hasEvidence(c)"
+          v-else-if="hasEvidence(c)"
           class="claim-evidence"
           :src="evidenceSrc(c)"
           mode="aspectFill"
@@ -139,6 +147,14 @@ export default {
     hasEvidence(c: UTSJSONObject): boolean {
       const e = c['evidenceUrl']
       return e != null && (e as string) != ''
+    },
+    isPdfOfUrl(u: string): boolean {
+      return u.toLowerCase().indexOf('.pdf') >= 0
+    },
+    isPdfEvidence(c: UTSJSONObject): boolean {
+      const e = c['evidenceUrl']
+      if (e == null) return false
+      return this.isPdfOfUrl(e as string)
     },
     evidenceSrc(c: UTSJSONObject): string {
       const e = c['evidenceUrl']
@@ -473,5 +489,34 @@ export default {
   border-radius: 10rpx;
   background: #f0f2f5;
   margin-top: 12rpx;
+}
+.pdf-card {
+  width: 100%;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  background: #f4f6fb;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12rpx;
+}
+.claim-pdf {
+  width: 100%;
+  padding: 12rpx;
+  border-radius: 12rpx;
+  background: #f4f6fb;
+  margin-top: 12rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10rpx;
+}
+.pdf-card-tag {
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  background: #e11d48;
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: 600;
 }
 </style>

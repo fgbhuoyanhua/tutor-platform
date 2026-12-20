@@ -196,48 +196,65 @@ function goViolations(row: UserEntity) {
 async function toggle(row: UserEntity) {
   const next = row.status === 1 ? 0 : 1;
   try {
-    await ElMessageBox.confirm(
-      next === 0 ? `确认禁用用户「${row.username}」？` : `确认启用用户「${row.username}」？`,
-      '提示',
-      { type: 'warning' }
+    const res = await ElMessageBox.prompt(
+      next === 0
+        ? `确认禁用用户「${row.username}」？禁用后将立即强制下架其家教信息且旧登录失效。请填写禁用原因（必填，写入操作日志）：`
+        : `确认启用用户「${row.username}」？请填写启用原因（必填，写入操作日志）：`,
+      next === 0 ? '禁用用户' : '启用用户',
+      {
+        type: 'warning',
+        confirmButtonText: next === 0 ? '确认禁用' : '确认启用',
+        inputPlaceholder: '请填写原因（必填）',
+        inputValidator: (v: string) => (v && v.trim().length > 0) || '请填写操作原因',
+      }
     );
-    await changeUserStatus(row.id, next);
+    await changeUserStatus(row.id, next, res.value.trim());
     ElMessage.success('操作成功');
     await load(query.page);
   } catch (e) {
-    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    if (e === 'cancel' || e === 'close' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
   }
 }
 
 async function unfreeze(row: UserEntity) {
   try {
-    await ElMessageBox.confirm(
-      `确认对用户「${row.realName || row.username}」解除冻结/封禁并恢复正常状态？`,
+    const res = await ElMessageBox.prompt(
+      `确认对用户「${row.realName || row.username}」解除冻结/封禁并恢复正常状态？请填写解封原因（必填，写入操作日志）：`,
       '解冻 / 解封',
-      { type: 'warning', confirmButtonText: '确认解封' }
+      {
+        type: 'warning',
+        confirmButtonText: '确认解封',
+        inputPlaceholder: '请填写原因（必填）',
+        inputValidator: (v: string) => (v && v.trim().length > 0) || '请填写操作原因',
+      }
     );
-    await unfreezeUser(row.id);
+    await unfreezeUser(row.id, res.value.trim());
     ElMessage.success('已解冻/解封');
     await load(query.page);
   } catch (e) {
-    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    if (e === 'cancel' || e === 'close' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
   }
 }
 
 async function clearRestriction(row: UserEntity) {
   try {
-    await ElMessageBox.confirm(
-      `确认解除「${row.realName || row.username}」的接单限制并清除处罚下架标记？`,
+    const res = await ElMessageBox.prompt(
+      `确认解除「${row.realName || row.username}」的接单限制并清除处罚下架标记？请填写解除原因（必填，写入操作日志）：`,
       '解除接单限制',
-      { type: 'warning', confirmButtonText: '确认解除' }
+      {
+        type: 'warning',
+        confirmButtonText: '确认解除',
+        inputPlaceholder: '请填写原因（必填）',
+        inputValidator: (v: string) => (v && v.trim().length > 0) || '请填写操作原因',
+      }
     );
-    await clearUserRestriction(row.id);
+    await clearUserRestriction(row.id, res.value.trim());
     ElMessage.success('已解除接单限制');
     await load(query.page);
   } catch (e) {
-    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    if (e === 'cancel' || e === 'close' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
   }
 }
@@ -279,19 +296,24 @@ async function submitCredit() {
 
 async function resetPwd(row: UserEntity) {
   try {
-    await ElMessageBox.confirm(
-      `确认重置用户「${row.username}」的密码？重置后旧密码立即失效。`,
+    const res = await ElMessageBox.prompt(
+      `确认重置用户「${row.username}」的密码？重置后旧密码立即失效。请填写重置原因（必填，写入操作日志）：`,
       '重置密码',
-      { type: 'warning', confirmButtonText: '确认重置' }
+      {
+        type: 'warning',
+        confirmButtonText: '确认重置',
+        inputPlaceholder: '请填写原因（必填）',
+        inputValidator: (v: string) => (v && v.trim().length > 0) || '请填写操作原因',
+      }
     );
-    const tempPassword = await resetUserPassword(row.id);
+    const tempPassword = await resetUserPassword(row.id, res.value.trim());
     await ElMessageBox.alert(
       `临时密码：${tempPassword}（请立即转告用户，此密码仅显示一次）`,
       '重置成功',
       { type: 'success', confirmButtonText: '我已记录' }
     );
   } catch (e) {
-    if (e === 'cancel' || (e as Error)?.name === 'CanceledError') return;
+    if (e === 'cancel' || e === 'close' || (e as Error)?.name === 'CanceledError') return;
     ElMessage.error((e as Error).message);
   }
 }

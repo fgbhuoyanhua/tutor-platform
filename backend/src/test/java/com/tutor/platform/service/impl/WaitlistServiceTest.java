@@ -138,7 +138,7 @@ class WaitlistServiceTest {
     }
 
     @Test
-    @DisplayName("释放时段：只通知第一个成功从等待推进为已通知的候补")
+    @DisplayName("释放时段：只处理队首，队首 CAS 被并发线程抢先时直接返回，不顺延通知下一位")
     void onSlotReleasedNotifiesOnlyHead() {
         WaitlistEntity w1 = new WaitlistEntity();
         w1.setId(1L);
@@ -153,16 +153,14 @@ class WaitlistServiceTest {
         u.setId(TUTOR_USER_ID);
         u.setRealName("王老师");
         when(userMapper.selectById(TUTOR_USER_ID)).thenReturn(u);
-        // 第一个被其他线程抢先处理（影响行数 0），第二个成功
+        // 第一个被其他并发线程抢先处理（影响行数 0）：本次释放不再通知任何人，避免同一时段出现两名已通知
         when(waitlistMapper.markNotifiedIfWaiting(eq(1L), any(LocalDateTime.class), any(LocalDateTime.class)))
                 .thenReturn(0);
-        when(waitlistMapper.markNotifiedIfWaiting(eq(2L), any(LocalDateTime.class), any(LocalDateTime.class)))
-                .thenReturn(1);
 
         service.onSlotReleased(TUTOR_USER_ID, LocalDate.now().plusDays(1), "09:00-11:00");
 
-        verify(messageService, times(1)).send(eq(0L), eq(11L), eq(3), contains("王老师"));
-        verify(messageService, never()).send(eq(0L), eq(10L), eq(3), anyString());
+        verify(waitlistMapper, never()).markNotifiedIfWaiting(eq(2L), any(LocalDateTime.class), any(LocalDateTime.class));
+        verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
     }
 
     @Test

@@ -24,6 +24,9 @@ public class MyStudentVO {
     /** 已完成课时数 */
     private Long finishedCount;
 
-    /** 最近一次上课日期 */
+    /** 待上（已预约/授课中，status 1/2） */
+    private Long waitingCount;
+
+    /** 最近一次已完成授课日期 */
     private String lastDate;
 }

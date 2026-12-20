@@ -21,6 +21,11 @@ export function getMyStudents(): Promise<UTSJSONObject> {
   return get('/tutors/my-students', new Map<string, any>())
 }
 
+/** 我的学生：单个学生聚合统计（与列表同口径，不含已取消/已拒绝） */
+export function getMyStudentSummary(studentId: number): Promise<UTSJSONObject> {
+  return get('/tutors/my-students/' + studentId, null)
+}
+
 export function recommendTutors(subjectId: number, limit: number): Promise<UTSJSONObject> {
   const params = new Map<string, any>()
   if (subjectId != 0) params.set('subjectId', subjectId)

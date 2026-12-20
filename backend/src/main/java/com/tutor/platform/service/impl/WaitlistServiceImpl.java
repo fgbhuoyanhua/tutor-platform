@@ -266,22 +266,25 @@ public class WaitlistServiceImpl implements WaitlistService {
         if (waiting == null || waiting.isEmpty()) {
             return;
         }
+        // 只处理队首一条：CAS 失败说明已被其他并发线程抢先处理，直接返回，避免同一次释放各通知一人
+        WaitlistEntity head = waiting.get(0);
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expire = now.plusMinutes(props.getExpireMinutes());
         UserEntity tutorUser = userMapper.selectById(tutorUserId);
         String tutorName = tutorUser == null || !StringUtils.hasText(tutorUser.getRealName())
                 ? "老师" : tutorUser.getRealName();
-        for (WaitlistEntity w : waiting) {
-            // 条件更新：只有一个线程能把 waiting(0) 推进到已通知(1)，只有它发通知
-            if (waitlistMapper.markNotifiedIfWaiting(w.getId(), now, expire) == 1) {
+        try {
+            if (waitlistMapper.markNotifiedIfWaiting(head.getId(), now, expire) == 1) {
                 String content = "你候补的 " + tutorName + " " + appointDate + " " + timeSlot
                         + " 时段已释放，请在 " + props.getExpireMinutes() + " 分钟内（" + expire.format(TIME_FMT)
                         + " 前）尽快下单预约，逾期将顺延通知下一位候补同学";
-                safeSend(w.getStudentId(), content);
+                safeSend(head.getStudentId(), content);
                 log.info("[候补队列] 已通知队首 waitlistId={} studentId={} tutorUserId={} {} {}",
-                        w.getId(), w.getStudentId(), tutorUserId, appointDate, timeSlot);
-                return;
+                        head.getId(), head.getStudentId(), tutorUserId, appointDate, timeSlot);
             }
+        } catch (DuplicateKeyException ex) {
+            // 唯一索引 uk_waitlist_notified 兜底：同一时段已有「已通知」候补，本次释放不再重复通知
+            log.info("[候补队列] 同一时段已有已通知候补，跳过本次通知 tutorUserId={} {} {}", tutorUserId, appointDate, timeSlot);
         }
     }
 
@@ -291,9 +294,10 @@ public class WaitlistServiceImpl implements WaitlistService {
             return;
         }
         int rows = waitlistMapper.markConverted(studentId, tutorUserId, appointDate, timeSlot);
-        if (rows > 0) {
-            log.info("[候补队列] 下单转化 studentId={} tutorUserId={} {} {} rows={}",
-                    studentId, tutorUserId, appointDate, timeSlot, rows);
+        int superseded = waitlistMapper.supersedeOtherNotified(studentId, tutorUserId, appointDate, timeSlot);
+        if (rows > 0 || superseded > 0) {
+            log.info("[候补队列] 下单转化 studentId={} tutorUserId={} {} {} rows={} superseded={}",
+                    studentId, tutorUserId, appointDate, timeSlot, rows, superseded);
         }
     }
 

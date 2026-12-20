@@ -194,7 +194,8 @@ export default {
       rankings: [] as UTSJSONObject[],
       cityKeyword: '',
       keyword: '',
-      regionInited: false
+      regionInited: false,
+      lastRegion: ''
     }
   },
   computed: {
@@ -277,20 +278,28 @@ export default {
       return r != null && (r as boolean) ? '限制接单中' : ''
     },
     async initStudentHome() {
+      const u = getUser()
+      let region = u != null && u['region'] != null ? (u['region'] as string) : ''
+      let fresh = false
+      try {
+        const p = await getProfile()
+        if (p['region'] != null) {
+          const pr = p['region'] as string
+          fresh = true
+          if (pr != region && u != null) {
+            u.set('region', pr)
+            setUser(u)
+          }
+          region = pr
+        }
+      } catch (e) {}
       if (!this.regionInited) {
         this.regionInited = true
-        const u = getUser()
-        let region = u != null && u['region'] != null ? (u['region'] as string) : ''
-        if (region == '') {
-          try {
-            const p = await getProfile()
-            region = p['region'] != null ? (p['region'] as string) : ''
-            if (u != null) {
-              u.set('region', region)
-              setUser(u)
-            }
-          } catch (e) {}
-        }
+        this.lastRegion = region
+        this.cityKeyword = region
+      } else if (fresh && region != this.lastRegion) {
+        // 在“我的”修改地区返回首页时，比较最新地区与上次值，变化才更新筛选并重新加载
+        this.lastRegion = region
         this.cityKeyword = region
       }
       await this.load()

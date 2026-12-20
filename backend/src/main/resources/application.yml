@@ -11,8 +11,8 @@ spring:
   servlet:
     multipart:
       # 资格认证证明材料上限 5MB，请求体略大一点留余量
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 6MB
+      max-request-size: 8MB
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: GMT+8

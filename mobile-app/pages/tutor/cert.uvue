@@ -32,7 +32,7 @@
 
       <!-- 待审 -->
       <view v-else-if="certStatus == 1">
-        <text class="tip">材料已提交，等待管理员审核，结果会通过站内消息通知。如需补充新材料，可更新后重新提交。</text>
+        <text class="tip">材料已提交，等待管理员审核，结果会通过站内消息通知。审核期间暂不能重复提交，如需修改请等待审核结果。</text>
         <view v-if="schoolText != ''" class="kv"><text class="k">院校</text><text class="v">{{ schoolText }}</text></view>
         <view v-if="majorText != ''" class="kv"><text class="k">专业</text><text class="v">{{ majorText }}</text></view>
         <view v-if="gradeText != ''" class="kv"><text class="k">年级</text><text class="v">{{ gradeText }}</text></view>
@@ -44,7 +44,7 @@
           </view>
           <image v-else class="proof-img" :src="proofSrc(certUrlText)" mode="aspectFit" @click="previewCert" />
         </view>
-        <button class="btn-secondary" @click="toggleForm">{{ showForm ? '取消更新' : '更新认证材料（重新认证）' }}</button>
+        <!-- 待审核期间隐藏更新入口，避免重复提交被后端 409 拒绝 -->
       </view>
 
       <!-- 驳回 -->
@@ -55,10 +55,10 @@
         <text class="tip">尚未提交认证材料，请如实填写以下信息并上传证明材料。</text>
       </view>
 
-      <!-- 表单：未提交/驳回直接展示；已认证/待审点击更新后展开 -->
-      <view v-if="certStatus == 0 || certStatus == 3 || showForm">
-        <view v-if="certStatus == 2 || certStatus == 1" class="form-divider"></view>
-        <text v-if="certStatus == 2 || certStatus == 1" class="form-title">重新认证信息</text>
+      <!-- 表单：未提交/驳回直接展示；仅已认证可点击更新后展开，待审禁止更新 -->
+      <view v-if="certStatus == 0 || certStatus == 3 || (certStatus == 2 && showForm)">
+        <view v-if="certStatus == 2" class="form-divider"></view>
+        <text v-if="certStatus == 2" class="form-title">重新认证信息</text>
 
         <view class="form-row">
           <text class="label">就读院校</text>
@@ -203,11 +203,14 @@ export default {
       }
     },
     toggleForm() {
+      if (this.certStatus == 1) {
+        uni.showToast({ title: '材料正在审核中，请等待审核结果', icon: 'none' })
+        return
+      }
       this.showForm = !this.showForm
     },
     submitBtnText(): string {
       if (this.certStatus == 2) return '提交重新认证'
-      if (this.certStatus == 1) return '提交更新材料'
       return '提交认证'
     },
     isPdfUrl(u: string): boolean {
@@ -284,6 +287,10 @@ export default {
       this.certType = t
     },
     async submitCert() {
+      if (this.certStatus == 1) {
+        uni.showToast({ title: '材料正在审核中，请勿重复提交', icon: 'none' })
+        return
+      }
       if (this.school.trim() == '' || this.major.trim() == '' || this.gradeLevel == '') {
         uni.showToast({ title: '请填写院校、专业和年级', icon: 'none' })
         return

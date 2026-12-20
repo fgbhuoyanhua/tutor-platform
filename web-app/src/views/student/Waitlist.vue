@@ -50,7 +50,7 @@
               link
               type="primary"
               size="small"
-              @click="$router.push('/tutors')"
+              @click="goOrder(row)"
             >
               去下单
             </el-button>
@@ -74,11 +74,25 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { myWaitlist, cancelWaitlist, formatDateTime, type WaitlistVO } from '@tutor-platform/frontend-common';
 
+const router = useRouter();
 const loading = ref(false);
 const list = ref<WaitlistVO[]>([]);
+
+/** 带老师与释放时段跳到找家教页，直接定位预约弹窗 */
+function goOrder(row: WaitlistVO) {
+  router.push({
+    path: '/tutors',
+    query: {
+      tutorId: String(row.tutorId || ''),
+      date: row.appointDate || '',
+      slot: row.timeSlot || '',
+    },
+  });
+}
 
 function statusTag(status: number): 'info' | 'warning' | 'success' | 'danger' {
   if (status === 0) return 'info';

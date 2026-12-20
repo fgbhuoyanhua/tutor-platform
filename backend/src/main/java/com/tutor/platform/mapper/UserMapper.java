@@ -13,6 +13,10 @@ import java.util.List;
 @Mapper
 public interface UserMapper extends BaseMapper<UserEntity> {
 
+    /** 行锁：锁定学生/用户行，用于串行化同一学生的并发下单与调课冲突校验 */
+    @Select("SELECT id FROM `user` WHERE id = #{id} FOR UPDATE")
+    Long lockById(@Param("id") Long id);
+
     /** 显式同时写 status 与 freeze_until（freezeUntil 传 null 会真的把列置 NULL） */
     @Update("UPDATE `user` SET status = #{status}, freeze_until = #{freezeUntil} WHERE id = #{id}")
     int updateStatusAndFreeze(@Param("id") Long id,

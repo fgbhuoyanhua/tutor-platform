@@ -52,6 +52,7 @@ class OrderServiceRescheduleTest {
     private RescheduleMapper rescheduleMapper;
     private MessageService messageService;
     private CacheEvictor cacheEvictor;
+    private com.tutor.platform.mapper.UserMapper userMapper;
     private OrderServiceImpl orderService;
 
     private static final Long ORDER_ID = 1L;
@@ -77,10 +78,11 @@ class OrderServiceRescheduleTest {
         rescheduleMapper = mock(RescheduleMapper.class);
         messageService = mock(MessageService.class);
         cacheEvictor = mock(CacheEvictor.class);
+        userMapper = mock(com.tutor.platform.mapper.UserMapper.class);
         orderService = new OrderServiceImpl(
                 appointmentMapper,
                 mock(TutorMapper.class),
-                mock(UserMapper.class),
+                userMapper,
                 mock(SubjectMapper.class),
                 messageService,
                 rescheduleMapper,
@@ -342,5 +344,47 @@ class OrderServiceRescheduleTest {
         verify(rescheduleMapper).updateById(r);
         verify(messageService).send(
                 eq(TUTOR_ID), eq(STUDENT_ID), eq(2), contains("被老师拒绝"));
+    }
+
+    @Test
+    @DisplayName("并发防重：申请调课先锁订单行，同意调课在学生冲突校验前锁学生行")
+    void rescheduleLocksOrderAndStudent() {
+        AppointmentEntity o = order(1);
+        RescheduleEntity r = pending();
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectCount(any())).thenReturn(0L);
+        when(rescheduleMapper.selectOne(any())).thenReturn(r);
+        when(appointmentMapper.countConflict(TUTOR_ID, r.getNewDate(), r.getNewSlot())).thenReturn(0L);
+        when(appointmentMapper.countStudentConflict(
+                STUDENT_ID, r.getNewDate(), r.getNewSlot(), ORDER_ID)).thenReturn(0L);
+        when(rescheduleMapper.handleIfPending(anyLong(), anyInt(), any(), any())).thenReturn(1);
+
+        orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT);
+        org.mockito.InOrder reqOrder = org.mockito.Mockito.inOrder(appointmentMapper);
+        reqOrder.verify(appointmentMapper).lockById(ORDER_ID);
+        reqOrder.verify(appointmentMapper).selectById(ORDER_ID);
+
+        orderService.rescheduleAccept(ORDER_ID, TUTOR_ID);
+        org.mockito.InOrder acceptOrder = org.mockito.Mockito.inOrder(appointmentMapper, userMapper);
+        acceptOrder.verify(appointmentMapper).lockById(ORDER_ID);
+        acceptOrder.verify(userMapper).lockById(STUDENT_ID);
+        acceptOrder.verify(appointmentMapper).countStudentConflict(
+                STUDENT_ID, r.getNewDate(), r.getNewSlot(), ORDER_ID);
+    }
+
+    @Test
+    @DisplayName("调课拒绝理由：落库到申请并随消息送达学生")
+    void rejectWithReasonPersistsAndNotifies() {
+        AppointmentEntity o = order(1);
+        RescheduleEntity r = pending();
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectOne(any())).thenReturn(r);
+        when(rescheduleMapper.handleIfPending(anyLong(), anyInt(), any(), any())).thenReturn(1);
+
+        orderService.rescheduleReject(ORDER_ID, TUTOR_ID, "当天已有其他安排");
+
+        assertEquals("当天已有其他安排", r.getRejectReason());
+        verify(rescheduleMapper).handleIfPending(eq(r.getId()), eq(2), any(), eq("当天已有其他安排"));
+        verify(messageService).send(eq(TUTOR_ID), eq(STUDENT_ID), eq(2), contains("拒绝原因：当天已有其他安排"));
     }
 }
