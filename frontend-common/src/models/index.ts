@@ -245,6 +245,7 @@ export interface ConversationVO {
 /** 私聊头像资料卡（公开展示字段） */
 export interface PeerProfileVO {
   userId: number;
+  tutorId?: number | null;
   name: string;
   role: number;
   roleLabel: string;

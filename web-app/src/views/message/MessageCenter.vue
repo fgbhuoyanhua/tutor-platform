@@ -93,6 +93,7 @@
           </div>
           <div class="chat-input">
             <el-input
+              ref="draftInput"
               v-model="draft"
               type="textarea"
               :rows="2"
@@ -231,7 +232,22 @@
         </div>
       </div>
       <template #footer>
-        <el-button type="primary" @click="peerDialogVisible = false">关闭</el-button>
+        <div class="peer-card-actions">
+          <el-button
+            v-if="peerDetail && peerDetail.userId !== userStore.user?.userId"
+            type="primary"
+            @click="goChatFromProfile"
+          >
+            发消息
+          </el-button>
+          <el-button
+            v-if="peerDetail && peerDetail.role === 2 && peerDetail.tutorId && userStore.role === 1"
+            @click="openTutorHomeFromProfile"
+          >
+            查看老师主页
+          </el-button>
+          <el-button @click="peerDialogVisible = false">关闭</el-button>
+        </div>
       </template>
     </el-dialog>
 
@@ -296,6 +312,7 @@ const msgs = ref<MessageEntity[]>([]);
 const peerAvatar = ref('');
 const peerDetail = ref<PeerProfileVO | null>(null);
 const peerDialogVisible = ref(false);
+const draftInput = ref<{ focus: () => void } | null>(null);
 const draft = ref('');
 const sending = ref(false);
 const loadingMsgs = ref(false);
@@ -378,6 +395,19 @@ async function openPeerProfile(uid?: number | null) {
   } catch (e) {
     ElMessage.error((e as Error).message);
   }
+}
+
+/** 资料卡点“发消息”：关闭资料卡并回到当前会话输入框，行为同微信“发消息” */
+function goChatFromProfile() {
+  peerDialogVisible.value = false;
+  nextTick(() => draftInput.value?.focus());
+}
+
+/** 学生查看老师资料卡后进入项目已有老师主页（可预约/收藏/发消息） */
+function openTutorHomeFromProfile() {
+  const tid = peerDetail.value?.tutorId;
+  peerDialogVisible.value = false;
+  if (tid) router.push({ path: '/tutors', query: { openTutor: String(tid) } });
 }
 
 async function openSession(s: ConversationVO) {
@@ -907,6 +937,8 @@ onUnmounted(() => {
 .peer-card-intro span { color: #909399; }
 .peer-card-intro p { margin: 0; color: #374151; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
 .peer-card-empty { text-align: center; color: #909399; font-size: 13px; padding: 6px 0; }
+.peer-card-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.peer-card-actions .el-button + .el-button { margin-left: 0; }
 
 @media (max-width: 768px) {
   .session-pane { width: 100%; flex-basis: auto; }

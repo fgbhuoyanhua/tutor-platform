@@ -18,6 +18,9 @@ public class PeerProfileVO {
 
     private Long userId;
 
+    /** 老师角色对应的家教档案 id，用于跳转老师主页；非老师为空 */
+    private Long tutorId;
+
     private String name;
 
     /** 1学生 2老师 3管理员 */

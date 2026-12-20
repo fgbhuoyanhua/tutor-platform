@@ -36,6 +36,8 @@
         v-model="input"
         placeholder="输入消息..."
         confirm-type="send"
+        :focus="inputFocus"
+        @blur="onInputBlur"
         @confirm="send"
       />
       <button class="send-btn" :loading="sending" :disabled="sending" @click="send">发送</button>
@@ -91,7 +93,19 @@
           </view>
           <text v-if="pfRegion == '' && pfSubject == '' && pfIntroduce == ''" class="profile-empty">暂未填写更多资料</text>
         </scroll-view>
-        <button class="profile-close-btn" @click="closeProfile">关闭</button>
+        <view class="profile-actions">
+          <button
+            v-if="pfUserId > 0 && pfUserId != myId"
+            class="profile-action-btn profile-action-primary"
+            @click="goChatFromProfile"
+          >发消息</button>
+          <button
+            v-if="myRole == 1 && pfRole == 2 && pfTutorId > 0"
+            class="profile-action-btn profile-action-outline"
+            @click="openTutorHome"
+          >查看老师主页</button>
+          <button class="profile-close-btn" @click="closeProfile">关闭</button>
+        </view>
       </view>
     </view>
 
@@ -122,6 +136,8 @@ export default {
       myId: 0,
       myName: '我',
       myAvatar: '',
+      myRole: 0,
+      inputFocus: false,
       list: [] as UTSJSONObject[],
       input: '',
       scrollTop: 0,
@@ -134,6 +150,8 @@ export default {
       menuTargetId: -1,
       menuCanRecall: true,
       profileVisible: false,
+      pfUserId: 0,
+      pfTutorId: 0,
       pfName: '',
       pfRoleLabel: '',
       pfRole: 0,
@@ -162,6 +180,8 @@ export default {
       this.myAvatar = av != null ? '' + av : ''
       const rn = me['realName']
       this.myName = rn != null ? '' + rn : '我'
+      const rv = me['role']
+      this.myRole = rv != null ? (rv as number) : 0
     }
     if (this.otherName != '') {
       uni.setNavigationBarTitle({ title: this.otherName })
@@ -213,6 +233,9 @@ export default {
       if (uid <= 0) return
       try {
         const p = await getPeerProfile(uid)
+        this.pfUserId = uid
+        const tid = p['tutorId']
+        this.pfTutorId = tid != null ? (tid as number) : 0
         const nm = p['name']
         this.pfName = nm != null && '' + nm != '' ? '' + nm : '用户'
         const av = p['avatar']
@@ -253,6 +276,21 @@ export default {
     },
     closeProfile() {
       this.profileVisible = false
+    },
+    goChatFromProfile() {
+      this.profileVisible = false
+      this.inputFocus = false
+      setTimeout(() => {
+        this.inputFocus = true
+      }, 100)
+    },
+    onInputBlur() {
+      this.inputFocus = false
+    },
+    openTutorHome() {
+      if (this.pfTutorId <= 0) return
+      this.profileVisible = false
+      uni.navigateTo({ url: '/pages/tutor/detail?id=' + this.pfTutorId })
     },
     isMine(m: UTSJSONObject): boolean {
       const fid = m['fromId']
@@ -692,14 +730,37 @@ export default {
   text-align: center;
   padding: 24rpx 0;
 }
+.profile-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  margin-top: 24rpx;
+}
+.profile-action-btn {
+  width: 100%;
+  height: 76rpx;
+  line-height: 76rpx;
+  border-radius: 38rpx;
+  font-size: 28rpx;
+  margin-top: 16rpx;
+}
+.profile-action-primary {
+  background: #4f6ef7;
+  color: #ffffff;
+}
+.profile-action-outline {
+  background: #eef2ff;
+  color: #4f6ef7;
+}
 .profile-close-btn {
   width: 100%;
   height: 76rpx;
   line-height: 76rpx;
   border-radius: 38rpx;
-  background: #4f6ef7;
-  color: #ffffff;
+  background: #ffffff;
+  color: #606266;
   font-size: 28rpx;
-  margin-top: 24rpx;
+  margin-top: 16rpx;
+  border: 2rpx solid #e5e7eb;
 }
 </style>

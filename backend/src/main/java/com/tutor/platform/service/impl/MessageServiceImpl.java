@@ -162,6 +162,7 @@ public class MessageServiceImpl implements MessageService {
                     region = tutor.getCity();
                 }
                 b.region(region)
+                        .tutorId(tutor.getId())
                         .subjectName(subject == null ? null : subject.getName())
                         .grade(tutor.getGrade())
                         .price(tutor.getPrice())
