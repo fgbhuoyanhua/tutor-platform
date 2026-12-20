@@ -15,7 +15,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 /**
  * 预约订单接口：学生提交/取消/完成，老师接单/拒绝，双方查列表
@@ -31,9 +34,15 @@ public class OrderController {
 
     @Operation(summary = "我的订单列表（按角色：学生看发的，老师看收到的）")
     @GetMapping
-    public ApiResponse<PageResult<OrderVO>> list(@RequestParam(defaultValue = "1") long page,
-                                                 @RequestParam(defaultValue = "10") long size) {
-        IPage<OrderVO> p = orderService.pageList(UserContext.getUid(), UserContext.getRole(), page, size);
+    public ApiResponse<PageResult<OrderVO>> list(
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) Long studentId) {
+        IPage<OrderVO> p = orderService.pageList(UserContext.getUid(), UserContext.getRole(),
+                page, size, status, startDate, endDate, studentId);
         return ApiResponse.ok(PageResult.of(p));
     }
 

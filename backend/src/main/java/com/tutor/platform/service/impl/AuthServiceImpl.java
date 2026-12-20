@@ -122,6 +122,9 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(ENCODER.encode(dto.getPassword()));
         user.setRole(dto.getRole());
         user.setRealName(dto.getRealName());
+        if (dto.getRegion() != null && !dto.getRegion().trim().isEmpty()) {
+            user.setRegion(dto.getRegion().trim().substring(0, Math.min(dto.getRegion().trim().length(), 64)));
+        }
         user.setStatus(1);
         user.setCreateTime(LocalDateTime.now());
         try {
@@ -179,6 +182,7 @@ public class AuthServiceImpl implements AuthService {
                 .realName(user.getRealName())
                 .role(user.getRole())
                 .avatar(user.getAvatar())
+                .region(user.getRegion())
                 .build();
     }
 }

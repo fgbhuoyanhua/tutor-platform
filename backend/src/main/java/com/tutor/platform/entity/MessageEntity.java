@@ -30,4 +30,15 @@ public class MessageEntity {
     private Integer isRead;
 
     private LocalDateTime createTime;
+
+    /** 0正常 1已撤回（仅私信） */
+    private Integer recalled;
+
+    private LocalDateTime recalledTime;
+
+    /** 发送方是否已删除 */
+    private Integer deletedFrom;
+
+    /** 接收方是否已删除 */
+    private Integer deletedTo;
 }

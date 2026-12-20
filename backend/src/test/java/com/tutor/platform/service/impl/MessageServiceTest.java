@@ -62,19 +62,22 @@ class MessageServiceTest {
 
         messageService.deleteRead(STUDENT_ID);
 
-        assertEquals(0, countByContent(notice1), "已读预约通知应被删除");
-        assertEquals(0, countByContent(notice2), "已读订单通知应被删除");
-        assertEquals(1, countByContent(privateMsg), "type=4 的已读私信不能被删除");
-        assertEquals(1, countByContent(unreadNotice), "未读通知不应被删除");
-        assertEquals(1, countByContent(unreadPrivate), "未读私信不应被删除");
+        assertEquals(1, getDeletedTo(notice1), "已读预约通知对接收方应逻辑删除");
+        assertEquals(1, getDeletedTo(notice2), "已读订单通知对接收方应逻辑删除");
+        assertEquals(0, getDeletedTo(privateMsg), "type=4 的已读私信不能被全部已读删除");
+        assertEquals(0, getDeletedTo(unreadNotice), "未读通知不应被删除");
+        assertEquals(0, getDeletedTo(unreadPrivate), "未读私信不应被删除");
+        assertFalse(messageService.listByUser(STUDENT_ID).stream()
+                .anyMatch(m -> notice1.equals(m.getContent())), "通知列表不再显示已删除通知");
     }
 
     @Test
-    @DisplayName("全部已读：当前实现不区分通知和私信，type=4 私信也会被置为已读")
-    void markReadAlsoMarksPrivateMessages() {
+    @DisplayName("全部已读：只处理通知 type1/2/3，type=4 私信保持未读")
+    void markReadOnlyMarksNotifications() {
         String notice = marker("mark-all-notice");
         String privateMsg = marker("mark-all-private");
 
+        int basePrivateUnread = messageService.unreadCounts(STUDENT_ID).get("privateUnread");
         messageService.send(TUTOR_ID, STUDENT_ID, 1, notice);
         messageService.send(TUTOR_ID, STUDENT_ID, 4, privateMsg);
         assertEquals(0, isReadInDb(notice), "通知初始应为未读");
@@ -83,9 +86,10 @@ class MessageServiceTest {
         messageService.markRead(STUDENT_ID);
 
         assertEquals(1, isReadInDb(notice), "通知应被全部已读");
-        // 这是当前实现的真实行为，不是产品规则想要的“只处理通知”
-        assertEquals(1, isReadInDb(privateMsg), "markRead 没有 type 条件，私信也会被置为已读");
-        assertEquals(0, messageService.unreadCount(STUDENT_ID), "全部已读后未读数应为 0");
+        assertEquals(0, isReadInDb(privateMsg), "markRead 不处理私信，私信保持未读");
+        Map<String, Integer> counts = messageService.unreadCounts(STUDENT_ID);
+        assertEquals(basePrivateUnread + 1, counts.get("privateUnread"), "私信未读单独统计且不被全部已读清掉");
+        assertEquals(0, counts.get("noticeUnread"), "通知未读为 0");
     }
 
     @Test
@@ -144,10 +148,10 @@ class MessageServiceTest {
         markReadInDb(content);
 
         messageService.deleteRead(TUTOR_ID);
-        assertEquals(1, countByContent(content), "非接收方删除时不能动别人的通知");
+        assertEquals(0, getDeletedTo(content), "非接收方删除时不能动别人的通知");
 
         messageService.deleteRead(STUDENT_ID);
-        assertEquals(0, countByContent(content), "接收方本人可以删除自己的已读通知");
+        assertEquals(1, getDeletedTo(content), "接收方本人可以逻辑删除自己的已读通知");
     }
 
     @Test
@@ -184,6 +188,12 @@ class MessageServiceTest {
     private int isReadInDb(String content) {
         Number value = jdbcTemplate.queryForObject(
                 "SELECT is_read FROM message WHERE content = ?", Number.class, content);
+        return value == null ? -1 : value.intValue();
+    }
+
+    private int getDeletedTo(String content) {
+        Number value = jdbcTemplate.queryForObject(
+                "SELECT deleted_to FROM message WHERE content = ?", Number.class, content);
         return value == null ? -1 : value.intValue();
     }
 

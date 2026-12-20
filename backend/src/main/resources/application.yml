@@ -71,6 +71,12 @@ app:
   upload:
     # 证明材料存储根目录，生产用 UPLOAD_DIR 覆盖
     dir: ${UPLOAD_DIR:E:/毕业设计/project/uploads}
+  # 管理员联系方式（只读配置，登录页忘记密码说明 / 联系管理员入口展示）
+  contact:
+    email: ${ADMIN_CONTACT_EMAIL:jiajiao-admin@example.com}
+    phone: ${ADMIN_CONTACT_PHONE:13800000001}
+    qq: ${ADMIN_CONTACT_QQ:123456789}
+    wechat: ${ADMIN_CONTACT_WECHAT:tutor_platform_admin}
   # 写接口限流：limit 为窗口内允许次数，window 单位为秒；Redis 不可用时降级放行
   rate-limit:
     order:

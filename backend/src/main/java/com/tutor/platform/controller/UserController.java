@@ -27,7 +27,13 @@ public class UserController {
 
     private final UserService userService;
 
-    @Operation(summary = "修改个人资料（真实姓名/头像）")
+    @Operation(summary = "当前登录用户资料（含地区）")
+    @GetMapping("/profile")
+    public ApiResponse<com.tutor.platform.entity.UserEntity> profile() {
+        return ApiResponse.ok(userService.currentProfile(UserContext.getUid()));
+    }
+
+    @Operation(summary = "修改个人资料（真实姓名/头像/所在地区）")
     @PutMapping("/profile")
     public ApiResponse<Void> updateProfile(@Valid @RequestBody ProfileUpdateDTO dto) {
         userService.updateProfile(UserContext.getUid(), dto);
@@ -41,7 +47,7 @@ public class UserController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "上传头像（≤2MB，仅 jpg/jpeg/png）")
+    @Operation(summary = "上传头像（≤5MB，仅 jpg/jpeg/png）")
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<String> uploadAvatar(@RequestParam("file") MultipartFile file) {
         return ApiResponse.ok(userService.uploadAvatar(UserContext.getUid(), file));

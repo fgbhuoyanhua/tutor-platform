@@ -10,6 +10,7 @@ import org.apache.ibatis.annotations.Update;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface WaitlistMapper extends BaseMapper<WaitlistEntity> {
@@ -65,4 +66,29 @@ public interface WaitlistMapper extends BaseMapper<WaitlistEntity> {
                       @Param("tutorId") Long tutorId,
                       @Param("date") LocalDate date,
                       @Param("timeSlot") String timeSlot);
+
+    /** 某老师某时段当前活动候补人数（status 0/1） */
+    @Select("SELECT COUNT(*) FROM slot_waitlist WHERE tutor_id = #{tutorId} AND appoint_date = #{date} " +
+            "AND time_slot = #{timeSlot} AND status IN (0, 1)")
+    long countActiveBySlot(@Param("tutorId") Long tutorId,
+                           @Param("date") LocalDate date,
+                           @Param("timeSlot") String timeSlot);
+
+    /** 当前候补在队列中的序号（含自己，按 create_time, id 升序） */
+    @Select("SELECT COUNT(*) FROM slot_waitlist WHERE tutor_id = #{tutorId} AND appoint_date = #{date} " +
+            "AND time_slot = #{timeSlot} AND status IN (0, 1) AND " +
+            "(create_time < #{createTime} OR (create_time = #{createTime} AND id <= #{id}))")
+    long countAhead(@Param("tutorId") Long tutorId,
+                    @Param("date") LocalDate date,
+                    @Param("timeSlot") String timeSlot,
+                    @Param("createTime") LocalDateTime createTime,
+                    @Param("id") Long id);
+
+    /** 老师端/管理员候补队列：tutorId 为空查全部，按日期时段与排队先后排序 */
+    @Select("<script>" +
+            "SELECT * FROM slot_waitlist " +
+            "<where><if test='tutorId != null'>tutor_id = #{tutorId}</if></where>" +
+            " ORDER BY appoint_date ASC, time_slot ASC, create_time ASC, id ASC" +
+            "</script>")
+    List<WaitlistEntity> selectQueue(@Param("tutorId") Long tutorId);
 }

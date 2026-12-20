@@ -1,6 +1,7 @@
 package com.tutor.platform.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -32,4 +33,8 @@ public class AnnouncementEntity {
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;
+
+    /** 当前登录用户是否已读（非表字段） */
+    @TableField(exist = false)
+    private Boolean isRead;
 }

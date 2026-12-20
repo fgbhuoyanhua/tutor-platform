@@ -129,6 +129,15 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
             "WHERE tutor_id = #{tutorId} GROUP BY status ORDER BY status")
     List<Map<String, Object>> statusDistribution(@Param("tutorId") Long tutorId);
 
+    /** 某老师日期范围内已被有效/已完成订单占用的日期时段 */
+    @Select("SELECT appoint_date AS appointDate, time_slot AS timeSlot, COUNT(*) AS cnt " +
+            "FROM appointment WHERE tutor_id = #{tutorId} AND appoint_date BETWEEN #{from} AND #{to} " +
+            "AND status IN (0, 1, 2, 3) GROUP BY appoint_date, time_slot " +
+            "ORDER BY appoint_date ASC, time_slot ASC")
+    List<Map<String, Object>> selectOccupiedSlots(@Param("tutorId") Long tutorId,
+                                                   @Param("from") LocalDate from,
+                                                   @Param("to") LocalDate to);
+
     // ==================== 超时未确认（二期） ====================
 
     /**

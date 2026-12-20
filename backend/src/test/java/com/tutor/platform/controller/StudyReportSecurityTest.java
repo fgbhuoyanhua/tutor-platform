@@ -135,19 +135,48 @@ class StudyReportSecurityTest {
     }
 
     @Test
-    @DisplayName("老师角色访问学生报告接口：@RequireRole 拦截为 403")
-    void tutorRoleIsRejected() throws Exception {
+    @DisplayName("订单老师本人可以查看该订单的学习报告")
+    void tutorCanViewOrderReport() {
         UserContext.set(2L, UserContext.ROLE_TUTOR);
-        HandlerMethod handler = new HandlerMethod(
-                controller, StudyReportController.class.getMethod("getReport", Long.class));
+        StudyReportEntity report = report("函数与导数");
+        AppointmentEntity order = order(REPORT_ORDER_ID, STUDENT_A_ID);
+        when(reportMapper.selectOne(any())).thenReturn(report);
+        when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(order);
+
+        ApiResponse<StudyReportEntity> response = controller.getReport(REPORT_ORDER_ID);
+
+        assertEquals(200, response.getCode());
+        assertSame(report, response.getData());
+    }
+
+    @Test
+    @DisplayName("管理员可以查看任意订单的学习报告")
+    void adminCanViewAnyOrderReport() {
+        UserContext.set(1L, UserContext.ROLE_ADMIN);
+        StudyReportEntity report = report("函数与导数");
+        AppointmentEntity order = order(REPORT_ORDER_ID, STUDENT_B_ID);
+        when(reportMapper.selectOne(any())).thenReturn(report);
+        when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(order);
+
+        ApiResponse<StudyReportEntity> response = controller.getReport(REPORT_ORDER_ID);
+
+        assertEquals(200, response.getCode());
+        assertSame(report, response.getData());
+    }
+
+    @Test
+    @DisplayName("其他老师不能查看非本人订单的学习报告：403")
+    void otherTutorIsRejected() {
+        UserContext.set(99L, UserContext.ROLE_TUTOR);
+        AppointmentEntity order = order(REPORT_ORDER_ID, STUDENT_A_ID);
+        order.setTutorId(2L);
+        when(appointmentMapper.selectById(REPORT_ORDER_ID)).thenReturn(order);
 
         BizException ex = assertThrows(BizException.class,
-                () -> new RoleInterceptor().preHandle(null, null, handler));
+                () -> controller.getReport(REPORT_ORDER_ID));
 
         assertEquals(403, ex.getCode());
-        assertEquals("无权限访问", ex.getMessage());
         verify(reportMapper, never()).selectOne(any());
-        verifyNoInteractions(appointmentMapper);
     }
 
     @Test
@@ -191,6 +220,7 @@ class StudyReportSecurityTest {
         order.setId(orderId);
         order.setStudentId(studentId);
         order.setTutorId(2L);
+        order.setStatus(3);
         return order;
     }
 }

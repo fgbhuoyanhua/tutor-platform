@@ -27,4 +27,6 @@ public class StudyReportEntity {
     private String content;
 
     private LocalDateTime createTime;
+
+    private LocalDateTime updateTime;
 }

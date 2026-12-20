@@ -33,6 +33,9 @@ public class UserEntity {
 
     private String avatar;
 
+    /** 所在地区/城市 */
+    private String region;
+
     /** 0禁用 1正常 */
     private Integer status;
 

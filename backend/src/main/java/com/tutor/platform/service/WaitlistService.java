@@ -1,6 +1,7 @@
 package com.tutor.platform.service;
 
 import com.tutor.platform.dto.WaitlistCreateDTO;
+import com.tutor.platform.vo.WaitlistSlotVO;
 import com.tutor.platform.vo.WaitlistVO;
 
 import java.time.LocalDate;
@@ -13,6 +14,12 @@ public interface WaitlistService {
     Long join(Long studentId, WaitlistCreateDTO dto);
 
     List<WaitlistVO> my(Long studentId);
+
+    /** 当前学生可候补的已占用时段（未来 30 天，排除自己已有课/已候补） */
+    List<WaitlistSlotVO> availableSlots(Long studentId, Long tutorId);
+
+    /** 老师端/管理员候补队列 */
+    List<WaitlistVO> tutorList(Long requesterId, Integer role, Long tutorUserId);
 
     void cancel(Long studentId, Long waitlistId);
 

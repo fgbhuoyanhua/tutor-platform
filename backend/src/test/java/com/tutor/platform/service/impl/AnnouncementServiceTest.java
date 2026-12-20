@@ -4,6 +4,7 @@ import com.tutor.platform.common.BizException;
 import com.tutor.platform.dto.AnnouncementSaveDTO;
 import com.tutor.platform.entity.AnnouncementEntity;
 import com.tutor.platform.mapper.AnnouncementMapper;
+import com.tutor.platform.mapper.AnnouncementReadMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,12 +19,14 @@ import static org.mockito.Mockito.*;
 class AnnouncementServiceTest {
 
     private AnnouncementMapper mapper;
+    private AnnouncementReadMapper readMapper;
     private AnnouncementServiceImpl service;
 
     @BeforeEach
     void setUp() {
         mapper = mock(AnnouncementMapper.class);
-        service = new AnnouncementServiceImpl(mapper);
+        readMapper = mock(AnnouncementReadMapper.class);
+        service = new AnnouncementServiceImpl(mapper, readMapper);
     }
 
     private AnnouncementSaveDTO dto(String title, String content, Integer pinned) {
@@ -71,7 +74,7 @@ class AnnouncementServiceTest {
         draft.setId(1L);
         draft.setStatus(0);
         when(mapper.selectById(1L)).thenReturn(draft);
-        BizException e = assertThrows(BizException.class, () -> service.detailPublished(1L));
+        BizException e = assertThrows(BizException.class, () -> service.detailPublished(1L, null));
         assertEquals(404, e.getCode());
         assertEquals("公告不存在", e.getMessage());
     }
@@ -83,7 +86,21 @@ class AnnouncementServiceTest {
         pub.setId(2L);
         pub.setStatus(1);
         when(mapper.selectById(2L)).thenReturn(pub);
-        assertEquals(2L, service.detailPublished(2L).getId());
+        assertEquals(2L, service.detailPublished(2L, null).getId());
+    }
+
+    @Test
+    @DisplayName("未读数 = 已发布总数 - 当前用户已读数；标记已读写 announcement_read")
+    void unreadAndMarkRead() {
+        when(mapper.selectCount(any())).thenReturn(3L);
+        when(readMapper.selectCount(any())).thenReturn(1L);
+        assertEquals(2L, service.unreadCount(7L));
+        AnnouncementEntity pub = new AnnouncementEntity();
+        pub.setId(2L);
+        pub.setStatus(1);
+        when(mapper.selectById(2L)).thenReturn(pub);
+        service.markRead(7L, 2L);
+        verify(readMapper).insertIgnore(2L, 7L);
     }
 
     @Test

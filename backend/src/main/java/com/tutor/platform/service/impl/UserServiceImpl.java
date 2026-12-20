@@ -40,7 +40,7 @@ public class UserServiceImpl implements UserService {
             "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789".toCharArray();
     private static final int TEMP_PASSWORD_LENGTH = 8;
 
-    private static final int MAX_AVATAR_SIZE = 2 * 1024 * 1024;
+    private static final int MAX_AVATAR_SIZE = 5 * 1024 * 1024;
     private static final List<String> ALLOWED_AVATAR_EXT = Arrays.asList("jpg", "jpeg", "png");
     private static final String AVATAR_DIR = "avatar";
     private static final String AVATAR_URL_PREFIX = "/api/users/avatar/";
@@ -66,7 +66,19 @@ public class UserServiceImpl implements UserService {
         if (StringUtils.hasText(dto.getAvatar())) {
             upd.setAvatar(dto.getAvatar());
         }
+        if (dto.getRegion() != null) {
+            upd.setRegion(dto.getRegion().trim());
+        }
         userMapper.updateById(upd);
+    }
+
+    @Override
+    public UserEntity currentProfile(Long uid) {
+        UserEntity user = userMapper.selectById(uid);
+        if (user == null) {
+            throw new BizException(404, "用户不存在");
+        }
+        return user;
     }
 
     @Override
@@ -75,7 +87,7 @@ public class UserServiceImpl implements UserService {
             throw new BizException(400, "请选择要上传的头像图片");
         }
         if (file.getSize() > MAX_AVATAR_SIZE) {
-            throw new BizException(400, "头像不能超过 2MB");
+            throw new BizException(400, "头像不能超过 5MB");
         }
         String original = file.getOriginalFilename();
         String ext = "";

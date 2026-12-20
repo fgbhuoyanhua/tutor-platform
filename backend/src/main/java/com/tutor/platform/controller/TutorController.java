@@ -15,9 +15,11 @@ import com.tutor.platform.vo.TutorVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * 家教信息接口：公开查询已上架列表/详情，老师发布/编辑/收入统计
@@ -59,18 +61,24 @@ public class TutorController {
         return ApiResponse.ok(orderService.incomeByMonth(UserContext.getUid(), month));
     }
 
-    @Operation(summary = "老师近6个月收入趋势")
+    @Operation(summary = "老师收入趋势（支持 startDate/endDate 或 range=1m|3m|1y，默认近6个月）")
     @GetMapping("/income/trend")
     @RequireRole({UserContext.ROLE_TUTOR})
-    public ApiResponse<java.util.List<IncomeVO>> incomeTrend() {
-        return ApiResponse.ok(orderService.incomeLast6Months(UserContext.getUid()));
+    public ApiResponse<java.util.List<IncomeVO>> incomeTrend(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) String range) {
+        return ApiResponse.ok(orderService.incomeTrend(UserContext.getUid(), startDate, endDate, range));
     }
 
-    @Operation(summary = "老师端数据看板（收入/订单/趋势/学科分布/状态分布）")
+    @Operation(summary = "老师端数据看板（支持 startDate/endDate 或 range=1m|3m|1y，默认近6个月）")
     @GetMapping("/dashboard")
     @RequireRole({UserContext.ROLE_TUTOR})
-    public ApiResponse<TutorDashboardVO> dashboard() {
-        return ApiResponse.ok(orderService.dashboard(UserContext.getUid()));
+    public ApiResponse<TutorDashboardVO> dashboard(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) String range) {
+        return ApiResponse.ok(orderService.dashboard(UserContext.getUid(), startDate, endDate, range));
     }
 
     @Operation(summary = "老师的我的学生列表")

@@ -7,6 +7,7 @@ import com.tutor.platform.vo.MyStudentVO;
 import com.tutor.platform.vo.OrderVO;
 import com.tutor.platform.vo.TutorDashboardVO;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -29,20 +30,37 @@ public interface OrderService {
     /** 按角色查订单列表（学生看自己的，老师看收到的） */
     IPage<OrderVO> pageList(Long uid, Integer role, long page, long size);
 
+    /** 按角色查订单列表，支持状态、授课日期范围、学生筛选（老师端） */
+    IPage<OrderVO> pageList(Long uid, Integer role, long page, long size,
+                            Integer status, LocalDate startDate, LocalDate endDate, Long studentId);
+
     /** 老师收入统计（按授课月份，仅已完成订单） */
     IncomeVO incomeByMonth(Long tutorId, String month);
 
     /** 老师近6个月收入趋势 */
     List<IncomeVO> incomeLast6Months(Long tutorId);
 
-    /** 老师端数据看板汇总（收入/订单/趋势/学科分布/状态分布） */
+    /** 老师收入趋势（按时间范围，跨度≤62天按天、否则按月） */
+    List<IncomeVO> incomeTrend(Long tutorId, LocalDate startDate, LocalDate endDate, String range);
+
+    /** 老师端数据看板默认近6个月 */
     TutorDashboardVO dashboard(Long tutorId);
+
+    /** 老师端数据看板（按时间范围：startDate/endDate 或 range=1m|3m|1y） */
+    TutorDashboardVO dashboard(Long tutorId, LocalDate startDate, LocalDate endDate, String range);
 
     /** 老师"我的学生"聚合列表 */
     List<MyStudentVO> myStudents(Long tutorId);
 
     /** 管理员：全量订单分页查询（可按状态筛选） */
     IPage<OrderVO> adminPage(Integer status, long page, long size);
+
+    /** 管理员：全量订单分页查询（状态/关键词/授课日期范围） */
+    IPage<OrderVO> adminPage(Integer status, String keyword, LocalDate startDate, LocalDate endDate,
+                             long page, long size);
+
+    /** 管理员：订单详情 */
+    OrderVO adminOrderDetail(Long orderId);
 
     /** 学生发起调课申请（仅已预约订单） */
     void rescheduleRequest(Long orderId, Long studentId, String newDate, String newSlot);

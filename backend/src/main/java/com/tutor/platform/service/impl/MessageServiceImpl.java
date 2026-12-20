@@ -1,6 +1,8 @@
 package com.tutor.platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.tutor.platform.common.BizException;
 import com.tutor.platform.entity.MessageEntity;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.MessageMapper;
@@ -15,11 +17,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class MessageServiceImpl implements MessageService {
+
+    private static final String RECALLED_TEXT = "消息已撤回";
 
     private final MessageMapper messageMapper;
     private final UserMapper userMapper;
@@ -32,19 +37,29 @@ public class MessageServiceImpl implements MessageService {
         m.setType(type);
         m.setContent(content);
         m.setIsRead(0);
+        m.setRecalled(0);
+        m.setDeletedFrom(0);
+        m.setDeletedTo(0);
         m.setCreateTime(LocalDateTime.now());
         messageMapper.insert(m);
     }
 
     @Override
     public List<MessageEntity> conversation(Long uid, Long otherId) {
-        // 只拉私信（type=4），订单通知不进聊天记录
+        // 只拉私信（type=4），订单通知不进聊天记录；按当前用户可见性过滤逻辑删除
         List<MessageEntity> list = messageMapper.selectList(new LambdaQueryWrapper<MessageEntity>()
                 .eq(MessageEntity::getType, 4)
+                .and(w -> w.and(a -> a.eq(MessageEntity::getFromId, uid).eq(MessageEntity::getDeletedFrom, 0))
+                        .or(o -> o.eq(MessageEntity::getToId, uid).eq(MessageEntity::getDeletedTo, 0)))
                 .and(w -> w.eq(MessageEntity::getFromId, uid).eq(MessageEntity::getToId, otherId)
                         .or(o -> o.eq(MessageEntity::getFromId, otherId).eq(MessageEntity::getToId, uid)))
                 .orderByAsc(MessageEntity::getCreateTime)
                 .last("limit 200"));
+        for (MessageEntity m : list) {
+            if (m.getRecalled() != null && m.getRecalled() == 1) {
+                m.setContent(RECALLED_TEXT);
+            }
+        }
         // 进入对话：把对方发来、我未读的私信标记已读
         MessageEntity upd = new MessageEntity();
         upd.setIsRead(1);
@@ -60,9 +75,9 @@ public class MessageServiceImpl implements MessageService {
     public List<ConversationVO> conversations(Long uid) {
         List<MessageEntity> msgs = messageMapper.selectList(new LambdaQueryWrapper<MessageEntity>()
                 .eq(MessageEntity::getType, 4)
-                .and(w -> w.eq(MessageEntity::getFromId, uid).or().eq(MessageEntity::getToId, uid))
+                .and(w -> w.and(a -> a.eq(MessageEntity::getFromId, uid).eq(MessageEntity::getDeletedFrom, 0))
+                        .or(o -> o.eq(MessageEntity::getToId, uid).eq(MessageEntity::getDeletedTo, 0)))
                 .orderByDesc(MessageEntity::getCreateTime));
-        // 按对端分组，每组取最新一条；msgs 已按时间倒序，插入序即最新在前
         Map<Long, ConversationVO> map = new LinkedHashMap<>();
         for (MessageEntity m : msgs) {
             Long otherId = m.getFromId().equals(uid) ? m.getToId() : m.getFromId();
@@ -73,14 +88,14 @@ public class MessageServiceImpl implements MessageService {
                 return v;
             });
             if (cv.getLastTime() == null || m.getCreateTime().isAfter(cv.getLastTime())) {
-                cv.setLastContent(m.getContent());
+                boolean recalled = m.getRecalled() != null && m.getRecalled() == 1;
+                cv.setLastContent(recalled ? RECALLED_TEXT : m.getContent());
                 cv.setLastTime(m.getCreateTime());
             }
-            if (m.getToId().equals(uid) && m.getIsRead() == 0) {
+            if (m.getToId().equals(uid) && m.getIsRead() != null && m.getIsRead() == 0) {
                 cv.setUnread(cv.getUnread() + 1);
             }
         }
-        // 批量补姓名
         List<Long> ids = new ArrayList<>(map.keySet());
         if (!ids.isEmpty()) {
             Map<Long, String> names = userMapper.selectBatchIds(ids).stream()
@@ -92,17 +107,40 @@ public class MessageServiceImpl implements MessageService {
 
     @Override
     public List<MessageEntity> listByUser(Long uid) {
+        // 通知列表只展示通知类消息（type 1/2/3），不混入私信 type=4
         return messageMapper.selectList(new LambdaQueryWrapper<MessageEntity>()
                 .eq(MessageEntity::getToId, uid)
+                .in(MessageEntity::getType, 1, 2, 3)
+                .eq(MessageEntity::getDeletedTo, 0)
                 .orderByDesc(MessageEntity::getCreateTime));
     }
 
     @Override
     public int unreadCount(Long uid) {
-        Long c = messageMapper.selectCount(new LambdaQueryWrapper<MessageEntity>()
+        Map<String, Integer> m = unreadCounts(uid);
+        return m.get("total");
+    }
+
+    @Override
+    public Map<String, Integer> unreadCounts(Long uid) {
+        List<MessageEntity> list = messageMapper.selectList(new LambdaQueryWrapper<MessageEntity>()
                 .eq(MessageEntity::getToId, uid)
-                .eq(MessageEntity::getIsRead, 0));
-        return c == null ? 0 : c.intValue();
+                .eq(MessageEntity::getIsRead, 0)
+                .eq(MessageEntity::getDeletedTo, 0));
+        int notice = 0;
+        int chat = 0;
+        for (MessageEntity m : list) {
+            if (m.getType() != null && m.getType() == 4) {
+                chat++;
+            } else {
+                notice++;
+            }
+        }
+        Map<String, Integer> m = new LinkedHashMap<>();
+        m.put("noticeUnread", notice);
+        m.put("privateUnread", chat);
+        m.put("total", notice + chat);
+        return m;
     }
 
     @Override
@@ -111,15 +149,20 @@ public class MessageServiceImpl implements MessageService {
         upd.setIsRead(1);
         messageMapper.update(upd, new LambdaQueryWrapper<MessageEntity>()
                 .eq(MessageEntity::getToId, uid)
-                .eq(MessageEntity::getIsRead, 0));
+                .in(MessageEntity::getType, 1, 2, 3)
+                .eq(MessageEntity::getIsRead, 0)
+                .eq(MessageEntity::getDeletedTo, 0));
     }
 
     @Override
     public void deleteRead(Long uid) {
-        messageMapper.delete(new LambdaQueryWrapper<MessageEntity>()
+        MessageEntity upd = new MessageEntity();
+        upd.setDeletedTo(1);
+        messageMapper.update(upd, new LambdaQueryWrapper<MessageEntity>()
                 .eq(MessageEntity::getToId, uid)
                 .eq(MessageEntity::getIsRead, 1)
-                .ne(MessageEntity::getType, 4));
+                .ne(MessageEntity::getType, 4)
+                .eq(MessageEntity::getDeletedTo, 0));
     }
 
     @Override
@@ -129,5 +172,52 @@ public class MessageServiceImpl implements MessageService {
         messageMapper.update(upd, new LambdaQueryWrapper<MessageEntity>()
                 .eq(MessageEntity::getId, msgId)
                 .eq(MessageEntity::getToId, uid));
+    }
+
+    @Override
+    public void recall(Long uid, Long msgId) {
+        MessageEntity m = msgId == null ? null : messageMapper.selectById(msgId);
+        if (m == null) {
+            throw new BizException(404, "消息不存在");
+        }
+        if (!Objects.equals(m.getFromId(), uid)) {
+            throw new BizException(403, "只能撤回自己发送的消息");
+        }
+        if (m.getType() == null || m.getType() != 4) {
+            throw new BizException(400, "仅私信支持撤回");
+        }
+        if (m.getRecalled() != null && m.getRecalled() == 1) {
+            return;
+        }
+        if (m.getCreateTime() != null && m.getCreateTime().isBefore(LocalDateTime.now().minusMinutes(2))) {
+            throw new BizException(400, "消息发送已超过 2 分钟，无法撤回，可删除该消息");
+        }
+        MessageEntity upd = new MessageEntity();
+        upd.setId(msgId);
+        upd.setRecalled(1);
+        upd.setRecalledTime(LocalDateTime.now());
+        messageMapper.updateById(upd);
+    }
+
+    @Override
+    public void deleteMessage(Long uid, Long msgId) {
+        MessageEntity m = msgId == null ? null : messageMapper.selectById(msgId);
+        if (m == null) {
+            throw new BizException(404, "消息不存在");
+        }
+        boolean isFrom = Objects.equals(m.getFromId(), uid);
+        boolean isTo = Objects.equals(m.getToId(), uid);
+        if (!isFrom && !isTo) {
+            throw new BizException(403, "无权删除该消息");
+        }
+        LambdaUpdateWrapper<MessageEntity> uw = new LambdaUpdateWrapper<MessageEntity>()
+                .eq(MessageEntity::getId, msgId);
+        if (isFrom) {
+            uw.set(MessageEntity::getDeletedFrom, 1);
+        }
+        if (isTo) {
+            uw.set(MessageEntity::getDeletedTo, 1);
+        }
+        messageMapper.update(null, uw);
     }
 }

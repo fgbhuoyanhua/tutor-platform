@@ -26,4 +26,7 @@ public class LoginVO {
     private Integer role;
 
     private String avatar;
+
+    /** 所在地区/城市 */
+    private String region;
 }

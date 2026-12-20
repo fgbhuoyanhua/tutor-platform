@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
 class UserAvatarTest {
 
     private static final Long UID = 1L;
-    private static final int TWO_MB = 2 * 1024 * 1024;
+    private static final int FIVE_MB = 5 * 1024 * 1024;
 
     @TempDir
     Path tempDir;
@@ -55,14 +55,14 @@ class UserAvatarTest {
     }
 
     @Test
-    @DisplayName("2MB 边界：正好 2MB 通过并写回 avatar")
-    void exactlyTwoMbAccepted() throws Exception {
-        String url = service.uploadAvatar(UID, file("a.jpg", "image/jpeg", TWO_MB));
+    @DisplayName("5MB 边界：正好 5MB 通过并写回 avatar")
+    void exactlyFiveMbAccepted() throws Exception {
+        String url = service.uploadAvatar(UID, file("a.jpg", "image/jpeg", FIVE_MB));
         assertTrue(url.startsWith("/api/users/avatar/1/"), "返回相对路径");
         String name = url.substring(url.lastIndexOf('/') + 1);
         Path saved = tempDir.resolve("avatar").resolve("1").resolve(name);
         assertTrue(Files.exists(saved), "文件应落盘");
-        assertEquals(TWO_MB, Files.size(saved));
+        assertEquals(FIVE_MB, Files.size(saved));
 
         ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
         verify(userMapper).updateById(captor.capture());
@@ -70,12 +70,12 @@ class UserAvatarTest {
     }
 
     @Test
-    @DisplayName("2MB 边界：超 1 字节拒绝，且不落盘")
-    void overTwoMbRejected() {
+    @DisplayName("5MB 边界：超 1 字节拒绝，且不落盘")
+    void overFiveMbRejected() {
         BizException e = assertThrows(BizException.class,
-                () -> service.uploadAvatar(UID, file("a.jpg", "image/jpeg", TWO_MB + 1)));
+                () -> service.uploadAvatar(UID, file("a.jpg", "image/jpeg", FIVE_MB + 1)));
         assertEquals(400, e.getCode());
-        assertEquals("头像不能超过 2MB", e.getMessage());
+        assertEquals("头像不能超过 5MB", e.getMessage());
         assertFalse(Files.exists(tempDir.resolve("avatar")), "拒绝时不应创建目录");
     }
 

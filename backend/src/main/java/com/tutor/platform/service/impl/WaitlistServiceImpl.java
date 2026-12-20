@@ -3,6 +3,7 @@ package com.tutor.platform.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.BookingRules;
+import com.tutor.platform.common.UserContext;
 import com.tutor.platform.config.WaitlistProperties;
 import com.tutor.platform.dto.WaitlistCreateDTO;
 import com.tutor.platform.entity.SubjectEntity;
@@ -16,6 +17,7 @@ import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.mapper.WaitlistMapper;
 import com.tutor.platform.service.MessageService;
 import com.tutor.platform.service.WaitlistService;
+import com.tutor.platform.vo.WaitlistSlotVO;
 import com.tutor.platform.vo.WaitlistVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -102,7 +104,68 @@ public class WaitlistServiceImpl implements WaitlistService {
 
     @Override
     public List<WaitlistVO> my(Long studentId) {
-        List<WaitlistEntity> list = waitlistMapper.selectByStudent(studentId);
+        return toVOs(waitlistMapper.selectByStudent(studentId), false);
+    }
+
+    @Override
+    public List<WaitlistSlotVO> availableSlots(Long studentId, Long tutorId) {
+        if (tutorId == null) {
+            throw new BizException(400, "请选择家教");
+        }
+        TutorEntity tutor = tutorMapper.selectById(tutorId);
+        if (tutor == null || tutor.getStatus() == null || tutor.getStatus() != 1) {
+            throw new BizException(400, "家教信息不存在或未上架");
+        }
+        if (Objects.equals(tutor.getUserId(), studentId)) {
+            throw new BizException(400, "不能预约自己的家教信息");
+        }
+        LocalDate from = BookingRules.today();
+        LocalDate to = from.plusDays(BookingRules.MAX_ADVANCE_DAYS);
+        List<Map<String, Object>> rows = appointmentMapper.selectOccupiedSlots(tutor.getUserId(), from, to);
+        List<WaitlistSlotVO> result = new ArrayList<>();
+        if (rows == null) {
+            return result;
+        }
+        for (Map<String, Object> row : rows) {
+            LocalDate date = row.get("appointDate") == null ? null
+                    : LocalDate.parse(row.get("appointDate").toString());
+            String slot = row.get("timeSlot") == null ? null : row.get("timeSlot").toString();
+            if (date == null || !BookingRules.isValidSlot(slot)) {
+                continue;
+            }
+            if (date.isBefore(from) || date.isAfter(to)) {
+                continue;
+            }
+            // 学生自己在该时段已有订单/课程则不可候补
+            if (appointmentMapper.countStudentConflict(studentId, date, slot.trim(), null) > 0) {
+                continue;
+            }
+            // 已在该时段候补则不可重复候补
+            if (waitlistMapper.countActive(studentId, tutor.getUserId(), date, slot.trim()) > 0) {
+                continue;
+            }
+            long waiting = waitlistMapper.countActiveBySlot(tutor.getUserId(), date, slot.trim());
+            result.add(WaitlistSlotVO.builder()
+                    .tutorId(tutor.getId())
+                    .appointDate(date)
+                    .timeSlot(slot.trim())
+                    .waitCount(waiting)
+                    .queueLength(waiting)
+                    .build());
+        }
+        return result;
+    }
+
+    @Override
+    public List<WaitlistVO> tutorList(Long requesterId, Integer role, Long tutorUserId) {
+        Long queryTutor = tutorUserId;
+        if (role == null || role != UserContext.ROLE_ADMIN) {
+            queryTutor = requesterId;
+        }
+        return toVOs(waitlistMapper.selectQueue(queryTutor), true);
+    }
+
+    private List<WaitlistVO> toVOs(List<WaitlistEntity> list, boolean includeStudent) {
         if (list == null || list.isEmpty()) {
             return Collections.emptyList();
         }
@@ -114,19 +177,35 @@ public class WaitlistServiceImpl implements WaitlistService {
         List<TutorEntity> tutors = tutorUserIds.isEmpty() ? Collections.emptyList()
                 : tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
                 .in(TutorEntity::getUserId, tutorUserIds)
-                .orderByAsc(TutorEntity::getId));
-        Map<Long, TutorEntity> tutorByUser = tutors.stream()
-                .collect(Collectors.toMap(TutorEntity::getUserId, t -> t, (a, b) -> a));
+                .orderByDesc(TutorEntity::getId));
+        Map<Long, TutorEntity> tutorByUser = new java.util.LinkedHashMap<>();
+        for (TutorEntity t : tutors) {
+            tutorByUser.putIfAbsent(t.getUserId(), t);
+        }
         List<Long> subjectIds = tutors.stream().map(TutorEntity::getSubjectId)
                 .filter(Objects::nonNull).distinct().collect(Collectors.toList());
         Map<Long, SubjectEntity> subjectMap = subjectIds.isEmpty() ? Collections.emptyMap()
                 : subjectMapper.selectBatchIds(subjectIds).stream()
                 .collect(Collectors.toMap(SubjectEntity::getId, s -> s));
+        Map<Long, UserEntity> studentMap = Collections.emptyMap();
+        if (includeStudent) {
+            List<Long> studentIds = list.stream().map(WaitlistEntity::getStudentId)
+                    .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+            studentMap = studentIds.isEmpty() ? Collections.emptyMap()
+                    : userMapper.selectBatchIds(studentIds).stream()
+                    .collect(Collectors.toMap(UserEntity::getId, u -> u));
+        }
         List<WaitlistVO> result = new ArrayList<>();
         for (WaitlistEntity w : list) {
             UserEntity u = userMap.get(w.getTutorId());
             TutorEntity t = tutorByUser.get(w.getTutorId());
             SubjectEntity s = t == null ? null : subjectMap.get(t.getSubjectId());
+            Integer pos = null;
+            if (w.getStatus() != null && (w.getStatus() == 0 || w.getStatus() == 1)) {
+                pos = (int) waitlistMapper.countAhead(w.getTutorId(), w.getAppointDate(), w.getTimeSlot(),
+                        w.getCreateTime(), w.getId());
+            }
+            UserEntity stu = w.getStudentId() == null ? null : studentMap.get(w.getStudentId());
             result.add(WaitlistVO.builder()
                     .id(w.getId())
                     .tutorId(t == null ? null : t.getId())
@@ -140,6 +219,9 @@ public class WaitlistServiceImpl implements WaitlistService {
                     .createTime(w.getCreateTime())
                     .notifiedAt(w.getNotifiedAt())
                     .expireTime(w.getExpireTime())
+                    .studentId(w.getStudentId())
+                    .studentName(stu == null ? null : stu.getRealName())
+                    .queuePosition(pos)
                     .build());
         }
         return result;

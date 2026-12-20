@@ -14,8 +14,11 @@ import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.AdminLogEntity;
 import com.tutor.platform.entity.TutorEntity;
 import com.tutor.platform.entity.UserEntity;
+import com.tutor.platform.entity.ComplaintEntity;
+import com.tutor.platform.entity.TutorViolationEntity;
 import com.tutor.platform.mapper.AdminLogMapper;
 import com.tutor.platform.mapper.AppointmentMapper;
+import com.tutor.platform.mapper.ComplaintMapper;
 import com.tutor.platform.mapper.SubjectMapper;
 import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.TutorViolationMapper;
@@ -26,14 +29,23 @@ import com.tutor.platform.security.UserStatusCache;
 import com.tutor.platform.service.OrderService;
 import com.tutor.platform.service.TutorService;
 import com.tutor.platform.service.UserService;
+import com.tutor.platform.vo.AdminTutorAuditVO;
 import com.tutor.platform.vo.AdminUserVO;
 import com.tutor.platform.vo.OrderVO;
+import com.tutor.platform.vo.TutorOptionVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -55,18 +67,30 @@ public class AdminController {
     private final AdminLogMapper adminLogMapper;
     private final SubjectMapper subjectMapper;
     private final TutorViolationMapper tutorViolationMapper;
+    private final ComplaintMapper complaintMapper;
     private final PenaltyProperties penaltyProperties;
     private final UserStatusCache userStatusCache;
     private final CacheEvictor cacheEvictor;
 
-    @Operation(summary = "全量订单监管（可按状态筛选）")
+    @Operation(summary = "全量订单监管（按状态/关键词/授课日期筛选）")
     @GetMapping("/orders")
     @RequireRole({UserContext.ROLE_ADMIN})
-    public ApiResponse<PageResult<OrderVO>> orders(@RequestParam(required = false) Integer status,
-                                                   @RequestParam(defaultValue = "1") long page,
-                                                   @RequestParam(defaultValue = "10") long size) {
-        IPage<OrderVO> p = orderService.adminPage(status, page, size);
+    public ApiResponse<PageResult<OrderVO>> orders(
+            @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "10") long size) {
+        IPage<OrderVO> p = orderService.adminPage(status, keyword, startDate, endDate, page, size);
         return ApiResponse.ok(PageResult.of(p));
+    }
+
+    @Operation(summary = "管理端订单详情")
+    @GetMapping("/orders/{id}")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    public ApiResponse<OrderVO> orderDetail(@PathVariable Long id) {
+        return ApiResponse.ok(orderService.adminOrderDetail(id));
     }
 
     @Operation(summary = "新增科目分类")
@@ -163,12 +187,73 @@ public class AdminController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "待审核家教信息列表")
+    @Operation(summary = "待审核家教信息列表（含老师账号/科目完整信息，供审核详情弹窗）")
     @GetMapping("/tutors/pending")
     @RequireRole({UserContext.ROLE_ADMIN})
-    public ApiResponse<List<TutorEntity>> pendingTutors() {
-        return ApiResponse.ok(tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
-                .eq(TutorEntity::getStatus, 0)));
+    public ApiResponse<List<AdminTutorAuditVO>> pendingTutors() {
+        List<TutorEntity> tutors = tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
+                .eq(TutorEntity::getStatus, 0).orderByDesc(TutorEntity::getCreateTime));
+        List<Long> uids = tutors.stream().map(TutorEntity::getUserId).distinct().toList();
+        Map<Long, UserEntity> umap = new HashMap<>();
+        if (!uids.isEmpty()) {
+            userMapper.selectBatchIds(uids).forEach(u -> umap.put(u.getId(), u));
+        }
+        List<Long> sids = tutors.stream().map(TutorEntity::getSubjectId).filter(java.util.Objects::nonNull)
+                .distinct().toList();
+        Map<Long, String> smap = new HashMap<>();
+        if (!sids.isEmpty()) {
+            subjectMapper.selectBatchIds(sids).forEach(s -> smap.put(s.getId(), s.getName()));
+        }
+        List<AdminTutorAuditVO> result = new ArrayList<>();
+        for (TutorEntity t : tutors) {
+            UserEntity u = umap.get(t.getUserId());
+            result.add(AdminTutorAuditVO.builder()
+                    .id(t.getId()).userId(t.getUserId())
+                    .tutorName(u == null ? "未知" : u.getRealName())
+                    .username(u == null ? null : u.getUsername())
+                    .avatar(u == null ? null : u.getAvatar())
+                    .phone(MaskUtil.maskPhone(u == null ? null : u.getPhone()))
+                    .subjectId(t.getSubjectId()).subjectName(smap.get(t.getSubjectId()))
+                    .grade(t.getGrade()).gradeLevel(t.getGradeLevel())
+                    .price(t.getPrice()).introduce(t.getIntroduce()).city(t.getCity())
+                    .school(t.getSchool()).major(t.getMajor())
+                    .status(t.getStatus()).certStatus(t.getCertStatus()).certTime(t.getCertTime())
+                    .creditScore(t.getCreditScore()).createTime(t.getCreateTime())
+                    .build());
+        }
+        return ApiResponse.ok(result);
+    }
+
+    @Operation(summary = "违规筛选下拉：全部老师账号（按 user_id 去重，含待审/下架）")
+    @GetMapping("/tutor-options")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    public ApiResponse<List<TutorOptionVO>> tutorOptions() {
+        List<UserEntity> teachers = userMapper.selectList(new LambdaQueryWrapper<UserEntity>()
+                .eq(UserEntity::getRole, 2).orderByAsc(UserEntity::getId));
+        List<Long> uids = teachers.stream().map(UserEntity::getId).toList();
+        Map<Long, TutorEntity> tutorByUser = new HashMap<>();
+        if (!uids.isEmpty()) {
+            tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
+                    .in(TutorEntity::getUserId, uids).orderByDesc(TutorEntity::getId))
+                    .forEach(t -> tutorByUser.putIfAbsent(t.getUserId(), t));
+        }
+        List<Long> sids = tutorByUser.values().stream().map(TutorEntity::getSubjectId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> smap = new HashMap<>();
+        if (!sids.isEmpty()) {
+            subjectMapper.selectBatchIds(sids).forEach(s -> smap.put(s.getId(), s.getName()));
+        }
+        List<TutorOptionVO> result = new ArrayList<>();
+        for (UserEntity u : teachers) {
+            TutorEntity t = tutorByUser.get(u.getId());
+            result.add(TutorOptionVO.builder()
+                    .tutorId(u.getId())
+                    .tutorName(u.getRealName() == null ? u.getUsername() : u.getRealName())
+                    .subjectName(t == null ? null : smap.get(t.getSubjectId()))
+                    .tutorStatus(t == null ? null : t.getStatus())
+                    .build());
+        }
+        return ApiResponse.ok(result);
     }
 
     @Operation(summary = "用户列表")
@@ -237,6 +322,9 @@ public class AdminController {
                     .restrictUntil(t == null ? null : t.getRestrictUntil())
                     .freezeUntil(u.getFreezeUntil())
                     .banned(banned)
+                    .creditScore(t == null ? null : t.getCreditScore())
+                    .violationCount(t == null ? null : t.getViolationCount())
+                    .penaltyOffline(t == null ? null : t.getPenaltyOffline())
                     .build();
         });
         return ApiResponse.ok(PageResult.of(vo));
@@ -273,6 +361,31 @@ public class AdminController {
         return ApiResponse.ok();
     }
 
+    @Operation(summary = "用户管理：解冻/解封（恢复账号并恢复因处罚强制的下架）")
+    @PutMapping("/users/{id}/unfreeze")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "解冻/解封用户", targetType = "user", target = "#id", detail = "'解除冻结/封禁并恢复可接单'")
+    public ApiResponse<Void> unfreezeUser(@PathVariable Long id) {
+        userMapper.updateStatusAndFreeze(id, 1, null);
+        int relisted = tutorMapper.restoreAfterPenalty(id);
+        if (relisted > 0) {
+            cacheEvictor.evictTutorList();
+        }
+        cacheEvictor.evictDashboard(id);
+        userStatusCache.evict(id);
+        return ApiResponse.ok();
+    }
+
+    @Operation(summary = "用户管理：解除老师限制接单")
+    @PutMapping("/users/{id}/restriction/clear")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "解除接单限制", targetType = "user", target = "#id", detail = "'清空限制截止时间'")
+    public ApiResponse<Void> clearRestriction(@PathVariable Long id) {
+        tutorMapper.clearRestriction(id);
+        cacheEvictor.evictTutorList();
+        return ApiResponse.ok();
+    }
+
     @Operation(summary = "用户管理：重置密码（返回一次性临时密码）")
     @PutMapping("/users/{userId}/reset-password")
     @RequireRole({UserContext.ROLE_ADMIN})
@@ -282,27 +395,127 @@ public class AdminController {
         return ApiResponse.ok(userService.resetPasswordByAdmin(userId, UserContext.getUid()));
     }
 
-    @Operation(summary = "管理员操作日志")
+    @Operation(summary = "管理员操作日志（操作人/动作/时间/关键词筛选）")
     @GetMapping("/logs")
     @RequireRole({UserContext.ROLE_ADMIN})
-    public ApiResponse<PageResult<AdminLogEntity>> logs(@RequestParam(defaultValue = "1") long page,
-                                                        @RequestParam(defaultValue = "10") long size) {
+    public ApiResponse<PageResult<AdminLogEntity>> logs(
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String operator,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        LambdaQueryWrapper<AdminLogEntity> qw = new LambdaQueryWrapper<>();
+        qw.like(operator != null && !operator.isBlank(), AdminLogEntity::getAdminName, operator)
+                .like(action != null && !action.isBlank(), AdminLogEntity::getAction, action);
+        if (startDate != null) {
+            qw.ge(AdminLogEntity::getCreateTime, startDate.atStartOfDay());
+        }
+        if (endDate != null) {
+            qw.le(AdminLogEntity::getCreateTime, endDate.atTime(LocalTime.MAX));
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = keyword.trim();
+            qw.and(w -> w.like(AdminLogEntity::getDetail, kw)
+                    .or().like(AdminLogEntity::getAction, kw)
+                    .or().like(AdminLogEntity::getAdminName, kw)
+                    .or().like(AdminLogEntity::getTargetType, kw));
+        }
+        qw.orderByDesc(AdminLogEntity::getCreateTime).orderByDesc(AdminLogEntity::getId);
         IPage<AdminLogEntity> p = adminLogMapper.selectPage(
-                new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)),
-                new LambdaQueryWrapper<AdminLogEntity>().orderByDesc(AdminLogEntity::getCreateTime));
+                new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
         return ApiResponse.ok(PageResult.of(p));
     }
 
-    @Operation(summary = "平台数据统计")
+    @Operation(summary = "平台数据统计（平台级指标：用户/老师/订单/成交额/状态分布/待处理治理/30天趋势）")
     @GetMapping("/stats")
     @RequireRole({UserContext.ROLE_ADMIN})
     public ApiResponse<Map<String, Object>> stats() {
-        Map<String, Object> m = new HashMap<>();
-        m.put("userCount", userMapper.selectCount(null));
-        m.put("tutorCount", tutorMapper.selectCount(null));
-        m.put("orderCount", appointmentMapper.selectCount(null));
-        m.put("finishedOrderCount", appointmentMapper.selectCount(new LambdaQueryWrapper<AppointmentEntity>()
-                .eq(AppointmentEntity::getStatus, 3)));
+        Map<String, Object> m = new LinkedHashMap<>();
+        long userCount = userMapper.selectCount(null);
+        long studentCount = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>().eq(UserEntity::getRole, 1));
+        long teacherCount = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>().eq(UserEntity::getRole, 2));
+        long adminCount = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>().eq(UserEntity::getRole, 3));
+        LocalDateTime todayStart = LocalDate.now().atStartOfDay();
+        long todayNewUsers = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>()
+                .ge(UserEntity::getCreateTime, todayStart));
+        long onlineTutorCount = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>()
+                .eq(UserEntity::getRole, 2).eq(UserEntity::getStatus, 1));
+        long pendingTutorCount = tutorMapper.selectCount(new LambdaQueryWrapper<TutorEntity>()
+                .eq(TutorEntity::getStatus, 0));
+        long totalTutorRows = tutorMapper.selectCount(null);
+        List<AppointmentEntity> allOrders = appointmentMapper.selectList(null);
+        long orderCount = allOrders.size();
+        long finishedOrderCount = 0;
+        long pendingOrderCount = 0;
+        long cancelledOrderCount = 0;
+        BigDecimal totalIncome = BigDecimal.ZERO;
+        long[] statusCounts = new long[6];
+        for (AppointmentEntity o : allOrders) {
+            int st = o.getStatus() == null ? -1 : o.getStatus();
+            if (st >= 0 && st < 6) statusCounts[st]++;
+            if (st == 3) {
+                finishedOrderCount++;
+                if (o.getTotalPrice() != null) totalIncome = totalIncome.add(o.getTotalPrice());
+            }
+            if (st == 0) pendingOrderCount++;
+            if (st == 4 || st == 5) cancelledOrderCount++;
+        }
+        List<Map<String, Object>> statusDist = new ArrayList<>();
+        String[] statusNames = {"待确认", "已预约", "授课中", "已完成", "已取消", "已拒绝"};
+        for (int i = 0; i < 6; i++) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("status", i);
+            row.put("name", statusNames[i]);
+            row.put("count", statusCounts[i]);
+            statusDist.add(row);
+        }
+        long pendingComplaints = complaintMapper.selectCount(new LambdaQueryWrapper<ComplaintEntity>()
+                .eq(ComplaintEntity::getStatus, 0));
+        // 近 30 天趋势（按天聚合订单数与新增用户数）
+        LocalDate today = LocalDate.now();
+        LocalDate from = today.minusDays(29);
+        Map<String, Long> orderByDay = new HashMap<>();
+        Map<String, Long> userByDay = new HashMap<>();
+        for (AppointmentEntity o : allOrders) {
+            if (o.getCreateTime() != null && !o.getCreateTime().toLocalDate().isBefore(from)) {
+                orderByDay.merge(o.getCreateTime().toLocalDate().toString(), 1L, Long::sum);
+            }
+        }
+        List<UserEntity> recentUsers = userMapper.selectList(new LambdaQueryWrapper<UserEntity>()
+                .ge(UserEntity::getCreateTime, from.atStartOfDay()));
+        for (UserEntity u : recentUsers) {
+            if (u.getCreateTime() != null) {
+                userByDay.merge(u.getCreateTime().toLocalDate().toString(), 1L, Long::sum);
+            }
+        }
+        List<Map<String, Object>> trend = new ArrayList<>();
+        for (LocalDate d = from; !d.isAfter(today); d = d.plusDays(1)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("date", d.toString());
+            row.put("orders", orderByDay.getOrDefault(d.toString(), 0L));
+            row.put("users", userByDay.getOrDefault(d.toString(), 0L));
+            trend.add(row);
+        }
+        m.put("userCount", userCount);
+        m.put("studentCount", studentCount);
+        m.put("teacherCount", teacherCount);
+        m.put("adminCount", adminCount);
+        m.put("todayNewUsers", todayNewUsers);
+        m.put("tutorCount", totalTutorRows);
+        m.put("onlineTutorCount", onlineTutorCount);
+        m.put("pendingTutorCount", pendingTutorCount);
+        m.put("orderCount", orderCount);
+        m.put("finishedOrderCount", finishedOrderCount);
+        m.put("pendingOrderCount", pendingOrderCount);
+        m.put("cancelledOrderCount", cancelledOrderCount);
+        m.put("totalIncome", totalIncome);
+        m.put("statusDistribution", statusDist);
+        m.put("pendingComplaints", pendingComplaints);
+        m.put("violationCount", tutorViolationMapper.selectCount(new LambdaQueryWrapper<TutorViolationEntity>()
+                .eq(TutorViolationEntity::getStatus, 1)));
+        m.put("trend", trend);
         return ApiResponse.ok(m);
     }
 }

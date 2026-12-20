@@ -7,13 +7,17 @@ import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.PageParam;
 import com.tutor.platform.dto.AnnouncementSaveDTO;
 import com.tutor.platform.entity.AnnouncementEntity;
+import com.tutor.platform.entity.AnnouncementReadEntity;
 import com.tutor.platform.mapper.AnnouncementMapper;
+import com.tutor.platform.mapper.AnnouncementReadMapper;
 import com.tutor.platform.service.AnnouncementService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * 系统公告实现：新建默认草稿（status=0），发布后公开接口才可见；置顶优先。
@@ -23,25 +27,75 @@ import java.time.LocalDateTime;
 public class AnnouncementServiceImpl implements AnnouncementService {
 
     private final AnnouncementMapper announcementMapper;
+    private final AnnouncementReadMapper announcementReadMapper;
 
     @Override
-    public IPage<AnnouncementEntity> pagePublished(long page, long size) {
+    public IPage<AnnouncementEntity> pagePublished(long page, long size, Long uid) {
         LambdaQueryWrapper<AnnouncementEntity> qw = new LambdaQueryWrapper<>();
         qw.eq(AnnouncementEntity::getStatus, 1)
                 .orderByDesc(AnnouncementEntity::getPinned)
                 .orderByDesc(AnnouncementEntity::getCreateTime)
                 .orderByDesc(AnnouncementEntity::getId);
-        return announcementMapper.selectPage(
+        IPage<AnnouncementEntity> p = announcementMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
+        Set<Long> readIds = uid == null ? new HashSet<>()
+                : new HashSet<>(announcementReadMapper.selectReadIds(uid));
+        if (p.getRecords() != null) {
+            p.getRecords().forEach(a -> a.setIsRead(uid != null && readIds.contains(a.getId())));
+        }
+        return p;
     }
 
     @Override
-    public AnnouncementEntity detailPublished(Long id) {
+    public AnnouncementEntity detailPublished(Long id, Long uid) {
         AnnouncementEntity a = id == null ? null : announcementMapper.selectById(id);
         if (a == null || a.getStatus() == null || a.getStatus() != 1) {
             throw new BizException(404, "公告不存在");
         }
+        boolean read = uid != null && announcementReadMapper.selectCount(
+                new LambdaQueryWrapper<AnnouncementReadEntity>()
+                        .eq(AnnouncementReadEntity::getAnnouncementId, id)
+                        .eq(AnnouncementReadEntity::getUserId, uid)) > 0;
+        a.setIsRead(read);
         return a;
+    }
+
+    @Override
+    public long unreadCount(Long uid) {
+        if (uid == null) {
+            return 0;
+        }
+        Long published = announcementMapper.selectCount(new LambdaQueryWrapper<AnnouncementEntity>()
+                .eq(AnnouncementEntity::getStatus, 1));
+        Long read = announcementReadMapper.selectCount(new LambdaQueryWrapper<AnnouncementReadEntity>()
+                .eq(AnnouncementReadEntity::getUserId, uid)
+                .inSql(AnnouncementReadEntity::getAnnouncementId,
+                        "SELECT id FROM announcement WHERE status = 1"));
+        return Math.max(0, (published == null ? 0 : published) - (read == null ? 0 : read));
+    }
+
+    @Override
+    public void markRead(Long uid, Long announcementId) {
+        if (uid == null) {
+            throw new BizException(401, "请先登录");
+        }
+        AnnouncementEntity a = announcementId == null ? null : announcementMapper.selectById(announcementId);
+        if (a == null || a.getStatus() == null || a.getStatus() != 1) {
+            throw new BizException(404, "公告不存在");
+        }
+        announcementReadMapper.insertIgnore(announcementId, uid);
+    }
+
+    @Override
+    public void markAllRead(Long uid) {
+        if (uid == null) {
+            throw new BizException(401, "请先登录");
+        }
+        java.util.List<AnnouncementEntity> list = announcementMapper.selectList(
+                new LambdaQueryWrapper<AnnouncementEntity>().eq(AnnouncementEntity::getStatus, 1));
+        for (AnnouncementEntity a : list) {
+            announcementReadMapper.insertIgnore(a.getId(), uid);
+        }
     }
 
     @Override

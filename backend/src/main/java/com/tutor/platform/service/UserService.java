@@ -10,8 +10,11 @@ import org.springframework.web.multipart.MultipartFile;
  */
 public interface UserService {
 
-    /** 修改个人资料（真实姓名/头像），uid 由调用方从登录上下文取 */
+    /** 修改个人资料（真实姓名/头像/地区），uid 由调用方从登录上下文取 */
     void updateProfile(Long uid, ProfileUpdateDTO dto);
+
+    /** 查询当前登录用户资料 */
+    com.tutor.platform.entity.UserEntity currentProfile(Long uid);
 
     /** 修改密码：校验原密码后更新 */
     void updatePassword(Long uid, PasswordUpdateDTO dto);
@@ -22,7 +25,7 @@ public interface UserService {
      */
     String resetPasswordByAdmin(Long userId, Long adminId);
 
-    /** 上传头像（≤2MB，仅 jpg/jpeg/png），返回相对访问路径，并删除旧头像文件 */
+    /** 上传头像（≤5MB，仅 jpg/jpeg/png），返回相对访问路径，并删除旧头像文件 */
     String uploadAvatar(Long uid, MultipartFile file);
 
     /** 读取头像文件（登录后可读他人头像），文件名与目录双重校验防穿越 */

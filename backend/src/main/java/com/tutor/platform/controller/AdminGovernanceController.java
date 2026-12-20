@@ -52,4 +52,26 @@ public class AdminGovernanceController {
                                                           @RequestParam(required = false) Integer limit) {
         return ApiResponse.ok(governanceService.violations(tutorId, limit));
     }
+
+    @Operation(summary = "管理员撤销一条有效违规记录（恢复对应信用分，不自动回退当月处罚档位）")
+    @PutMapping("/violations/{id}/revoke")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "撤销违规记录", targetType = "violation", target = "#id", detail = "#reason")
+    public ApiResponse<Void> revokeViolation(@PathVariable Long id,
+                                             @RequestParam String reason) {
+        governanceService.revokeViolation(id, reason, UserContext.getUid());
+        return ApiResponse.ok();
+    }
+
+    @Operation(summary = "管理员调整老师信用分（-50~50，必填原因）")
+    @PutMapping("/users/{id}/credit")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "调整信用分", targetType = "user", target = "#id",
+            detail = "'调整信用分 ' + #delta + '，原因：' + #reason")
+    public ApiResponse<Void> adjustCredit(@PathVariable Long id,
+                                          @RequestParam int delta,
+                                          @RequestParam String reason) {
+        governanceService.adjustCredit(id, delta, reason, UserContext.getUid());
+        return ApiResponse.ok();
+    }
 }

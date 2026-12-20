@@ -198,13 +198,27 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public IPage<OrderVO> pageList(Long uid, Integer role, long page, long size) {
+        return pageList(uid, role, page, size, null, null, null, null);
+    }
+
+    @Override
+    public IPage<OrderVO> pageList(Long uid, Integer role, long page, long size,
+                                   Integer status, LocalDate startDate, LocalDate endDate, Long studentId) {
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new BizException(400, "开始日期不能晚于结束日期");
+        }
         LambdaQueryWrapper<AppointmentEntity> qw = new LambdaQueryWrapper<>();
         if (role != null && role == UserContext.ROLE_TUTOR) {
             qw.eq(AppointmentEntity::getTutorId, uid);
+            qw.eq(studentId != null, AppointmentEntity::getStudentId, studentId);
         } else {
             qw.eq(AppointmentEntity::getStudentId, uid);
         }
-        qw.orderByDesc(AppointmentEntity::getCreateTime);
+        qw.eq(status != null, AppointmentEntity::getStatus, status)
+                .ge(startDate != null, AppointmentEntity::getAppointDate, startDate)
+                .le(endDate != null, AppointmentEntity::getAppointDate, endDate)
+                .orderByDesc(AppointmentEntity::getCreateTime)
+                .orderByDesc(AppointmentEntity::getId);
         IPage<AppointmentEntity> p = appointmentMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
         return convertPage(p);
@@ -290,14 +304,55 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public IPage<OrderVO> adminPage(Integer status, long page, long size) {
-        LambdaQueryWrapper<AppointmentEntity> qw = new LambdaQueryWrapper<>();
-        if (status != null) {
-            qw.eq(AppointmentEntity::getStatus, status);
+        return adminPage(status, null, null, null, page, size);
+    }
+
+    @Override
+    public IPage<OrderVO> adminPage(Integer status, String keyword, LocalDate startDate, LocalDate endDate,
+                                    long page, long size) {
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new BizException(400, "开始日期不能晚于结束日期");
         }
-        qw.orderByDesc(AppointmentEntity::getCreateTime);
+        LambdaQueryWrapper<AppointmentEntity> qw = new LambdaQueryWrapper<>();
+        qw.eq(status != null, AppointmentEntity::getStatus, status)
+                .ge(startDate != null, AppointmentEntity::getAppointDate, startDate)
+                .le(endDate != null, AppointmentEntity::getAppointDate, endDate);
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            String kw = keyword.trim();
+            List<Long> uids = userMapper.selectList(new LambdaQueryWrapper<UserEntity>()
+                    .like(UserEntity::getRealName, kw).or().like(UserEntity::getUsername, kw)
+                    .or().like(UserEntity::getPhone, kw))
+                    .stream().map(UserEntity::getId).toList();
+            List<Long> sids = subjectMapper.selectList(new LambdaQueryWrapper<SubjectEntity>()
+                    .like(SubjectEntity::getName, kw)).stream().map(SubjectEntity::getId).toList();
+            qw.and(w -> {
+                w.like(AppointmentEntity::getOrderNo, kw);
+                if (!uids.isEmpty()) {
+                    w.or().in(AppointmentEntity::getStudentId, uids)
+                            .or().in(AppointmentEntity::getTutorId, uids);
+                }
+                if (!sids.isEmpty()) {
+                    w.or().in(AppointmentEntity::getSubjectId, sids);
+                }
+            });
+        }
+        qw.orderByDesc(AppointmentEntity::getCreateTime).orderByDesc(AppointmentEntity::getId);
         IPage<AppointmentEntity> p = appointmentMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
         return convertPage(p);
+    }
+
+    @Override
+    public OrderVO adminOrderDetail(Long orderId) {
+        AppointmentEntity o = orderId == null ? null : appointmentMapper.selectById(orderId);
+        if (o == null) {
+            throw new BizException(404, "订单不存在");
+        }
+        List<AppointmentEntity> one = List.of(o);
+        Map<Long, UserEntity> userMap = loadUserMap(one);
+        Map<Long, SubjectEntity> subjectMap = loadSubjectMap(one);
+        Map<Long, RescheduleEntity> rm = loadRescheduleMap(one);
+        return toVO(o, userMap, subjectMap, rm.get(o.getId()));
     }
 
     @Override
@@ -340,10 +395,52 @@ public class OrderServiceImpl implements OrderService {
      * @return 看板数据（总收入、总订单数、已完成订单数、待确认订单数、收入趋势、学科分布、状态分布）
      */
     @Override
-    public TutorDashboardVO dashboard(Long tutorId) {
-        String cacheKey = "dashboard:" + tutorId;
+    public List<IncomeVO> incomeTrend(Long tutorId, LocalDate startDate, LocalDate endDate, String range) {
+        TutorDashboardVO d = dashboard(tutorId, startDate, endDate, range);
+        return d.getIncomeTrend() == null ? new ArrayList<>() : d.getIncomeTrend();
+    }
 
-        // 先查缓存：Redis 不可用或反序列化失败时降级为直接查库，不影响主流程
+    private LocalDate[] resolveRange(LocalDate startDate, LocalDate endDate, String range) {
+        LocalDate today = BookingRules.today();
+        LocalDate start;
+        LocalDate end;
+        if (startDate != null || endDate != null) {
+            end = endDate == null ? today : endDate;
+            start = startDate == null ? end.minusMonths(5).withDayOfMonth(1) : startDate;
+            if (start.isAfter(end)) {
+                throw new BizException(400, "开始日期不能晚于结束日期");
+            }
+            return new LocalDate[]{start, end};
+        }
+        if ("1m".equalsIgnoreCase(range)) {
+            start = today.minusDays(29);
+            end = today;
+        } else if ("3m".equalsIgnoreCase(range)) {
+            start = today.minusMonths(3).plusDays(1);
+            end = today;
+        } else if ("1y".equalsIgnoreCase(range)) {
+            start = today.minusMonths(12).plusDays(1);
+            end = today;
+        } else {
+            // 默认最近 6 个月（含本月，从 5 个月前的 1 号开始）
+            start = today.minusMonths(5).withDayOfMonth(1);
+            end = today;
+        }
+        return new LocalDate[]{start, end};
+    }
+
+    @Override
+    public TutorDashboardVO dashboard(Long tutorId) {
+        return dashboard(tutorId, null, null, null);
+    }
+
+    @Override
+    public TutorDashboardVO dashboard(Long tutorId, LocalDate startDate, LocalDate endDate, String range) {
+        LocalDate[] rng = resolveRange(startDate, endDate, range);
+        LocalDate start = rng[0];
+        LocalDate end = rng[1];
+        String cacheKey = "dashboard:" + tutorId + ":" + start + ":" + end;
+
         try {
             String cached = redisTemplate.opsForValue().get(cacheKey);
             if (cached != null && !cached.isEmpty()) {
@@ -356,43 +453,101 @@ public class OrderServiceImpl implements OrderService {
             log.debug("看板缓存读取失败，降级查库: {}", e.getMessage());
         }
 
-        List<IncomeVO> trend = incomeLast6Months(tutorId);
-        BigDecimal totalIncome = trend.stream()
-                .map(IncomeVO::getTotalIncome)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // 订单状态分布：一条 GROUP BY status 同时算总数、已完成、待确认，避免三次 selectCount
-        List<TutorDashboardVO.StatusCountVO> statusList = new ArrayList<>();
+        List<AppointmentEntity> orders = appointmentMapper.selectList(new LambdaQueryWrapper<AppointmentEntity>()
+                .eq(AppointmentEntity::getTutorId, tutorId)
+                .between(AppointmentEntity::getAppointDate, start, end));
+        if (orders == null) {
+            orders = new ArrayList<>();
+        }
+        int[] statusCounts = new int[6];
         long totalOrders = 0;
         long completed = 0;
         long pending = 0;
-        for (Map<String, Object> row : appointmentMapper.statusDistribution(tutorId)) {
-            Integer st = row.get("status") == null ? null : ((Number) row.get("status")).intValue();
-            long cnt = row.get("cnt") == null ? 0 : ((Number) row.get("cnt")).longValue();
-            totalOrders += cnt;
-            if (st != null && st == 3) {
-                completed += cnt;
+        BigDecimal totalIncome = BigDecimal.ZERO;
+        Map<Long, BigDecimal> subjectIncome = new HashMap<>();
+        Map<Long, Long> subjectCounts = new HashMap<>();
+
+        long days = java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1;
+        boolean daily = days <= 62;
+        List<String> periods = new ArrayList<>();
+        if (daily) {
+            for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+                periods.add(d.toString());
             }
-            if (st != null && st == 0) {
-                pending += cnt;
+        } else {
+            LocalDate m = start.withDayOfMonth(1);
+            LocalDate lastMonth = end.withDayOfMonth(1);
+            while (!m.isAfter(lastMonth)) {
+                periods.add(m.format(DateTimeFormatter.ofPattern("yyyy-MM")));
+                m = m.plusMonths(1);
             }
-            statusList.add(TutorDashboardVO.StatusCountVO.builder()
-                    .status(st)
-                    .statusName(st == null ? "未知" : OrderDomain.statusText(st))
-                    .count(cnt)
+        }
+        Map<String, BigDecimal> periodIncome = new HashMap<>();
+        Map<String, Long> periodCount = new HashMap<>();
+        for (String k : periods) {
+            periodIncome.put(k, BigDecimal.ZERO);
+            periodCount.put(k, 0L);
+        }
+
+        for (AppointmentEntity o : orders) {
+            totalOrders++;
+            int st = o.getStatus() == null ? -1 : o.getStatus();
+            if (st >= 0 && st < 6) {
+                statusCounts[st]++;
+            }
+            if (st == 0) {
+                pending++;
+            }
+            if (st == 3) {
+                completed++;
+            }
+            // 趋势/收入按已完成订单统计；已完成但日期为空的极少见，忽略
+            if (st == 3 && o.getAppointDate() != null) {
+                BigDecimal price = o.getTotalPrice() == null ? BigDecimal.ZERO : o.getTotalPrice();
+                totalIncome = totalIncome.add(price);
+                String key = daily ? o.getAppointDate().toString()
+                        : o.getAppointDate().format(DateTimeFormatter.ofPattern("yyyy-MM"));
+                periodIncome.merge(key, price, BigDecimal::add);
+                periodCount.merge(key, 1L, Long::sum);
+                if (o.getSubjectId() != null) {
+                    subjectIncome.merge(o.getSubjectId(), price, BigDecimal::add);
+                    subjectCounts.merge(o.getSubjectId(), 1L, Long::sum);
+                }
+            }
+        }
+
+        List<IncomeVO> trend = new ArrayList<>();
+        for (String k : periods) {
+            trend.add(IncomeVO.builder()
+                    .month(k)
+                    .orderCount(periodCount.getOrDefault(k, 0L))
+                    .totalIncome(periodIncome.getOrDefault(k, BigDecimal.ZERO))
                     .build());
         }
 
-        // 学科收入分布
+        List<TutorDashboardVO.StatusCountVO> statusList = new ArrayList<>();
+        for (int st = 0; st <= 5; st++) {
+            statusList.add(TutorDashboardVO.StatusCountVO.builder()
+                    .status(st)
+                    .statusName(OrderDomain.statusText(st))
+                    .count((long) statusCounts[st])
+                    .build());
+        }
+
         List<TutorDashboardVO.SubjectIncomeVO> subjectList = new ArrayList<>();
-        for (Map<String, Object> row : appointmentMapper.subjectIncome(tutorId)) {
-            Long sid = row.get("subjectId") == null ? null : ((Number) row.get("subjectId")).longValue();
-            String sname = row.get("subjectName") == null ? "未知" : row.get("subjectName").toString();
-            long cnt = row.get("cnt") == null ? 0 : ((Number) row.get("cnt")).longValue();
-            BigDecimal amount = row.get("amount") == null
-                    ? BigDecimal.ZERO : new BigDecimal(row.get("amount").toString());
-            subjectList.add(TutorDashboardVO.SubjectIncomeVO.builder()
-                    .subjectId(sid).subjectName(sname).income(amount).orderCount(cnt).build());
+        if (!subjectIncome.isEmpty()) {
+            Map<Long, SubjectEntity> subjectMap = BatchLoader.load(
+                    new ArrayList<>(subjectIncome.keySet()), subjectMapper::selectBatchIds, SubjectEntity::getId);
+            for (Map.Entry<Long, BigDecimal> e : subjectIncome.entrySet()) {
+                SubjectEntity s = subjectMap.get(e.getKey());
+                subjectList.add(TutorDashboardVO.SubjectIncomeVO.builder()
+                        .subjectId(e.getKey())
+                        .subjectName(s == null ? "未知" : s.getName())
+                        .income(e.getValue())
+                        .orderCount(subjectCounts.getOrDefault(e.getKey(), 0L))
+                        .build());
+            }
+            subjectList.sort((a, b) -> b.getIncome().compareTo(a.getIncome()));
         }
 
         TutorDashboardVO result = TutorDashboardVO.builder()
@@ -403,9 +558,11 @@ public class OrderServiceImpl implements OrderService {
                 .incomeTrend(trend)
                 .subjectIncome(subjectList)
                 .statusDistribution(statusList)
+                .startDate(start.toString())
+                .endDate(end.toString())
+                .range(range)
                 .build();
-        
-        // 写入缓存，过期时间5分钟；写失败不影响返回结果
+
         try {
             redisTemplate.opsForValue().set(cacheKey,
                     objectMapper.writeValueAsString(result), CacheEvictor.jitter(300), TimeUnit.SECONDS);

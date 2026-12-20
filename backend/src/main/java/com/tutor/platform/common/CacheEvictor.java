@@ -44,10 +44,14 @@ public class CacheEvictor {
             return;
         }
         try {
-            Boolean removed = redisTemplate.delete(DASHBOARD_PREFIX + tutorUserId);
-            if (Boolean.TRUE.equals(removed)) {
-                log.debug("看板缓存已失效: {}", tutorUserId);
+            List<String> keys = new ArrayList<>();
+            keys.add(DASHBOARD_PREFIX + tutorUserId);
+            try (Cursor<String> cursor = redisTemplate.scan(
+                    ScanOptions.scanOptions().match(DASHBOARD_PREFIX + tutorUserId + ":*").count(200).build())) {
+                cursor.forEachRemaining(keys::add);
             }
+            redisTemplate.delete(keys);
+            log.debug("看板缓存已失效: {} ({} keys)", tutorUserId, keys.size());
         } catch (Exception e) {
             log.warn("看板缓存失效失败（不影响主流程）: {}", e.getMessage());
         }

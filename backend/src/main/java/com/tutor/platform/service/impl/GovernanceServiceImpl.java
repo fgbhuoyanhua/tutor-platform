@@ -355,6 +355,59 @@ public class GovernanceServiceImpl implements GovernanceService {
         return next;
     }
 
+    @Override
+    public void adjustCredit(Long tutorUserId, int delta, String reason, Long adminId) {
+        if (tutorUserId == null) {
+            throw new BizException(400, "老师ID不能为空");
+        }
+        if (delta == 0 || delta < -50 || delta > 50) {
+            throw new BizException(400, "信用分调整值需为 -50 到 50 之间的非零整数");
+        }
+        if (reason == null || reason.trim().isEmpty()) {
+            throw new BizException(400, "请填写调整原因");
+        }
+        List<TutorEntity> list = tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
+                .eq(TutorEntity::getUserId, tutorUserId).last("LIMIT 1"));
+        if (list.isEmpty()) {
+            throw new BizException(404, "该用户没有家教信息");
+        }
+        int next = addCredit(tutorUserId, delta, 0);
+        safeSend(tutorUserId, "管理员调整了你的信用分 " + (delta > 0 ? "+" : "") + delta
+                + "，原因：" + reason.trim() + "，当前信用分 " + next);
+    }
+
+    @Override
+    public void revokeViolation(Long violationId, String reason, Long adminId) {
+        TutorViolationEntity v = violationId == null ? null : violationMapper.selectById(violationId);
+        if (v == null) {
+            throw new BizException(404, "违规记录不存在");
+        }
+        if (v.getStatus() == null || v.getStatus() != 1) {
+            throw new BizException(400, "该违规记录已撤销，不能重复操作");
+        }
+        if (reason == null || reason.trim().isEmpty()) {
+            throw new BizException(400, "请填写撤销原因");
+        }
+        v.setStatus(0);
+        violationMapper.updateById(v);
+        List<TutorEntity> list = tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
+                .eq(TutorEntity::getUserId, v.getTutorId()).last("LIMIT 1"));
+        if (!list.isEmpty()) {
+            TutorEntity t = list.get(0);
+            int cur = t.getCreditScore() == null ? CreditRules.MAX_SCORE : t.getCreditScore();
+            int restore = v.getDeduct() == null ? 0 : v.getDeduct();
+            int vc = t.getViolationCount() == null ? 0 : t.getViolationCount();
+            TutorEntity upd = new TutorEntity();
+            upd.setId(t.getId());
+            upd.setCreditScore(CreditRules.apply(cur, restore));
+            upd.setViolationCount(Math.max(0, vc - 1));
+            tutorMapper.updateById(upd);
+            cacheEvictor.evictTutorList();
+        }
+        safeSend(v.getTutorId(), "管理员撤销了你的一条违规记录，原因：" + reason.trim()
+                + "；对应信用分已恢复，当月处罚档位不会自动回退，如需解除请联系管理员");
+    }
+
     /** 完成一单：加信用分（上限夹紧，由调用方保证只调一次） */
     @Override
     public void onOrderFinished(Long tutorUserId) {

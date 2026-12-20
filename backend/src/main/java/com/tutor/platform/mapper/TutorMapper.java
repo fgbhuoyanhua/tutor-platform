@@ -45,6 +45,11 @@ public interface TutorMapper extends BaseMapper<TutorEntity> {
             "WHERE user_id = #{userId} AND status = 2 AND penalty_offline = 1")
     int restoreAfterPenalty(@Param("userId") Long userId);
 
+    /** 管理员解除老师接单限制（清空限制截止时间与当月处罚档位记忆） */
+    @Update("UPDATE tutor SET restrict_until = NULL, penalty_period = NULL, penalty_level = 0 " +
+            "WHERE user_id = #{userId}")
+    int clearRestriction(@Param("userId") Long userId);
+
     /**
      * 处罚等级 CAS 持久化：仅当「换月」或「当前等级低于目标等级」时才更新。
      * 并发/重复调用 evaluate 时只有一次能更新成功，保证同一等级每月只处罚一次。

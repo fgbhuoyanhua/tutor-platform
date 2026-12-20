@@ -62,6 +62,12 @@ public interface GovernanceService {
     /** 学生上传投诉证据（jpg/png/pdf，≤5MB），返回后端访问路径 */
     String uploadEvidence(Long userId, MultipartFile file);
 
+    /** 管理员手动调整老师信用分（-50~50，需填写原因） */
+    void adjustCredit(Long tutorUserId, int delta, String reason, Long adminId);
+
+    /** 管理员撤销一条有效违规记录：恢复对应信用分并通知老师（不自动回退当月处罚档位） */
+    void revokeViolation(Long violationId, String reason, Long adminId);
+
     /** 读取投诉证据（本人 / 管理员可读） */
     Resource loadEvidence(Long requesterId, Integer requesterRole, Long ownerUserId, String fileName);
 }

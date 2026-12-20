@@ -38,6 +38,11 @@ public class TutorDashboardVO {
     /** 订单状态分布 */
     private List<StatusCountVO> statusDistribution;
 
+    /** 本次统计范围（便于前端回显） */
+    private String startDate;
+    private String endDate;
+    private String range;
+
     @Data
     @Builder
     @NoArgsConstructor

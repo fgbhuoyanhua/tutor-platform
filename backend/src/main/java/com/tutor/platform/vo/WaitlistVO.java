@@ -40,5 +40,12 @@ public class WaitlistVO {
 
     private LocalDateTime notifiedAt;
 
+    private Long studentId;
+
+    private String studentName;
+
     private LocalDateTime expireTime;
+
+    /** 当前排队序号（等待中/已通知时有效，从 1 开始） */
+    private Integer queuePosition;
 }

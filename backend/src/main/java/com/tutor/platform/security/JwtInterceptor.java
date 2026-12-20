@@ -44,16 +44,23 @@ public class JwtInterceptor implements HandlerInterceptor {
                 && (uri.equals("/api/tutors") || uri.startsWith("/api/tutors/")
                 || uri.equals("/api/evaluations/tutor/") || uri.startsWith("/api/evaluations/tutor/")
                 // 系统公告：公开只读（仅已发布），管理端 /api/admin/announcements 不受影响
-                || uri.equals("/api/announcements") || uri.startsWith("/api/announcements/"));
+                || uri.equals("/api/announcements") || uri.startsWith("/api/announcements/")
+                || uri.equals("/api/messages/admin-contact"));
         if (publicGet) {
+            // 公告接口公开可读，但带有效 token 时解析当前用户，用于返回 isRead / unread-count
+            if (uri.startsWith("/api/announcements")) {
+                trySetContext(request.getHeader("Authorization"));
+            }
             return true;
         }
         String auth = request.getHeader("Authorization");
-        // 头像用 <img src> 直接加载，浏览器/小程序无法带 Authorization 头；
-        // 仅对头像读取接口允许 ?token=，仍然要求 JWT 有效，避免把头像做成完全公开。
+        // 图片/材料/证据用 <img src> 或小程序 image 加载时无法带 Authorization 头；
+        // 仅对这些读取接口允许 ?token=，仍然要求 JWT 有效与归属/管理员权限。
         if ((auth == null || !auth.startsWith("Bearer "))
                 && HttpMethod.GET.matches(request.getMethod())
-                && uri.startsWith("/api/users/avatar/")) {
+                && (uri.startsWith("/api/users/avatar/")
+                    || uri.startsWith("/api/tutor-cert/file/")
+                    || uri.startsWith("/api/complaints/evidence/"))) {
             String queryToken = request.getParameter("token");
             if (queryToken != null && !queryToken.isEmpty()) {
                 auth = "Bearer " + queryToken;
@@ -76,6 +83,23 @@ public class JwtInterceptor implements HandlerInterceptor {
         }
         UserContext.set(uid, claims.get("role", Integer.class));
         return true;
+    }
+
+    /** 公开接口的可选登录态解析：token 无效或账号禁用时静默忽略，不阻断公开访问 */
+    private void trySetContext(String auth) {
+        if (auth == null || !auth.startsWith("Bearer ")) {
+            return;
+        }
+        try {
+            Claims claims = jwtUtil.parseToken(auth.substring(7));
+            Long uid = claims.get("uid", Long.class);
+            Integer status = uid == null ? null : userStatusCache.getStatus(uid);
+            if (status != null && status == 1) {
+                UserContext.set(uid, claims.get("role", Integer.class));
+            }
+        } catch (Exception ignored) {
+            // 公开接口不因坏 token 失败
+        }
     }
 
     /**

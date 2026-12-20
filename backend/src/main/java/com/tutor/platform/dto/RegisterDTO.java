@@ -31,6 +31,9 @@ public class RegisterDTO {
     /** 真实姓名（可选） */
     private String realName;
 
+    /** 所在地区/城市（可选） */
+    private String region;
+
     /** 注册角色：1学生 2老师（默认学生）；禁止注册管理员(3) */
     @Min(value = 1, message = "注册角色仅支持学生(1)或老师(2)")
     @Max(value = 2, message = "注册角色仅支持学生(1)或老师(2)")

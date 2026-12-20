@@ -67,6 +67,7 @@ public class StudyReportController {
                 new LambdaQueryWrapper<StudyReportEntity>().eq(StudyReportEntity::getOrderId, orderId));
         if (existing != null) {
             existing.setContent(content);
+            existing.setUpdateTime(LocalDateTime.now());
             reportMapper.updateById(existing);
         } else {
             StudyReportEntity report = new StudyReportEntity();
@@ -75,21 +76,29 @@ public class StudyReportController {
             report.setStudentId(order.getStudentId());
             report.setContent(content);
             report.setCreateTime(LocalDateTime.now());
+            report.setUpdateTime(LocalDateTime.now());
             reportMapper.insert(report);
         }
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "学生查看订单的学习报告")
+    @Operation(summary = "查看订单的学习报告（订单学生本人/老师本人/管理员可看）")
     @GetMapping("/{orderId}")
-    @RequireRole({UserContext.ROLE_STUDENT})
     public ApiResponse<StudyReportEntity> getReport(@PathVariable Long orderId) {
         AppointmentEntity order = appointmentMapper.selectById(orderId);
         if (order == null) {
             throw new BizException(404, "订单不存在");
         }
-        if (!Objects.equals(order.getStudentId(), UserContext.getUid())) {
+        Long uid = UserContext.getUid();
+        Integer role = UserContext.getRole();
+        boolean isAdmin = role != null && role == UserContext.ROLE_ADMIN;
+        boolean isStudent = Objects.equals(order.getStudentId(), uid);
+        boolean isTutor = Objects.equals(order.getTutorId(), uid);
+        if (!isAdmin && !isStudent && !isTutor) {
             throw new BizException(403, "无权查看该学习报告");
+        }
+        if (order.getStatus() == null || order.getStatus() != 3) {
+            throw new BizException(400, "订单尚未完成，暂无学习报告");
         }
         StudyReportEntity report = reportMapper.selectOne(
                 new LambdaQueryWrapper<StudyReportEntity>().eq(StudyReportEntity::getOrderId, orderId));

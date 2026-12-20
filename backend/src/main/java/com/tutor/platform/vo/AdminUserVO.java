@@ -48,4 +48,13 @@ public class AdminUserVO {
 
     /** 是否已触发永久封禁（老师且 status=0、无冻结截止、累计违规达到封禁阈值） */
     private Boolean banned;
+
+    /** 老师信用分 */
+    private Integer creditScore;
+
+    /** 老师累计违规次数 */
+    private Integer violationCount;
+
+    /** 是否因处罚被强制下架 */
+    private Integer penaltyOffline;
 }
