@@ -62,18 +62,31 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public Long publish(Long userId, TutorEntity tutor) {
         validateTutor(tutor);
-        if (tutor.getCity() != null) {
-            tutor.setCity(tutor.getCity().trim());
-        } else {
-            tutor.setCity("");
+        String city = tutor.getCity() != null ? tutor.getCity().trim() : "";
+        // 同一老师账号只保留一条家教信息：已存在则更新原记录，不存在才插入
+        List<TutorEntity> existing = tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
+                .eq(TutorEntity::getUserId, userId).orderByAsc(TutorEntity::getId).last("LIMIT 1"));
+        if (!existing.isEmpty()) {
+            TutorEntity old = existing.get(0);
+            old.setSubjectId(tutor.getSubjectId());
+            old.setGrade(tutor.getGrade());
+            old.setPrice(tutor.getPrice());
+            old.setIntroduce(tutor.getIntroduce());
+            old.setCity(city);
+            old.setStatus(0); // 重新进入待审核
+            tutorMapper.updateById(old);
+            cacheEvictor.evictTutorList();
+            return old.getId();
         }
         tutor.setId(null);
         tutor.setUserId(userId);
-        tutor.setRating(new BigDecimal("5.00"));
+        if (tutor.getRating() == null) {
+            tutor.setRating(new BigDecimal("5.00"));
+        }
+        tutor.setCity(city);
         tutor.setStatus(0); // 待审核
         tutor.setCreateTime(LocalDateTime.now());
         tutorMapper.insert(tutor);
-        // 新家教信息不影响已上架列表（状态为待审核），但提交后一旦被审核上架要立即可见
         cacheEvictor.evictTutorList();
         return tutor.getId();
     }
@@ -159,9 +172,26 @@ public class TutorServiceImpl implements TutorService {
            .eq(subjectId != null, TutorEntity::getSubjectId, subjectId)
            .ge(priceMin != null, TutorEntity::getPrice, priceMin)
            .le(priceMax != null, TutorEntity::getPrice, priceMax)
-           .like(StringUtils.hasText(keyword), TutorEntity::getIntroduce, keyword)
-           .eq(StringUtils.hasText(cityKey), TutorEntity::getCity, cityKey)
-           .orderByDesc(TutorEntity::getRating);
+           .like(StringUtils.hasText(cityKey), TutorEntity::getCity, cityKey);
+        if (StringUtils.hasText(keyword)) {
+            String kw = keyword.trim();
+            List<Long> matchedUserIds = userMapper.selectList(new LambdaQueryWrapper<UserEntity>()
+                    .like(UserEntity::getRealName, kw).or().like(UserEntity::getUsername, kw))
+                    .stream().map(UserEntity::getId).filter(Objects::nonNull).collect(Collectors.toList());
+            List<Long> matchedSubjectIds = subjectMapper.selectList(new LambdaQueryWrapper<SubjectEntity>()
+                    .like(SubjectEntity::getName, kw))
+                    .stream().map(SubjectEntity::getId).filter(Objects::nonNull).collect(Collectors.toList());
+            qw.and(w -> {
+                w.like(TutorEntity::getIntroduce, kw).or().like(TutorEntity::getCity, kw);
+                if (!matchedUserIds.isEmpty()) {
+                    w.or().in(TutorEntity::getUserId, matchedUserIds);
+                }
+                if (!matchedSubjectIds.isEmpty()) {
+                    w.or().in(TutorEntity::getSubjectId, matchedSubjectIds);
+                }
+            });
+        }
+        qw.orderByDesc(TutorEntity::getRating).orderByAsc(TutorEntity::getId);
 
         IPage<TutorEntity> p = tutorMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
@@ -222,7 +252,9 @@ public class TutorServiceImpl implements TutorService {
         List<TutorEntity> one = List.of(t);
         Map<Long, Long> evalCount = countMap(evaluationMapper.countGroupByTutorIds(List.of(t.getUserId())), one);
         Map<Long, Long> finishedCount = countMap(appointmentMapper.countFinishedGroupByTutorIds(List.of(t.getUserId())), one);
-        return toVO(t, evalCount, finishedCount, loadUserMap(one), loadSubjectMap(one));
+        TutorVO vo = toVO(t, evalCount, finishedCount, loadUserMap(one), loadSubjectMap(one));
+        vo.setOngoingCount(appointmentMapper.countOngoingByTutor(t.getUserId()));
+        return vo;
     }
 
     @Override
@@ -265,8 +297,10 @@ public class TutorServiceImpl implements TutorService {
             throw new BizException(400, "当前状态不可下架");
         }
         long ongoing = appointmentMapper.countOngoingByTutor(t.getUserId());
+        // 允许下架：若还有进行中订单，前端负责二次确认提示；下架不影响已预约订单完成
         if (ongoing > 0) {
-            throw new BizException(400, "你还有 " + ongoing + " 个进行中的订单，请处理完再下架");
+            log.info("[家教下架] 老师 userId={} 下架 tutorId={}，仍有 {} 个进行中订单（保留继续履约）",
+                    userId, tutorId, ongoing);
         }
         t.setStatus(2);
         tutorMapper.updateById(t);

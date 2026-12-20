@@ -16,6 +16,10 @@ public interface TutorMapper extends BaseMapper<TutorEntity> {
     /**
      * 按老师 user.id 实时重算综合评分（取该老师全部评价的平均分）
      */
+    /** 行锁：锁定老师家教记录以串行化并发下单冲突校验 */
+    @Select("SELECT id FROM tutor WHERE id = #{id} FOR UPDATE")
+    Long lockById(@Param("id") Long id);
+
     @Update("UPDATE tutor SET rating = " +
             "COALESCE((SELECT ROUND(AVG(e.score), 2) FROM evaluation e WHERE e.tutor_id = #{userId}), 5.00) " +
             "WHERE user_id = #{userId}")

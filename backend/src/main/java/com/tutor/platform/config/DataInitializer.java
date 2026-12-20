@@ -35,7 +35,7 @@ public class DataInitializer implements CommandLineRunner {
         ensureUser("tutor02", 2, "李老师", "13800000003");
         ensureUser("student01", 1, "张同学", "13800000004");
 
-        // 幂等兜底：同一位老师若因历史测试/异常产生多条家教记录，保留最早一条，避免 selectOne 抛 TooManyResults 导致启动失败
+        // 幂等兜底：若历史脏数据仍有同老师多条，保留最新（id 最大）一条，避免把最新编辑内容删掉
         dedupeTutorByUserId(2L);
         dedupeTutorByUserId(3L);
 
@@ -56,10 +56,11 @@ public class DataInitializer implements CommandLineRunner {
     private void dedupeTutorByUserId(Long userId) {
         java.util.List<TutorEntity> list = tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
                 .eq(TutorEntity::getUserId, userId)
-                .orderByAsc(TutorEntity::getId));
+                .orderByDesc(TutorEntity::getId));
         for (int i = 1; i < list.size(); i++) {
             tutorMapper.deleteById(list.get(i).getId());
-            log.warn("[数据初始化] 已清理重复家教记录 id={}（userId={}）", list.get(i).getId(), userId);
+            log.warn("[数据初始化] 已清理重复旧家教记录 id={}（保留最新 id={}，userId={}）",
+                    list.get(i).getId(), list.get(0).getId(), userId);
         }
     }
 

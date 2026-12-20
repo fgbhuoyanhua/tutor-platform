@@ -62,4 +62,16 @@ public class OrderVO {
 
     /** 取消说明/理由 */
     private String cancelNote;
+
+    /** 最新调课申请信息（无申请时均为 null） */
+    private Long rescheduleId;
+    private Integer rescheduleStatus;
+    private String rescheduleStatusLabel;
+    private LocalDate rescheduleOldDate;
+    private String rescheduleOldSlot;
+    private LocalDate rescheduleNewDate;
+    private String rescheduleNewSlot;
+    private LocalDateTime rescheduleApplyTime;
+    private LocalDateTime rescheduleHandleTime;
+    private String rescheduleRejectReason;
 }

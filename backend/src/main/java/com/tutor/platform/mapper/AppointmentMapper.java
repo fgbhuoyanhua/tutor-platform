@@ -40,22 +40,26 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
      */
     @Select("SELECT COUNT(*) FROM appointment " +
             "WHERE tutor_id = #{tutorId} AND appoint_date = #{date} AND time_slot = #{timeSlot} " +
-            "AND status IN (0, 1, 2)")
+            "AND status IN (0, 1, 2, 3)")
     long countConflict(@Param("tutorId") Long tutorId,
                        @Param("date") java.time.LocalDate date,
                        @Param("timeSlot") String timeSlot);
 
+    /** 行锁：锁定订单行，用于调课同意/拒绝并发控制 */
+    @Select("SELECT id FROM appointment WHERE id = #{id} FOR UPDATE")
+    Long lockById(@Param("id") Long id);
+
     /**
      * 查询同一学生同一日期同一时间段的有效订单数（学生自身课表冲突校验）。
-     * 有效状态与 active_flag 口径一致：0 待确认 / 1 已预约 / 2 授课中；
-     * 已取消(4)、已完成(3)、已拒绝(5) 不占用学生时段。
+     * 同一时段不允许同时上两节课：0待确认/1已预约/2授课中/3已完成均占用；
+     * 仅已取消(4)、已拒绝(5) 不占用。
      *
      * @param excludeId 调课时传当前订单 id，避免学生被自己的原订单拦下；下单时传 null
      */
     @Select("<script>" +
             "SELECT COUNT(*) FROM appointment " +
             "WHERE student_id = #{studentId} AND appoint_date = #{date} AND time_slot = #{timeSlot} " +
-            "AND status IN (0, 1, 2) " +
+            "AND status IN (0, 1, 2, 3) " +
             "<if test='excludeId != null'>AND id != #{excludeId}</if>" +
             "</script>")
     long countStudentConflict(@Param("studentId") Long studentId,

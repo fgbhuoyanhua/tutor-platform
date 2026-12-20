@@ -34,4 +34,10 @@ public class RescheduleEntity {
     private Integer status;
 
     private LocalDateTime createTime;
+
+    /** 处理时间 */
+    private LocalDateTime handleTime;
+
+    /** 拒绝原因 */
+    private String rejectReason;
 }

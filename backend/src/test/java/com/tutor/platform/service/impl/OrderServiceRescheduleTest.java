@@ -59,6 +59,9 @@ class OrderServiceRescheduleTest {
     private static final Long TUTOR_ID = 2L;
     private static final LocalDate OLD_DATE = LocalDate.of(2027, 1, 10);
     private static final String OLD_SLOT = "09:00-11:00";
+    private static final LocalDate NEW_DATE = java.time.LocalDate.now(com.tutor.platform.common.BookingRules.ZONE).plusDays(10);
+    private static final String NEW_DATE_STR = NEW_DATE.toString();
+    private static final String NEW_SLOT = "13:00-15:00";
 
     @BeforeAll
     static void initMybatisPlusLambdaCache() {
@@ -109,8 +112,8 @@ class OrderServiceRescheduleTest {
         r.setStudentId(STUDENT_ID);
         r.setOldDate(OLD_DATE);
         r.setOldSlot(OLD_SLOT);
-        r.setNewDate(LocalDate.of(2029, 1, 15));
-        r.setNewSlot("14:00-16:00");
+        r.setNewDate(NEW_DATE);
+        r.setNewSlot(NEW_SLOT);
         r.setStatus(0);
         r.setCreateTime(LocalDateTime.of(2026, 12, 6, 9, 0));
         return r;
@@ -126,7 +129,7 @@ class OrderServiceRescheduleTest {
     @DisplayName("学生申请调课：订单不存在 → 订单不存在或无权操作")
     void requestRejectsMissingOrder() {
         assertBiz("订单不存在或无权操作",
-                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00"));
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT));
     }
 
     @Test
@@ -137,7 +140,7 @@ class OrderServiceRescheduleTest {
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
 
         assertBiz("订单不存在或无权操作",
-                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00"));
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT));
     }
 
     @Test
@@ -146,7 +149,7 @@ class OrderServiceRescheduleTest {
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(0));
 
         assertBiz("仅已预约的订单可申请调课",
-                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00"));
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT));
     }
 
     @Test
@@ -155,7 +158,7 @@ class OrderServiceRescheduleTest {
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
 
         assertBiz("调课日期不合法，不能早于今天",
-                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2026/12/10", "14:00-16:00"));
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2026/12/10", NEW_SLOT));
     }
 
     @Test
@@ -165,7 +168,7 @@ class OrderServiceRescheduleTest {
         String yesterday = LocalDate.now().minusDays(1).toString();
 
         assertBiz("调课日期不合法，不能早于今天",
-                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, yesterday, "14:00-16:00"));
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, yesterday, NEW_SLOT));
     }
 
     @Test
@@ -174,7 +177,7 @@ class OrderServiceRescheduleTest {
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
 
         assertBiz("时间段格式不合法",
-                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "8:00-10:00"));
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, "8:00-10:00"));
     }
 
     @Test
@@ -184,7 +187,7 @@ class OrderServiceRescheduleTest {
         when(rescheduleMapper.selectCount(any())).thenReturn(1L);
 
         assertBiz("已有待处理的调课申请，请等待老师回复",
-                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00"));
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT));
 
         verify(rescheduleMapper, never()).insert(any(RescheduleEntity.class));
         verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
@@ -196,7 +199,7 @@ class OrderServiceRescheduleTest {
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
         when(rescheduleMapper.selectCount(any())).thenReturn(0L);
 
-        orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00");
+        orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT);
 
         verify(rescheduleMapper, times(1)).insert(any(RescheduleEntity.class));
         verify(messageService, times(1)).send(
@@ -210,7 +213,7 @@ class OrderServiceRescheduleTest {
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
         when(rescheduleMapper.selectCount(any())).thenReturn(0L);
 
-        orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, "2029-01-15", "14:00-16:00");
+        orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT);
 
         ArgumentCaptor<RescheduleEntity> captor = ArgumentCaptor.forClass(RescheduleEntity.class);
         verify(rescheduleMapper).insert(captor.capture());
@@ -219,8 +222,8 @@ class OrderServiceRescheduleTest {
         assertEquals(STUDENT_ID, saved.getStudentId());
         assertEquals(o.getAppointDate(), saved.getOldDate());
         assertEquals(o.getTimeSlot(), saved.getOldSlot());
-        assertEquals(LocalDate.of(2029, 1, 15), saved.getNewDate());
-        assertEquals("14:00-16:00", saved.getNewSlot());
+        assertEquals(NEW_DATE, saved.getNewDate());
+        assertEquals(NEW_SLOT, saved.getNewSlot());
         assertEquals(0, saved.getStatus());
     }
 
@@ -294,6 +297,7 @@ class OrderServiceRescheduleTest {
         when(appointmentMapper.countConflict(TUTOR_ID, r.getNewDate(), r.getNewSlot())).thenReturn(0L);
         when(appointmentMapper.countStudentConflict(
                 STUDENT_ID, r.getNewDate(), r.getNewSlot(), ORDER_ID)).thenReturn(0L);
+        when(rescheduleMapper.handleIfPending(anyLong(), anyInt(), any(), any())).thenReturn(1);
 
         orderService.rescheduleAccept(ORDER_ID, TUTOR_ID);
 
@@ -326,6 +330,7 @@ class OrderServiceRescheduleTest {
         RescheduleEntity r = pending();
         when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
         when(rescheduleMapper.selectOne(any())).thenReturn(r);
+        when(rescheduleMapper.handleIfPending(anyLong(), anyInt(), any(), any())).thenReturn(1);
 
         orderService.rescheduleReject(ORDER_ID, TUTOR_ID);
 

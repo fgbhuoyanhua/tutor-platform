@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tutor.platform.common.BatchLoader;
 import com.tutor.platform.common.BizException;
+import com.tutor.platform.common.BookingRules;
 import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.common.CreditRules;
 import com.tutor.platform.common.PageParam;
@@ -42,6 +43,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -75,6 +77,15 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public Long create(Long studentId, AppointmentCreateDTO dto) {
+        if (dto == null) {
+            throw new BizException(400, "预约内容不能为空");
+        }
+        LocalDate appointDate = BookingRules.requireValidDate(dto.getAppointDate());
+        String timeSlot = BookingRules.requireValidSlot(dto.getTimeSlot());
+        // 行锁按老师串行化：同一老师同一时段并发下单在事务内依次完成冲突校验
+        if (dto.getTutorId() != null) {
+            tutorMapper.lockById(dto.getTutorId());
+        }
         TutorEntity tutor = tutorMapper.selectById(dto.getTutorId());
         if (tutor == null || tutor.getStatus() != 1) {
             throw new BizException("家教信息不存在或未上架");
@@ -101,11 +112,11 @@ public class OrderServiceImpl implements OrderService {
             throw new BizException(400, "该老师账号当前不可用，暂不可预约");
         }
         // 时段冲突校验：同一老师同一日期同一时间段仅允许一个有效预约
-        if (appointmentMapper.countConflict(tutor.getUserId(), dto.getAppointDate(), dto.getTimeSlot()) > 0) {
+        if (appointmentMapper.countConflict(tutor.getUserId(), appointDate, timeSlot) > 0) {
             throw new BizException("该时段已被预约，请选择其他时段");
         }
-        // 学生自身课表校验：同一学生同一时段只能有一门课（取消/已完成/已拒绝不占用）
-        if (appointmentMapper.countStudentConflict(studentId, dto.getAppointDate(), dto.getTimeSlot(), null) > 0) {
+        // 学生自身课表校验：同一学生同一日期同一时段只能有一门课（仅取消/拒绝不占用）
+        if (appointmentMapper.countStudentConflict(studentId, appointDate, timeSlot, null) > 0) {
             throw new BizException(STUDENT_SLOT_CONFLICT_MSG);
         }
         AppointmentEntity order = new AppointmentEntity();
@@ -113,8 +124,8 @@ public class OrderServiceImpl implements OrderService {
         order.setStudentId(studentId);
         order.setTutorId(tutor.getUserId());
         order.setSubjectId(dto.getSubjectId());
-        order.setAppointDate(dto.getAppointDate());
-        order.setTimeSlot(dto.getTimeSlot());
+        order.setAppointDate(appointDate);
+        order.setTimeSlot(timeSlot);
         order.setTotalPrice(tutor.getPrice());
         order.setStatus(OrderDomain.PENDING);
         order.setPayStatus(0);
@@ -142,14 +153,14 @@ public class OrderServiceImpl implements OrderService {
         }
         // 候补转化：若学生此前对该时段处于候补队列（等待中/已通知），下单成功即标为已转化
         try {
-            waitlistService.onOrderCreated(studentId, tutor.getUserId(), dto.getAppointDate(), dto.getTimeSlot());
+            waitlistService.onOrderCreated(studentId, tutor.getUserId(), appointDate, timeSlot);
         } catch (Exception e) {
             log.warn("[候补队列] 下单转化标记失败（不影响下单）: {}", e.getMessage());
         }
         // 下单后站内消息通知老师
         messageService.send(studentId, tutor.getUserId(), 1,
                 "您有新的预约订单，订单号：" + order.getOrderNo()
-                        + "，预约时间：" + dto.getAppointDate() + " " + dto.getTimeSlot());
+                        + "，预约时间：" + appointDate + " " + timeSlot);
         // 新订单会改变老师看板的待确认数量，主动失效而不等过期
         cacheEvictor.evictDashboard(tutor.getUserId());
         return order.getId();
@@ -436,7 +447,25 @@ public class OrderServiceImpl implements OrderService {
         List<AppointmentEntity> records = p.getRecords();
         Map<Long, UserEntity> userMap = loadUserMap(records);
         Map<Long, SubjectEntity> subjectMap = loadSubjectMap(records);
-        return p.convert(o -> toVO(o, userMap, subjectMap));
+        Map<Long, RescheduleEntity> rescheduleMap = loadRescheduleMap(records);
+        return p.convert(o -> toVO(o, userMap, subjectMap, rescheduleMap.get(o.getId())));
+    }
+
+    /** 批量查订单最新调课申请（每条订单只保留最新一条，避免 N+1） */
+    private Map<Long, RescheduleEntity> loadRescheduleMap(List<AppointmentEntity> records) {
+        List<Long> orderIds = records.stream().map(AppointmentEntity::getId)
+                .filter(Objects::nonNull).distinct().toList();
+        if (orderIds.isEmpty()) {
+            return java.util.Collections.emptyMap();
+        }
+        List<RescheduleEntity> list = rescheduleMapper.selectByOrderIds(orderIds);
+        Map<Long, RescheduleEntity> map = new HashMap<>();
+        if (list != null) {
+            for (RescheduleEntity r : list) {
+                map.putIfAbsent(r.getOrderId(), r);
+            }
+        }
+        return map;
     }
 
     /** 一次批量查回订单双方用户，学生/老师 id 合并去重 */
@@ -460,7 +489,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private OrderVO toVO(AppointmentEntity o, Map<Long, UserEntity> userMap,
-                         Map<Long, SubjectEntity> subjectMap) {
+                         Map<Long, SubjectEntity> subjectMap, RescheduleEntity r) {
         UserEntity stu = userMap.get(o.getStudentId());
         UserEntity tut = userMap.get(o.getTutorId());
         SubjectEntity s = subjectMap.get(o.getSubjectId());
@@ -484,7 +513,27 @@ public class OrderServiceImpl implements OrderService {
                 .cancelReason(o.getCancelReason())
                 .cancelReasonLabel(OrderDomain.cancelReasonText(o.getCancelReason()))
                 .cancelNote(o.getCancelNote())
+                .rescheduleId(r == null ? null : r.getId())
+                .rescheduleStatus(r == null ? null : r.getStatus())
+                .rescheduleStatusLabel(r == null ? null : rescheduleStatusLabel(r.getStatus()))
+                .rescheduleOldDate(r == null ? null : r.getOldDate())
+                .rescheduleOldSlot(r == null ? null : r.getOldSlot())
+                .rescheduleNewDate(r == null ? null : r.getNewDate())
+                .rescheduleNewSlot(r == null ? null : r.getNewSlot())
+                .rescheduleApplyTime(r == null ? null : r.getCreateTime())
+                .rescheduleHandleTime(r == null ? null : r.getHandleTime())
+                .rescheduleRejectReason(r == null ? null : r.getRejectReason())
                 .build();
+    }
+
+    private String rescheduleStatusLabel(Integer status) {
+        if (status == null) return null;
+        switch (status) {
+            case 0: return "待处理";
+            case 1: return "已同意";
+            case 2: return "已拒绝";
+            default: return "未知";
+        }
     }
 
     @Override
@@ -497,43 +546,54 @@ public class OrderServiceImpl implements OrderService {
         if (order.getStatus() != OrderDomain.CONFIRMED) {
             throw new BizException("仅已预约的订单可申请调课");
         }
-        // 校验新时间
-        if (newDate == null || !newDate.matches("\\d{4}-\\d{2}-\\d{2}")
-                || LocalDate.parse(newDate).isBefore(LocalDate.now())) {
-            throw new BizException("调课日期不合法，不能早于今天");
+        // 校验新时间：统一四时段白名单 + 30 天上限
+        LocalDate parsedNewDate;
+        try {
+            parsedNewDate = LocalDate.parse(newDate == null ? "" : newDate.trim());
+        } catch (Exception e) {
+            throw new BizException(400, "调课日期不合法，不能早于今天");
+        }
+        if (parsedNewDate.isBefore(BookingRules.today())) {
+            throw new BizException(400, "调课日期不合法，不能早于今天");
         }
         if (newSlot == null || !newSlot.matches("\\d{2}:\\d{2}-\\d{2}:\\d{2}")) {
-            throw new BizException("时间段格式不合法");
+            throw new BizException(400, "时间段格式不合法");
         }
+        parsedNewDate = BookingRules.requireValidDate(parsedNewDate);
+        String parsedNewSlot = BookingRules.requireValidSlot(newSlot);
         // 已有待处理申请不重复提交
         Long pending = rescheduleMapper.selectCount(new LambdaQueryWrapper<RescheduleEntity>()
                 .eq(RescheduleEntity::getOrderId, orderId)
                 .eq(RescheduleEntity::getStatus, 0));
         if (pending != null && pending > 0) {
-            throw new BizException("已有待处理的调课申请，请等待老师回复");
+            throw new BizException(409, "已有待处理的调课申请，请等待老师回复");
         }
         RescheduleEntity r = new RescheduleEntity();
         r.setOrderId(orderId);
         r.setStudentId(studentId);
         r.setOldDate(order.getAppointDate());
         r.setOldSlot(order.getTimeSlot());
-        r.setNewDate(LocalDate.parse(newDate));
-        r.setNewSlot(newSlot);
+        r.setNewDate(parsedNewDate);
+        r.setNewSlot(parsedNewSlot);
         r.setStatus(0);
         r.setCreateTime(LocalDateTime.now());
         rescheduleMapper.insert(r);
         messageService.send(studentId, order.getTutorId(), 2,
                 "学生申请调课，订单号：" + order.getOrderNo() + "，原时间："
                         + order.getAppointDate() + " " + order.getTimeSlot() + "，希望改为："
-                        + newDate + " " + newSlot + "，请及时处理");
+                        + parsedNewDate + " " + parsedNewSlot + "，请及时处理");
     }
 
     @Override
     @Transactional
     public void rescheduleAccept(Long orderId, Long tutorId) {
+        appointmentMapper.lockById(orderId);
         AppointmentEntity order = appointmentMapper.selectById(orderId);
         if (order == null || !order.getTutorId().equals(tutorId)) {
             throw new BizException("订单不存在或无权操作");
+        }
+        if (order.getStatus() == null || order.getStatus() != OrderDomain.CONFIRMED) {
+            throw new BizException(400, "订单当前不是已预约状态，无法同意调课");
         }
         RescheduleEntity r = rescheduleMapper.selectOne(new LambdaQueryWrapper<RescheduleEntity>()
                 .eq(RescheduleEntity::getOrderId, orderId)
@@ -543,23 +603,30 @@ public class OrderServiceImpl implements OrderService {
         if (r == null) {
             throw new BizException("没有待处理的调课申请");
         }
-        // 新时段冲突校验
-        if (appointmentMapper.countConflict(tutorId, r.getNewDate(), r.getNewSlot()) > 0) {
+        LocalDate newDate = BookingRules.requireValidDate(r.getNewDate());
+        String newSlot = BookingRules.requireValidSlot(r.getNewSlot());
+        // 老师新时段冲突校验（排除当前订单本身）
+        if (appointmentMapper.countConflict(tutorId, newDate, newSlot) > 0) {
             throw new BizException("新时段已被其他预约占用，请与学生协商其他时间");
         }
-        // 学生自身课表校验：排除当前订单，避免被自己的原订单拦下；取消/已完成/已拒绝不占用
+        // 学生自身课表校验：排除当前订单，避免被自己的原订单拦下
         if (appointmentMapper.countStudentConflict(
-                order.getStudentId(), r.getNewDate(), r.getNewSlot(), orderId) > 0) {
+                order.getStudentId(), newDate, newSlot, orderId) > 0) {
             throw new BizException(STUDENT_SLOT_CONFLICT_MSG);
         }
-        // 更新订单时间
-        order.setAppointDate(r.getNewDate());
-        order.setTimeSlot(r.getNewSlot());
-        appointmentMapper.updateById(order);
+        LocalDateTime now = LocalDateTime.now();
+        if (rescheduleMapper.handleIfPending(r.getId(), 1, now, null) != 1) {
+            throw new BizException(409, "调课申请已处理，请刷新后重试");
+        }
         r.setStatus(1);
+        r.setHandleTime(now);
         rescheduleMapper.updateById(r);
+        // 更新订单时间
+        order.setAppointDate(newDate);
+        order.setTimeSlot(newSlot);
+        appointmentMapper.updateById(order);
         messageService.send(tutorId, order.getStudentId(), 2,
-                "您的调课申请已同意，新课程时间：" + r.getNewDate() + " " + r.getNewSlot());
+                "您的调课申请已同意，新课程时间：" + newDate + " " + newSlot);
         // 调课生效改变了订单日期与时段，看板的趋势统计需要重算
         cacheEvictor.evictDashboard(tutorId);
     }
@@ -567,6 +634,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public void rescheduleReject(Long orderId, Long tutorId) {
+        appointmentMapper.lockById(orderId);
         AppointmentEntity order = appointmentMapper.selectById(orderId);
         if (order == null || !order.getTutorId().equals(tutorId)) {
             throw new BizException("订单不存在或无权操作");
@@ -579,7 +647,12 @@ public class OrderServiceImpl implements OrderService {
         if (r == null) {
             throw new BizException("没有待处理的调课申请");
         }
+        LocalDateTime rejectAt = LocalDateTime.now();
+        if (rescheduleMapper.handleIfPending(r.getId(), 2, rejectAt, null) != 1) {
+            throw new BizException(409, "调课申请已处理，请刷新后重试");
+        }
         r.setStatus(2);
+        r.setHandleTime(rejectAt);
         rescheduleMapper.updateById(r);
         messageService.send(tutorId, order.getStudentId(), 2,
                 "很抱歉，您的调课申请被老师拒绝，仍按原时间上课："

@@ -90,7 +90,7 @@ class OrderServiceCreateTest {
         AppointmentCreateDTO d = new AppointmentCreateDTO();
         d.setTutorId(1L);
         d.setSubjectId(2L);
-        d.setAppointDate(LocalDate.now().plusDays(3));
+        d.setAppointDate(com.tutor.platform.common.BookingRules.today().plusDays(3));
         d.setTimeSlot("09:00-11:00");
         return d;
     }

@@ -2,6 +2,7 @@ package com.tutor.platform.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tutor.platform.common.BizException;
+import com.tutor.platform.common.BookingRules;
 import com.tutor.platform.config.WaitlistProperties;
 import com.tutor.platform.dto.WaitlistCreateDTO;
 import com.tutor.platform.entity.SubjectEntity;
@@ -64,13 +65,8 @@ public class WaitlistServiceImpl implements WaitlistService {
                 || !StringUtils.hasText(dto.getTimeSlot())) {
             throw new BizException(400, "请选择家教、日期与时间段");
         }
-        String slot = dto.getTimeSlot().trim();
-        if (!slot.matches("\\d{2}:\\d{2}-\\d{2}:\\d{2}")) {
-            throw new BizException(400, "时间段格式不合法");
-        }
-        if (dto.getAppointDate().isBefore(LocalDate.now())) {
-            throw new BizException(400, "预约日期不能早于今天");
-        }
+        String slot = BookingRules.requireValidSlot(dto.getTimeSlot());
+        LocalDate appointDate = BookingRules.requireValidDate(dto.getAppointDate());
         TutorEntity tutor = tutorMapper.selectById(dto.getTutorId());
         if (tutor == null || tutor.getStatus() == null || tutor.getStatus() != 1) {
             throw new BizException(400, "家教信息不存在或未上架");
@@ -78,21 +74,21 @@ public class WaitlistServiceImpl implements WaitlistService {
         if (tutor.getUserId().equals(studentId)) {
             throw new BizException(400, "不能预约自己的家教信息");
         }
-        // 只有时段已被占用（status 0/1/2）才允许候补；空闲时直接下单即可
-        if (appointmentMapper.countConflict(tutor.getUserId(), dto.getAppointDate(), slot) <= 0) {
+        // 只有时段已被占用（status 0/1/2/3）才允许候补；空闲时直接下单即可
+        if (appointmentMapper.countConflict(tutor.getUserId(), appointDate, slot) <= 0) {
             throw new BizException(400, "该时段当前可预约，请直接下单，无需候补");
         }
         // 学生本人同时段已有预约 → 与下单同口径拒绝
-        if (appointmentMapper.countStudentConflict(studentId, dto.getAppointDate(), slot, null) > 0) {
+        if (appointmentMapper.countStudentConflict(studentId, appointDate, slot, null) > 0) {
             throw new BizException(400, "你在这个时段已有其他课程，请选择其他时间");
         }
-        if (waitlistMapper.countActive(studentId, tutor.getUserId(), dto.getAppointDate(), slot) > 0) {
+        if (waitlistMapper.countActive(studentId, tutor.getUserId(), appointDate, slot) > 0) {
             throw new BizException(409, "你已在该时段候补，请勿重复加入");
         }
         WaitlistEntity w = new WaitlistEntity();
         w.setStudentId(studentId);
         w.setTutorId(tutor.getUserId());
-        w.setAppointDate(dto.getAppointDate());
+        w.setAppointDate(appointDate);
         w.setTimeSlot(slot);
         w.setStatus(0);
         w.setCreateTime(LocalDateTime.now());

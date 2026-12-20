@@ -48,16 +48,16 @@ export const MESSAGE_TYPE_LABELS: Record<number, string> = {
   4: '私信',
 };
 
-/** 常用预约时间段 */
+/** 固定预约时段（2 小时一档，档间留 1 小时休息/通勤，中午留午休） */
 export const TIME_SLOTS: string[] = [
-  '08:00-10:00',
   '09:00-11:00',
-  '10:00-12:00',
-  '14:00-16:00',
-  '15:00-17:00',
+  '13:00-15:00',
   '16:00-18:00',
   '19:00-21:00',
 ];
+
+/** 预约/调课/候补日期上限：今天起 30 天内（含第 30 天，与后端 BookingRules 一致） */
+export const MAX_ADVANCE_DAYS = 30;
 
 /** 老师信用等级：A 金牌 / B 优质 / C 普通 / D 受限（阈值与后端 CreditRules 一致） */
 export const CREDIT_LEVEL_LABELS: Record<string, string> = {

@@ -85,5 +85,8 @@ public class TutorVO {
     /** 推荐理由文案，如"已认证教师 · 完课 12 单" */
     private String recommendReason;
 
+    /** 当前进行中订单数（仅老师自己的 mine 接口返回，用于下架二次确认提示） */
+    private Long ongoingCount;
+
     private LocalDateTime createTime;
 }

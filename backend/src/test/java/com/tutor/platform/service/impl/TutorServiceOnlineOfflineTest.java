@@ -88,18 +88,17 @@ class TutorServiceOnlineOfflineTest {
     }
 
     @Test
-    @DisplayName("有进行中订单：下架被拒，提示带订单数")
-    void offlineRejectedWhenOngoingOrdersExist() {
+    @DisplayName("有进行中订单：允许下架 status=2 并清列表缓存（已预约订单继续履约）")
+    void offlineAllowedWhenOngoingOrdersExist() {
         when(tutorMapper.selectById(TUTOR_ID)).thenReturn(tutor);
         when(appointmentMapper.countOngoingByTutor(TUTOR_USER_ID)).thenReturn(2L);
 
-        BizException e = assertThrows(BizException.class,
-                () -> service.offline(TUTOR_USER_ID, TUTOR_ID));
+        service.offline(TUTOR_USER_ID, TUTOR_ID);
 
-        assertEquals(400, e.getCode());
-        assertEquals("你还有 2 个进行中的订单，请处理完再下架", e.getMessage());
-        verify(tutorMapper, never()).updateById(any(TutorEntity.class));
-        verify(cacheEvictor, never()).evictTutorList();
+        ArgumentCaptor<TutorEntity> captor = ArgumentCaptor.forClass(TutorEntity.class);
+        verify(tutorMapper).updateById(captor.capture());
+        assertEquals(2, captor.getValue().getStatus());
+        verify(cacheEvictor).evictTutorList();
     }
 
     @Test

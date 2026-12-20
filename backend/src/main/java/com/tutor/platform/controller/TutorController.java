@@ -130,7 +130,7 @@ public class TutorController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "老师主动下架家教信息（有进行中订单时拒绝）")
+    @Operation(summary = "老师主动下架家教信息（有进行中订单时前端二次确认后允许下架，已预约订单继续履约）")
     @PutMapping("/{id}/offline")
     @RequireRole({UserContext.ROLE_TUTOR})
     public ApiResponse<Void> offline(@PathVariable Long id) {
