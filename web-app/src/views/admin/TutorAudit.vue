@@ -61,7 +61,7 @@
     </el-tab-pane>
 
     <!-- 家教信息详情弹窗 -->
-    <el-dialog v-model="tutorDetailVisible" title="家教信息审核详情" width="640px">
+    <el-dialog v-model="tutorDetailVisible" title="家教信息审核详情" width="760px" @closed="clearTutorCertPreview">
       <div v-if="currentTutor" class="detail-body">
         <div class="detail-head">
           <el-avatar :size="56" :src="avatarUrl(currentTutor.avatar) || undefined">{{ (currentTutor.tutorName || '?')[0] }}</el-avatar>
@@ -70,6 +70,36 @@
             <div class="detail-sub">账号：{{ currentTutor.username || '—' }} · 手机号：{{ currentTutor.phone || '—' }}</div>
           </div>
         </div>
+        <div class="cert-info-block">
+          <div class="preview-title">老师资格认证信息</div>
+          <el-descriptions :column="2" border size="small">
+            <el-descriptions-item label="认证状态">{{ certStatusLabel(currentTutor.certStatus ?? 0) }}</el-descriptions-item>
+            <el-descriptions-item label="证明类型">{{ certTypeLabel(currentTutor.certType) }}</el-descriptions-item>
+            <el-descriptions-item label="证明编号" :span="2">{{ currentTutor.certNo || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="认证说明" :span="2">{{ currentTutor.certNote || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="材料提交时间" :span="2">
+              {{ currentTutor.certCreateTime ? formatDateTime(currentTutor.certCreateTime) : '—' }}
+            </el-descriptions-item>
+          </el-descriptions>
+          <div class="preview-block">
+            <div class="preview-title">资格认证凭证图片</div>
+            <div v-if="tutorCertLoading" class="muted">材料加载中...</div>
+            <div v-else-if="!currentTutor.certUrl" class="muted">该老师暂未上传认证凭证材料</div>
+            <div v-else-if="tutorCertError" class="preview-error">{{ tutorCertError }}</div>
+            <template v-else-if="tutorCertPreviewUrl">
+              <el-image
+                v-if="tutorCertKind === 'image'"
+                :src="tutorCertPreviewUrl"
+                :preview-src-list="[tutorCertPreviewUrl]"
+                fit="contain"
+                class="preview-image tutor-cert-image"
+              />
+              <iframe v-else-if="tutorCertKind === 'pdf'" :src="tutorCertPreviewUrl" class="preview-pdf tutor-cert-pdf"></iframe>
+              <div v-else class="muted">该文件类型暂不支持页内预览</div>
+            </template>
+          </div>
+        </div>
+        <div class="preview-title sub-title">家教信息</div>
         <el-descriptions :column="2" border>
           <el-descriptions-item label="科目">{{ currentTutor.subjectName || '—' }}</el-descriptions-item>
           <el-descriptions-item label="所在城市">{{ currentTutor.city || '—' }}</el-descriptions-item>
@@ -166,13 +196,20 @@ const previewLoading = ref(false);
 const previewError = ref('');
 const previewUrl = ref('');
 const previewKind = ref<'image' | 'pdf' | 'other'>('other');
+const tutorCertLoading = ref(false);
+const tutorCertError = ref('');
+const tutorCertPreviewUrl = ref('');
+const tutorCertKind = ref<'image' | 'pdf' | 'other'>('other');
 
 onMounted(() => {
   load();
   loadCerts();
 });
 
-onBeforeUnmount(() => clearPreview());
+onBeforeUnmount(() => {
+  clearPreview();
+  clearTutorCertPreview();
+});
 
 async function load() {
   loading.value = true;
@@ -196,9 +233,38 @@ async function loadCerts() {
   }
 }
 
-function openTutorDetail(row: AdminTutorAuditVO) {
+async function openTutorDetail(row: AdminTutorAuditVO) {
   currentTutor.value = row;
   tutorDetailVisible.value = true;
+  clearTutorCertPreview();
+  if (!row.certUrl) return;
+  tutorCertLoading.value = true;
+  try {
+    const blob = await getBlob(row.certUrl);
+    const type = blob.type || '';
+    if (type.includes('pdf') || /\.pdf($|\?)/i.test(row.certUrl)) {
+      tutorCertKind.value = 'pdf';
+      tutorCertPreviewUrl.value = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    } else if (type.startsWith('image/')) {
+      tutorCertKind.value = 'image';
+      tutorCertPreviewUrl.value = URL.createObjectURL(blob);
+    } else {
+      tutorCertKind.value = 'other';
+    }
+  } catch (e) {
+    tutorCertError.value = (e as Error).message || '认证材料加载失败';
+  } finally {
+    tutorCertLoading.value = false;
+  }
+}
+
+function clearTutorCertPreview() {
+  if (tutorCertPreviewUrl.value) {
+    URL.revokeObjectURL(tutorCertPreviewUrl.value);
+    tutorCertPreviewUrl.value = '';
+  }
+  tutorCertError.value = '';
+  tutorCertKind.value = 'other';
 }
 
 /** 驳回理由校验：必填且不超过 100 字（认证 review_note 列为 varchar(255)，通知文案也有长度上限） */
@@ -300,7 +366,11 @@ async function auditCertRow(row: TutorCertVO, pass: boolean, fromDialog = false)
 .detail-name { font-size: 18px; font-weight: 700; }
 .detail-sub { color: #64748b; font-size: 13px; margin-top: 4px; }
 .introduce-full { white-space: pre-wrap; line-height: 1.7; }
-.preview-block { margin-top: 16px; }
+.cert-info-block { margin: 0 0 14px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+.sub-title { margin: 14px 0 8px; }
+.preview-block { margin-top: 10px; }
+.tutor-cert-image { max-height: 300px; }
+.tutor-cert-pdf { height: 320px; }
 .preview-title { font-weight: 600; margin-bottom: 8px; color: #1f2d3d; }
 .preview-image { width: 100%; max-height: 420px; background: #f8fafc; border-radius: 8px; }
 .preview-pdf { width: 100%; height: 440px; border: 1px solid #e2e8f0; border-radius: 8px; }

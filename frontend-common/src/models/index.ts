@@ -526,6 +526,12 @@ export interface AdminTutorAuditVO {
   status: number;
   certStatus?: number | null;
   certTime?: string | null;
+  /** 最新一条资格认证申请明细 */
+  certType?: number | null;
+  certNo?: string | null;
+  certUrl?: string | null;
+  certNote?: string | null;
+  certCreateTime?: string | null;
   creditScore?: number | null;
   createTime?: string | null;
 }

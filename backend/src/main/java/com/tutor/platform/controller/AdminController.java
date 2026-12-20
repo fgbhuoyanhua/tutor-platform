@@ -14,6 +14,7 @@ import com.tutor.platform.common.UserContext;
 import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.AdminLogEntity;
 import com.tutor.platform.entity.TutorEntity;
+import com.tutor.platform.entity.TutorCertEntity;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.entity.ComplaintEntity;
 import com.tutor.platform.entity.TutorViolationEntity;
@@ -21,6 +22,7 @@ import com.tutor.platform.mapper.AdminLogMapper;
 import com.tutor.platform.mapper.AppointmentMapper;
 import com.tutor.platform.mapper.ComplaintMapper;
 import com.tutor.platform.mapper.SubjectMapper;
+import com.tutor.platform.mapper.TutorCertMapper;
 import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.TutorViolationMapper;
 import com.tutor.platform.mapper.UserMapper;
@@ -64,6 +66,7 @@ public class AdminController {
     private final UserService userService;
     private final UserMapper userMapper;
     private final TutorMapper tutorMapper;
+    private final TutorCertMapper tutorCertMapper;
     private final AppointmentMapper appointmentMapper;
     private final AdminLogMapper adminLogMapper;
     private final SubjectMapper subjectMapper;
@@ -206,9 +209,21 @@ public class AdminController {
         if (!sids.isEmpty()) {
             subjectMapper.selectBatchIds(sids).forEach(s -> smap.put(s.getId(), s.getName()));
         }
+        Map<Long, TutorCertEntity> certMap = new HashMap<>();
+        if (!uids.isEmpty()) {
+            // tutor_cert.tutor_id 存的是老师 user.id；按提交时间/ID倒序，同一老师取最新一条认证申请
+            List<TutorCertEntity> certs = tutorCertMapper.selectList(new LambdaQueryWrapper<TutorCertEntity>()
+                    .in(TutorCertEntity::getTutorId, uids)
+                    .orderByDesc(TutorCertEntity::getCreateTime)
+                    .orderByDesc(TutorCertEntity::getId));
+            for (TutorCertEntity c : certs) {
+                certMap.putIfAbsent(c.getTutorId(), c);
+            }
+        }
         List<AdminTutorAuditVO> result = new ArrayList<>();
         for (TutorEntity t : tutors) {
             UserEntity u = umap.get(t.getUserId());
+            TutorCertEntity cert = certMap.get(t.getUserId());
             result.add(AdminTutorAuditVO.builder()
                     .id(t.getId()).userId(t.getUserId())
                     .tutorName(u == null ? "未知" : u.getRealName())
@@ -219,7 +234,13 @@ public class AdminController {
                     .grade(t.getGrade()).gradeLevel(t.getGradeLevel())
                     .price(t.getPrice()).introduce(t.getIntroduce()).city(t.getCity())
                     .school(t.getSchool()).major(t.getMajor())
-                    .status(t.getStatus()).certStatus(t.getCertStatus()).certTime(t.getCertTime())
+                    .status(t.getStatus()).certStatus(t.getCertStatus())
+                    .certType(cert == null ? null : cert.getCertType())
+                    .certNo(cert == null ? null : cert.getCertNo())
+                    .certUrl(cert == null ? null : cert.getCertUrl())
+                    .certNote(cert == null ? null : cert.getNote())
+                    .certCreateTime(cert == null ? null : cert.getCreateTime())
+                    .certTime(t.getCertTime())
                     .creditScore(t.getCreditScore()).createTime(t.getCreateTime())
                     .build());
         }

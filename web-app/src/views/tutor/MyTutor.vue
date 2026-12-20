@@ -11,7 +11,16 @@
         <p>院校：{{ cert.school }}　专业：{{ cert.major }}　年级：{{ cert.gradeLevel }}</p>
         <p>证明类型：{{ certTypeLabel(cert.certType) }}<span v-if="cert.certNo">　编号：{{ cert.certNo }}</span></p>
         <p v-if="cert.note">补充说明：{{ cert.note }}</p>
-        <p v-if="cert.certUrl">证明材料：<el-button link type="primary" size="small" class="cert-link" @click="openCertPreview(cert.certUrl)">查看已上传材料</el-button></p>
+        <div v-if="cert.certUrl" class="cert-inline-block">
+          <div class="cert-inline-head">
+            <span class="cert-inline-title">证明材料</span>
+            <el-button link type="primary" size="small" class="cert-link" @click="openCertPreview(cert.certUrl)">放大查看</el-button>
+          </div>
+          <div v-if="certInlineLoading" class="hint">材料加载中...</div>
+          <div v-else-if="certInlineError" class="preview-error">{{ certInlineError }}</div>
+          <div v-else-if="certInlinePdf" class="hint">PDF 材料请点击“放大查看”预览</div>
+          <el-image v-else-if="certInlineUrl" :src="certInlineUrl" fit="contain" class="cert-inline-img" title="点击放大查看" @click="openCertPreview(cert.certUrl)" />
+        </div>
         <p v-if="cert.createTime" class="hint">提交时间：{{ formatDateTime(cert.createTime) }}</p>
         <p v-if="cert.reviewTime" class="hint">认证通过时间：{{ formatDateTime(cert.reviewTime) }}</p>
         <el-button size="small" style="margin-top: 8px" @click="startRecert">更新认证材料（重新认证）</el-button>
@@ -28,7 +37,16 @@
           <p>院校：{{ cert.school }}　专业：{{ cert.major }}　年级：{{ cert.gradeLevel }}</p>
           <p>证明类型：{{ certTypeLabel(cert.certType) }}<span v-if="cert.certNo">　编号：{{ cert.certNo }}</span></p>
           <p v-if="cert.note">补充说明：{{ cert.note }}</p>
-          <p v-if="cert.certUrl">证明材料：<el-button link type="primary" size="small" class="cert-link" @click="openCertPreview(cert.certUrl)">查看已提交材料</el-button></p>
+          <div v-if="cert.certUrl" class="cert-inline-block">
+            <div class="cert-inline-head">
+              <span class="cert-inline-title">已提交的证明材料</span>
+              <el-button link type="primary" size="small" class="cert-link" @click="openCertPreview(cert.certUrl)">放大查看</el-button>
+            </div>
+            <div v-if="certInlineLoading" class="hint">材料加载中...</div>
+            <div v-else-if="certInlineError" class="preview-error">{{ certInlineError }}</div>
+            <div v-else-if="certInlinePdf" class="hint">PDF 材料请点击“放大查看”预览</div>
+            <el-image v-else-if="certInlineUrl" :src="certInlineUrl" fit="contain" class="cert-inline-img" title="点击放大查看" @click="openCertPreview(cert.certUrl)" />
+          </div>
           <p v-if="cert.createTime" class="hint">提交时间：{{ formatDateTime(cert.createTime) }}</p>
         </div>
       </div>
@@ -175,7 +193,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
 import {
   getMyTutor,
@@ -237,6 +255,43 @@ const certPreviewUrl = ref('');
 const certPreviewKind = ref<'image' | 'pdf' | 'other'>('other');
 const certPreviewError = ref('');
 const certPreviewName = ref('');
+const certInlineUrl = ref('');
+const certInlineLoading = ref(false);
+const certInlineError = ref('');
+const certInlinePdf = ref(false);
+
+function clearCertInline() {
+  if (certInlineUrl.value) {
+    URL.revokeObjectURL(certInlineUrl.value);
+    certInlineUrl.value = '';
+  }
+  certInlineError.value = '';
+  certInlineLoading.value = false;
+  certInlinePdf.value = false;
+}
+
+async function loadCertInline(url?: string | null) {
+  clearCertInline();
+  if (!url) return;
+  if (/\.pdf($|\?)/i.test(url)) {
+    certInlinePdf.value = true;
+    return;
+  }
+  certInlineLoading.value = true;
+  try {
+    const blob = await getBlob(url);
+    certInlineUrl.value = URL.createObjectURL(blob);
+  } catch (e) {
+    certInlineError.value = (e as Error).message || '证明材料加载失败';
+  } finally {
+    certInlineLoading.value = false;
+  }
+}
+
+onBeforeUnmount(() => {
+  closeCertPreview();
+  clearCertInline();
+});
 
 function closeCertPreview() {
   if (certPreviewUrl.value) {
@@ -298,6 +353,7 @@ async function loadCert() {
   try {
     const res = await getMyCert();
     cert.value = res;
+    await loadCertInline(res.certUrl);
     if (res.certStatus !== 1 && (res.certStatus === 3 || res.certStatus === 2)) {
       certForm.school = res.school || '';
       certForm.major = res.major || '';
@@ -483,6 +539,10 @@ async function submit() {
   font-size: 13px;
 }
 .cert-link { color: #409eff; text-decoration: underline; }
+.cert-inline-block { margin: 12px 0; }
+.cert-inline-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.cert-inline-title { font-weight: 600; color: #303133; }
+.cert-inline-img { width: 100%; max-width: 420px; max-height: 260px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; cursor: zoom-in; display: block; }
 .recert-tip {
   display: flex;
   align-items: center;

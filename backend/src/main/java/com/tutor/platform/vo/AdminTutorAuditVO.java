@@ -32,6 +32,12 @@ public class AdminTutorAuditVO {
     private String major;
     private Integer status;
     private Integer certStatus;
+    /** 最新一条资格认证申请的详细信息（管理员家教审核详情内展示） */
+    private Integer certType;
+    private String certNo;
+    private String certUrl;
+    private String certNote;
+    private LocalDateTime certCreateTime;
     private LocalDateTime certTime;
     private Integer creditScore;
     private LocalDateTime createTime;

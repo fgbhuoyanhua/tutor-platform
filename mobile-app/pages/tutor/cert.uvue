@@ -36,6 +36,10 @@
         <view v-if="schoolText != ''" class="kv"><text class="k">院校</text><text class="v">{{ schoolText }}</text></view>
         <view v-if="majorText != ''" class="kv"><text class="k">专业</text><text class="v">{{ majorText }}</text></view>
         <view v-if="gradeText != ''" class="kv"><text class="k">年级</text><text class="v">{{ gradeText }}</text></view>
+        <view v-if="certTypeText != ''" class="kv"><text class="k">证明类型</text><text class="v">{{ certTypeText }}</text></view>
+        <view v-if="certNoText != ''" class="kv"><text class="k">证明编号</text><text class="v">{{ certNoText }}</text></view>
+        <view v-if="noteText != ''" class="kv"><text class="k">补充说明</text><text class="v">{{ noteText }}</text></view>
+        <view v-if="createTimeText != ''" class="kv"><text class="k">提交时间</text><text class="v">{{ createTimeText }}</text></view>
         <view v-if="certUrlText != ''" class="proof-block">
           <text class="proof-label">已提交的证明材料</text>
           <view v-if="isPdfUrl(certUrlText)" class="pdf-box" @click="previewCert">
@@ -43,6 +47,7 @@
             <text class="pdf-tip">PDF 证明材料请在电脑端查看/下载</text>
           </view>
           <image v-else class="proof-img" :src="proofSrc(certUrlText)" mode="aspectFit" @click="previewCert" />
+          <text class="proof-hint">点击材料可放大查看</text>
         </view>
         <!-- 待审核期间隐藏更新入口，避免重复提交被后端 409 拒绝 -->
       </view>
