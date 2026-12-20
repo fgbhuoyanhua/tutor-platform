@@ -61,6 +61,28 @@ WHERE status = 0
   AND order_id IN (SELECT id FROM appointment
                    WHERE status = 4 AND cancel_note LIKE '历史旧时段数据清理%');
 
+-- 调课历史表也统一旧时段并清理仍指向30天后的旧日期，避免订单页调课信息残留旧时段/2027日期
+UPDATE reschedule
+SET old_slot = CASE old_slot
+    WHEN '08:00-10:00' THEN '09:00-11:00'
+    WHEN '14:00-16:00' THEN '13:00-15:00'
+    WHEN '15:00-17:00' THEN '16:00-18:00'
+    ELSE old_slot
+END,
+new_slot = CASE new_slot
+    WHEN '08:00-10:00' THEN '09:00-11:00'
+    WHEN '14:00-16:00' THEN '13:00-15:00'
+    WHEN '15:00-17:00' THEN '16:00-18:00'
+    ELSE new_slot
+END
+WHERE old_slot IN ('08:00-10:00', '14:00-16:00', '15:00-17:00')
+   OR new_slot IN ('08:00-10:00', '14:00-16:00', '15:00-17:00');
+
+UPDATE reschedule r
+JOIN appointment a ON r.order_id = a.id
+SET r.old_date = a.appoint_date
+WHERE r.old_date > DATE_ADD(CURDATE(), INTERVAL 30 DAY);
+
 -- ========== 3. 唯一约束：同一老师账号只能有一条家教信息 ==========
 SET @idx_exists := (SELECT COUNT(*) FROM information_schema.STATISTICS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tutor' AND INDEX_NAME = 'uk_tutor_user');

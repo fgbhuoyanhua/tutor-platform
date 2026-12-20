@@ -65,7 +65,7 @@ export default {
 .page {
   background: #f5f7fa;
   padding: 20rpx;
-  padding-bottom: 120rpx;
+  padding-bottom: 60rpx;
 }
 .card {
   background: #ffffff;

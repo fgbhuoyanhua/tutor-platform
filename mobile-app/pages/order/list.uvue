@@ -554,9 +554,9 @@ export default {
   background: #f5f7fa;
 }
 .bottom-spacer {
-  height: 300rpx;
+  height: 60rpx;
   font-size: 1px;
-  line-height: 300rpx;
+  line-height: 60rpx;
 }
 .income-entry {
   display: flex;
