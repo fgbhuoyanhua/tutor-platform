@@ -1,4 +1,6 @@
+import axios from 'axios';
 import { get, post, put } from './request';
+import { getToken } from '../utils/token';
 import type { PageResult, OrderVO, AppointmentCreateDTO } from '../models';
 
 export interface OrderQuery {
@@ -60,4 +62,53 @@ export function rescheduleAccept(id: number): Promise<void> {
 /** 老师拒绝调课 */
 export function rescheduleReject(id: number, reason?: string): Promise<void> {
   return put<void>(`/appointments/${id}/reschedule/reject`, undefined, reason ? { reason } : undefined);
+}
+
+export interface CalendarExportResult {
+  blob: Blob;
+  filename: string;
+}
+
+/**
+ * 学生导出指定月份（YYYY-MM）课程表 .ics：
+ * 后端返回 text/calendar 附件；错误响应体是 JSON（responseType=blob 时需读文本再解析 message）。
+ */
+export async function exportCalendarIcs(month: string): Promise<CalendarExportResult> {
+  const token = getToken();
+  try {
+    const res = await axios.get<Blob>('/api/appointments/calendar/export', {
+      params: { month },
+      responseType: 'blob',
+      timeout: 15000,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    const headers = res.headers as Record<string, unknown>;
+    const disposition = String(headers['content-disposition'] ?? '');
+    const match = /filename="?([^";]+)"?/.exec(disposition);
+    return {
+      blob: res.data,
+      filename: match ? match[1] : `courses-${month}.ics`,
+    };
+  } catch (err) {
+    const e = err as { message?: string; response?: { data?: unknown; status?: number } };
+    let message = '';
+    const data = e.response?.data;
+    if (data instanceof Blob) {
+      try {
+        const text = await data.text();
+        const parsed = JSON.parse(text) as { message?: string };
+        if (parsed && typeof parsed.message === 'string' && parsed.message) {
+          message = parsed.message;
+        }
+      } catch {
+        // 非 JSON 错误体，走兜底文案
+      }
+    }
+    if (!message) {
+      message = e.response?.status
+        ? `导出失败（HTTP ${e.response.status}）`
+        : e.message || '导出失败，请稍后再试';
+    }
+    throw new Error(message);
+  }
 }

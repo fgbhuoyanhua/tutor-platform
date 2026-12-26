@@ -8,6 +8,7 @@ import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.BookingRules;
 import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.common.CreditRules;
+import com.tutor.platform.common.IcsUtil;
 import com.tutor.platform.common.PageParam;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.domain.OrderDomain;
@@ -39,10 +40,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -951,5 +957,99 @@ public class OrderServiceImpl implements OrderService {
         // 时间戳 + 6位随机：同秒并发碰撞概率约百万分之一，配合插入冲突重试兜底
         return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
                 + String.format("%06d", ThreadLocalRandom.current().nextInt(1000000));
+    }
+
+    @Override
+    public String exportCalendarIcs(Long studentId, String month) {
+        YearMonth ym = parseCalendarMonth(month);
+        List<AppointmentEntity> orders = appointmentMapper.selectList(new LambdaQueryWrapper<AppointmentEntity>()
+                .eq(AppointmentEntity::getStudentId, studentId)
+                .between(AppointmentEntity::getAppointDate, ym.atDay(1), ym.atEndOfMonth())
+                .in(AppointmentEntity::getStatus, 1, 2, 3));
+        if (orders == null) {
+            orders = new ArrayList<>();
+        }
+        List<CalendarEntry> entries = new ArrayList<>();
+        for (AppointmentEntity o : orders) {
+            Integer st = o.getStatus();
+            if (st == null || (st != 1 && st != 2 && st != 3)) {
+                continue;
+            }
+            Instant[] range = IcsUtil.parseSlot(o.getAppointDate(), o.getTimeSlot());
+            if (o.getId() == null || range == null) {
+                log.warn("导出课程表跳过无效订单: orderId={}, appointDate={}, timeSlot={}",
+                        o.getId(), o.getAppointDate(), o.getTimeSlot());
+                continue;
+            }
+            entries.add(new CalendarEntry(o, range[0], range[1]));
+        }
+        entries.sort(Comparator.comparing((CalendarEntry e) -> e.start)
+                .thenComparingLong(e -> e.order.getId()));
+        Map<Long, UserEntity> userMap = BatchLoader.load(
+                entries.stream().map(e -> e.order.getTutorId()).filter(Objects::nonNull).distinct().toList(),
+                userMapper::selectBatchIds, UserEntity::getId);
+        Map<Long, SubjectEntity> subjectMap = BatchLoader.load(
+                entries.stream().map(e -> e.order.getSubjectId()).filter(Objects::nonNull).distinct().toList(),
+                subjectMapper::selectBatchIds, SubjectEntity::getId);
+        List<IcsUtil.Event> events = new ArrayList<>();
+        for (CalendarEntry e : entries) {
+            AppointmentEntity o = e.order;
+            SubjectEntity subject = subjectMap.get(o.getSubjectId());
+            String subjectName = subject == null || subject.getName() == null || subject.getName().isBlank()
+                    ? "未知科目" : subject.getName();
+            String tutorName = resolveCalendarTutorName(userMap.get(o.getTutorId()));
+            StringBuilder desc = new StringBuilder();
+            desc.append("订单号：").append(o.getOrderNo() == null ? "-" : o.getOrderNo())
+                    .append("\n状态：").append(OrderDomain.statusText(o.getStatus()))
+                    .append("\n时间：").append(o.getAppointDate()).append(" ").append(o.getTimeSlot());
+            if (o.getTotalPrice() != null) {
+                desc.append("\n金额：¥").append(o.getTotalPrice().setScale(2, RoundingMode.HALF_UP).toPlainString());
+            }
+            events.add(new IcsUtil.Event("tutor-order-" + o.getId() + "@tutor-platform",
+                    e.start, e.end,
+                    "家教课程：" + subjectName + " · " + tutorName,
+                    desc.toString()));
+        }
+        return IcsUtil.buildCalendar(events, Instant.now());
+    }
+
+    /** 严格校验导出月份 YYYY-MM：缺失/格式非法/月份不存在均返回 400 */
+    private YearMonth parseCalendarMonth(String month) {
+        if (month == null || month.isBlank()) {
+            throw new BizException(400, "月份参数不能为空，格式 YYYY-MM");
+        }
+        if (!month.matches("\\d{4}-\\d{2}")) {
+            throw new BizException(400, "月份格式不正确，应为 YYYY-MM（如 2026-12）");
+        }
+        try {
+            return YearMonth.parse(month);
+        } catch (DateTimeParseException e) {
+            throw new BizException(400, "月份不存在或格式不正确，应为 YYYY-MM（如 2026-12）");
+        }
+    }
+
+    private String resolveCalendarTutorName(UserEntity tutor) {
+        if (tutor != null) {
+            if (tutor.getRealName() != null && !tutor.getRealName().isBlank()) {
+                return tutor.getRealName();
+            }
+            if (tutor.getUsername() != null && !tutor.getUsername().isBlank()) {
+                return tutor.getUsername();
+            }
+        }
+        return "老师";
+    }
+
+    /** 导出时保留订单与已换算的起止时间，便于按开始时间排序 */
+    private static final class CalendarEntry {
+        final AppointmentEntity order;
+        final Instant start;
+        final Instant end;
+
+        CalendarEntry(AppointmentEntity order, Instant start, Instant end) {
+            this.order = order;
+            this.start = start;
+            this.end = end;
+        }
     }
 }

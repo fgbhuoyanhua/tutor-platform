@@ -16,8 +16,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 /**
@@ -120,5 +124,18 @@ public class OrderController {
                                               @RequestParam(required = false) String reason) {
         orderService.rescheduleReject(id, UserContext.getUid(), reason);
         return ApiResponse.ok();
+    }
+
+    @Operation(summary = "学生导出指定月份课程表（iCalendar .ics）")
+    @GetMapping("/calendar/export")
+    @RequireRole({UserContext.ROLE_STUDENT})
+    public ResponseEntity<byte[]> exportCalendar(@RequestParam(required = false) String month) {
+        Long uid = UserContext.getUid();
+        String ics = orderService.exportCalendarIcs(uid, month);
+        String name = "courses-" + uid + "-" + month + ".ics";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "\"")
+                .contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))
+                .body(ics.getBytes(StandardCharsets.UTF_8));
     }
 }

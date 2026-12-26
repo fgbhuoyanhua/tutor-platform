@@ -84,4 +84,10 @@ public interface OrderService {
 
     /** 老师拒绝调课（可附带拒绝理由，落库 reschedule.reject_reason 并通知学生） */
     void rescheduleReject(Long orderId, Long tutorId, String reason);
+
+    /**
+     * 学生导出指定自然月（YYYY-MM）课程表为 iCalendar 文本：
+     * 仅当前学生本人、预约日期在该月、状态为已预约/授课中/已完成的订单，按日期与开始时间升序。
+     */
+    String exportCalendarIcs(Long studentId, String month);
 }

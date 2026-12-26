@@ -15,6 +15,10 @@
         <view class="jump-box">{{ jumpDate == '' ? '选择日期查看对应周' : jumpDate }}</view>
       </picker>
     </view>
+    <view class="export-row">
+      <button class="btn-export" :loading="exporting" @click="exportIcs">导出本月课表</button>
+      <text class="export-tip">导出月份：{{ exportMonth }}（当前展示周周一所在月），生成标准 .ics 文件，可发送到电脑/手机日历导入</text>
+    </view>
 
     <view class="day-col" v-for="(day: UTSJSONObject, i: number) in days" :key="i">
       <view class="day-head">
@@ -33,6 +37,8 @@
 
 <script lang="uts">
 import { pageOrders } from '../../api/order'
+import { getBaseUrl } from '../../utils/request'
+import { getToken, getUser } from '../../utils/storage'
 
 const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
@@ -41,10 +47,14 @@ export default {
     return {
       cursor: 0,
       jumpDate: '',
-      allOrders: [] as UTSJSONObject[]
+      allOrders: [] as UTSJSONObject[],
+      exporting: false
     }
   },
   computed: {
+    exportMonth(): string {
+      return this.fmt(this.cursor).substring(0, 7)
+    },
     days(): UTSJSONObject[] {
       const result: UTSJSONObject[] = []
       for (let i = 0; i < 7; i++) {
@@ -139,6 +149,83 @@ export default {
       } catch (e) {
         uni.showToast({ title: '加载失败', icon: 'none' })
       }
+    },
+    fileName(): string {
+      const u = getUser()
+      const uid = u != null && u['userId'] != null ? (u['userId'] as number) : 0
+      return 'courses-' + uid + '-' + this.exportMonth + '.ics'
+    },
+    exportIcs() {
+      if (this.exporting) return
+      this.exporting = true
+      uni.showLoading({ title: '正在导出...' })
+      const header = new UTSJSONObject()
+      const token = getToken()
+      if (token != '') header.set('Authorization', 'Bearer ' + token)
+      const url = getBaseUrl() + '/appointments/calendar/export?month=' + this.exportMonth
+      uni.downloadFile({
+        url: url,
+        header: header,
+        timeout: 15000,
+        success: (res) => {
+          if (res.statusCode != 200 || res.tempFilePath == '') {
+            uni.hideLoading()
+            this.exporting = false
+            uni.showToast({ title: '导出失败（HTTP ' + res.statusCode + '）', icon: 'none', duration: 4000 })
+            return
+          }
+          const tempPath = res.tempFilePath
+          uni.saveFile({
+            tempFilePath: tempPath,
+            success: (saved) => {
+              uni.hideLoading()
+              this.exporting = false
+              this.afterExport(saved.savedFilePath)
+            },
+            fail: (err) => {
+              // 保存失败时退回临时文件，仍可读取内容复制
+              uni.hideLoading()
+              this.exporting = false
+              this.afterExport(tempPath)
+            }
+          })
+        },
+        fail: (err) => {
+          uni.hideLoading()
+          this.exporting = false
+          uni.showToast({ title: '导出失败，请检查网络后重试', icon: 'none', duration: 4000 })
+        }
+      })
+    },
+    afterExport(filePath: string) {
+      uni.showModal({
+        title: '导出成功',
+        content: '已生成 ' + this.fileName() + '。微信内暂不支持直接打开 .ics，可点击「复制内容」后发送到电脑/手机日历导入。',
+        confirmText: '复制内容',
+        cancelText: '完成',
+        success: (r) => {
+          if (r.confirm) this.copyIcsContent(filePath)
+        }
+      })
+    },
+    copyIcsContent(filePath: string) {
+      const fs = uni.getFileSystemManager()
+      fs.readFile({
+        filePath: filePath,
+        encoding: 'utf-8',
+        success: (res) => {
+          const txt = res.data as string
+          uni.setClipboardData({
+            data: txt,
+            success: () => {
+              uni.showToast({ title: '课程表内容已复制，可发送到日历导入', icon: 'none', duration: 4000 })
+            }
+          })
+        },
+        fail: (err) => {
+          uni.showToast({ title: '读取文件失败，请重试', icon: 'none', duration: 4000 })
+        }
+      })
     }
   }
 }
@@ -195,6 +282,25 @@ export default {
   background: #f0f2f5;
   padding: 10rpx 18rpx;
   border-radius: 8rpx;
+}
+.export-row {
+  background: #ffffff;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  margin-bottom: 20rpx;
+}
+.btn-export {
+  background: #4f6ef7;
+  color: #ffffff;
+  border-radius: 12rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 28rpx;
+}
+.export-tip {
+  font-size: 22rpx;
+  color: #9ca3af;
+  margin-top: 12rpx;
 }
 .day-col {
   margin-bottom: 20rpx;
