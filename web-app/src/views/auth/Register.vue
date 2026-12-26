@@ -95,6 +95,24 @@
               class="custom-input"
             />
           </el-form-item>
+          <el-form-item prop="securityQuestion">
+            <el-input
+              v-model="form.securityQuestion"
+              placeholder="密保问题（如：我的小学校名是什么？）"
+              size="large"
+              :prefix-icon="QuestionFilled"
+              class="custom-input"
+            />
+          </el-form-item>
+          <el-form-item prop="securityAnswer">
+            <el-input
+              v-model="form.securityAnswer"
+              placeholder="密保答案（忘记密码时用于验证）"
+              size="large"
+              :prefix-icon="Key"
+              class="custom-input"
+            />
+          </el-form-item>
           <el-form-item prop="role">
             <el-radio-group v-model="form.role" class="role-group">
               <el-radio-button :value="ROLE_STUDENT">
@@ -150,7 +168,7 @@
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
-import { User, Lock, Avatar, Iphone, Reading, EditPen, Location } from '@element-plus/icons-vue';
+import { User, Lock, Avatar, Iphone, Reading, EditPen, Location, QuestionFilled, Key } from '@element-plus/icons-vue';
 import { ROLE_STUDENT, ROLE_TUTOR } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
@@ -167,6 +185,8 @@ const form = reactive({
   phone: '',
   region: '',
   password: '',
+  securityQuestion: '',
+  securityAnswer: '',
   role: ROLE_STUDENT,
 });
 
@@ -184,6 +204,14 @@ const rules: FormRules = {
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, message: '密码至少 6 位', trigger: 'blur' },
   ],
+  securityQuestion: [
+    { required: true, message: '请输入密保问题', trigger: 'blur' },
+    { min: 2, max: 50, message: '密保问题长度需为 2-50 位', trigger: 'blur' },
+  ],
+  securityAnswer: [
+    { required: true, message: '请输入密保答案', trigger: 'blur' },
+    { min: 2, max: 30, message: '密保答案长度需为 2-30 位', trigger: 'blur' },
+  ],
   role: [{ required: true, message: '请选择身份', trigger: 'change' }],
 };
 
@@ -198,6 +226,8 @@ async function onSubmit() {
       region: form.region,
       phone: form.phone,
       password: form.password,
+      securityQuestion: form.securityQuestion.trim(),
+      securityAnswer: form.securityAnswer.trim(),
       code: '123456',
       role: form.role,
     });
@@ -214,8 +244,7 @@ async function onSubmit() {
 <style scoped>
 .auth-page {
   display: flex;
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
   background: #f8fafc;
 }
 

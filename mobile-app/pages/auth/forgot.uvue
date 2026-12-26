@@ -1,0 +1,400 @@
+<template>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+    <view class="top">
+      <text class="top-title">找回密码</text>
+      <text class="top-sub">回答密保问题，重置登录密码</text>
+    </view>
+
+    <view class="card">
+      <view v-if="step == 1">
+        <text class="card-title">验证账号</text>
+        <text class="card-tip">请输入用户名，查询你注册时设置的密保问题</text>
+        <view class="field">
+          <input class="input" v-model="username" placeholder="请输入用户名" placeholder-class="ph" />
+        </view>
+        <view v-if="queryError != ''" class="error-box">
+          <text class="error-text">{{ queryError }}</text>
+        </view>
+        <button class="btn-primary" :loading="loading" @click="loadQuestion">下一步</button>
+      </view>
+
+      <view v-else>
+        <text class="card-title">验证密保</text>
+        <view class="question-box">
+          <text class="question-label">我的密保问题</text>
+          <text class="question-text">{{ question }}</text>
+        </view>
+        <view class="field">
+          <input class="input" v-model="answer" placeholder="请输入密保答案" placeholder-class="ph" />
+        </view>
+        <view class="field">
+          <input class="input" v-model="newPassword" password placeholder="新密码（6-20位）" placeholder-class="ph" />
+        </view>
+        <view class="field">
+          <input class="input" v-model="confirmPassword" password placeholder="确认新密码" placeholder-class="ph" />
+        </view>
+        <button class="btn-primary" :loading="loading" @click="doReset">重置密码</button>
+        <view class="step-links">
+          <text class="step-link" @click="backStep">返回上一步</text>
+        </view>
+      </view>
+
+      <view class="help-row">
+        <text class="help-tip">密保也忘记了？</text>
+        <text class="help-link" @click="openContact">联系管理员</text>
+      </view>
+      <view class="back-row">
+        <text class="back-link" @click="goLogin">返回登录</text>
+      </view>
+    </view>
+
+    <view v-if="forgotVisible" class="modal-mask" @click="closeContact">
+      <view class="modal-card" @click.stop="noop">
+        <text class="modal-title">联系管理员</text>
+        <text class="modal-tip">{{ contactTip }}</text>
+        <view class="modal-row"><text class="modal-k">管理员</text><text class="modal-v">{{ contactName }}</text></view>
+        <view v-if="contactEmail != ''" class="modal-row"><text class="modal-k">邮箱</text><text class="modal-v">{{ contactEmail }}</text></view>
+        <view v-if="contactPhone != ''" class="modal-row"><text class="modal-k">电话</text><text class="modal-v">{{ contactPhone }}</text></view>
+        <view v-if="contactQq != ''" class="modal-row"><text class="modal-k">QQ</text><text class="modal-v">{{ contactQq }}</text></view>
+        <view v-if="contactWechat != ''" class="modal-row"><text class="modal-k">微信</text><text class="modal-v">{{ contactWechat }}</text></view>
+        <button class="modal-btn modal-btn-primary" @click="copyContact">复制联系方式</button>
+        <button class="modal-btn" @click="closeContact">关闭</button>
+      </view>
+    </view>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import { getAdminContact, getSecurityQuestion, resetPasswordBySecurity } from '../../api/auth'
+
+export default {
+  data() {
+    return {
+      step: 1,
+      username: '',
+      question: '',
+      answer: '',
+      newPassword: '',
+      confirmPassword: '',
+      loading: false,
+      queryError: '',
+      forgotVisible: false,
+      contactName: '',
+      contactTip: '',
+      contactEmail: '',
+      contactPhone: '',
+      contactQq: '',
+      contactWechat: '',
+      contactText: ''
+    }
+  },
+  methods: {
+    async loadQuestion() {
+      if (this.loading) return
+      const name = this.username.trim()
+      if (name == '') {
+        uni.showToast({ title: '请输入用户名', icon: 'none' })
+        return
+      }
+      this.loading = true
+      this.queryError = ''
+      try {
+        const res = await getSecurityQuestion(name)
+        const qAny: any | null = res['data']
+        if (qAny == null || ('' + qAny) == '') {
+          this.queryError = '账号不存在或尚未设置密保，请联系管理员重置密码'
+          return
+        }
+        this.username = name
+        this.question = '' + qAny
+        this.step = 2
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '查询失败，请稍后重试'
+        this.queryError = msg
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.loading = false
+      }
+    },
+    async doReset() {
+      if (this.loading) return
+      if (this.answer.trim() == '') {
+        uni.showToast({ title: '请输入密保答案', icon: 'none' })
+        return
+      }
+      if (this.newPassword.length < 6 || this.newPassword.length > 20) {
+        uni.showToast({ title: '新密码长度需为6-20位', icon: 'none' })
+        return
+      }
+      if (this.newPassword != this.confirmPassword) {
+        uni.showToast({ title: '两次输入的新密码不一致', icon: 'none' })
+        return
+      }
+      this.loading = true
+      try {
+        await resetPasswordBySecurity(this.username, this.answer.trim(), this.newPassword)
+        uni.showToast({ title: '密码已重置，请重新登录', icon: 'success' })
+        setTimeout(() => {
+          uni.navigateBack()
+        }, 1000)
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '重置失败，请稍后重试'
+        uni.showModal({ title: '重置失败', content: msg, showCancel: false })
+      } finally {
+        this.loading = false
+      }
+    },
+    backStep() {
+      this.step = 1
+      this.answer = ''
+      this.newPassword = ''
+      this.confirmPassword = ''
+    },
+    goLogin() {
+      uni.navigateBack()
+    },
+    async openContact() {
+      try {
+        const c = await getAdminContact()
+        this.contactName = c['adminName'] != null ? ('' + c['adminName']) : '平台管理员'
+        this.contactTip = c['tip'] != null ? ('' + c['tip']) : '请联系管理员重置密码'
+        this.contactEmail = c['email'] != null ? ('' + c['email']) : ''
+        this.contactPhone = c['phone'] != null ? ('' + c['phone']) : ''
+        this.contactQq = c['qq'] != null ? ('' + c['qq']) : ''
+        this.contactWechat = c['wechat'] != null ? ('' + c['wechat']) : ''
+        let text = this.contactTip + '\n管理员：' + this.contactName
+        if (this.contactEmail != '') text += '\n邮箱：' + this.contactEmail
+        if (this.contactPhone != '') text += '\n电话：' + this.contactPhone
+        if (this.contactQq != '') text += '\nQQ：' + this.contactQq
+        if (this.contactWechat != '') text += '\n微信：' + this.contactWechat
+        this.contactText = text
+        this.forgotVisible = true
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '获取管理员联系方式失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      }
+    },
+    closeContact() {
+      this.forgotVisible = false
+    },
+    noop() {
+    },
+    copyContact() {
+      uni.setClipboardData({
+        data: this.contactText,
+        success: () => {
+          uni.showToast({ title: '联系方式已复制', icon: 'success' })
+        }
+      })
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  background-color: #F5F8FF;
+  padding-bottom: 60rpx;
+}
+.top {
+  padding-top: 44rpx;
+  padding-left: 40rpx;
+  padding-right: 40rpx;
+  padding-bottom: 104rpx;
+  background: linear-gradient(155deg, #1D5FF0 0%, #2F7BFF 100%);
+}
+.top-title {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.top-sub {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: rgba(255, 255, 255, 0.86);
+}
+.card {
+  margin-top: -64rpx;
+  margin-left: 32rpx;
+  margin-right: 32rpx;
+  padding: 40rpx 36rpx;
+  background: #FFFFFF;
+  border-radius: 28rpx;
+  box-shadow: 0 12rpx 32rpx rgba(30, 64, 175, 0.08);
+}
+.card-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #111827;
+}
+.card-tip {
+  margin-top: 10rpx;
+  margin-bottom: 28rpx;
+  font-size: 26rpx;
+  color: #6B7280;
+  line-height: 38rpx;
+}
+.field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 92rpx;
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+  margin-bottom: 22rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #E5E7EB;
+  border-radius: 20rpx;
+}
+.input {
+  flex: 1;
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 28rpx;
+  color: #111827;
+}
+.ph {
+  color: #9CA3AF;
+  font-size: 28rpx;
+}
+.error-box {
+  margin-bottom: 20rpx;
+  padding: 18rpx 20rpx;
+  background: #FEF2F2;
+  border-radius: 14rpx;
+}
+.error-text {
+  font-size: 24rpx;
+  color: #DC2626;
+  line-height: 36rpx;
+}
+.question-box {
+  margin-top: 24rpx;
+  margin-bottom: 24rpx;
+  padding: 22rpx 24rpx;
+  background: #EFF6FF;
+  border: 2rpx solid #BFDBFE;
+  border-radius: 18rpx;
+}
+.question-label {
+  font-size: 22rpx;
+  color: #6B7280;
+}
+.question-text {
+  margin-top: 8rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1E3A8A;
+  line-height: 42rpx;
+}
+.btn-primary {
+  height: 92rpx;
+  line-height: 92rpx;
+  margin-top: 12rpx;
+  border: none;
+  border-radius: 20rpx;
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+  box-shadow: 0 12rpx 24rpx rgba(37, 99, 235, 0.22);
+  color: #FFFFFF;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+.step-links {
+  margin-top: 18rpx;
+  align-items: center;
+}
+.step-link {
+  font-size: 26rpx;
+  color: #6B7280;
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+.help-row {
+  margin-top: 28rpx;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.help-tip {
+  font-size: 26rpx;
+  color: #6B7280;
+}
+.help-link {
+  font-size: 26rpx;
+  color: #2563EB;
+  font-weight: 600;
+  margin-left: 8rpx;
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+.back-row {
+  margin-top: 10rpx;
+  align-items: center;
+}
+.back-link {
+  font-size: 26rpx;
+  color: #2563EB;
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+.modal-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 99;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40rpx;
+}
+.modal-card {
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  padding: 36rpx 32rpx;
+}
+.modal-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 16rpx;
+}
+.modal-tip {
+  font-size: 24rpx;
+  color: #606266;
+  line-height: 38rpx;
+  margin-bottom: 20rpx;
+}
+.modal-row {
+  display: flex;
+  flex-direction: row;
+  padding: 10rpx 0;
+}
+.modal-k {
+  width: 110rpx;
+  font-size: 26rpx;
+  color: #909399;
+}
+.modal-v {
+  flex: 1;
+  font-size: 26rpx;
+  color: #303133;
+  word-break: break-all;
+}
+.modal-btn {
+  margin-top: 18rpx;
+  height: 80rpx;
+  line-height: 80rpx;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  background: #F3F4F6;
+  color: #4B5563;
+}
+.modal-btn-primary {
+  background: #2563EB;
+  color: #FFFFFF;
+}
+</style>

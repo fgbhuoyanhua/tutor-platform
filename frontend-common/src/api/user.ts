@@ -17,3 +17,12 @@ export function getProfile(): Promise<UserEntity & { region?: string | null }> {
 export function updateProfile(data: { realName?: string; avatar?: string; region?: string }): Promise<void> {
   return put<void>('/users/profile', data);
 }
+
+/** 设置或修改密保问题与答案（需校验当前密码） */
+export function updateSecurityQuestion(
+  currentPassword: string,
+  securityQuestion: string,
+  securityAnswer: string
+): Promise<void> {
+  return put<void>('/users/security-question', { currentPassword, securityQuestion, securityAnswer });
+}

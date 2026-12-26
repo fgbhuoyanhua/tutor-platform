@@ -1,8 +1,10 @@
 package com.tutor.platform.service.impl;
 
 import com.tutor.platform.common.BizException;
+import com.tutor.platform.common.SecurityAnswerUtil;
 import com.tutor.platform.dto.PasswordUpdateDTO;
 import com.tutor.platform.dto.ProfileUpdateDTO;
+import com.tutor.platform.dto.SecurityQuestionUpdateDTO;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.UserService;
@@ -182,6 +184,30 @@ public class UserServiceImpl implements UserService {
         UserEntity upd = new UserEntity();
         upd.setId(uid);
         upd.setPassword(ENCODER.encode(dto.getNewPassword()));
+        userMapper.updateById(upd);
+    }
+
+    @Override
+    public void updateSecurityQuestion(Long uid, SecurityQuestionUpdateDTO dto) {
+        UserEntity user = userMapper.selectById(uid);
+        if (user == null) {
+            throw new BizException(404, "用户不存在");
+        }
+        if (dto.getCurrentPassword() == null || !ENCODER.matches(dto.getCurrentPassword(), user.getPassword())) {
+            throw new BizException(400, "当前密码不正确");
+        }
+        String question = dto.getSecurityQuestion() == null ? "" : dto.getSecurityQuestion().trim();
+        if (question.length() < 2 || question.length() > 50) {
+            throw new BizException(400, "密保问题长度必须为2-50位");
+        }
+        String rawAnswer = dto.getSecurityAnswer() == null ? "" : dto.getSecurityAnswer().trim();
+        if (rawAnswer.length() < 2 || rawAnswer.length() > 30) {
+            throw new BizException(400, "密保答案长度必须为2-30位");
+        }
+        UserEntity upd = new UserEntity();
+        upd.setId(uid);
+        upd.setSecurityQuestion(question);
+        upd.setSecurityAnswer(SecurityAnswerUtil.encode(rawAnswer));
         userMapper.updateById(upd);
     }
 

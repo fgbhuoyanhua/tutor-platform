@@ -281,6 +281,8 @@ CREATE TABLE `user` (
   `freeze_until` datetime DEFAULT NULL COMMENT '违规冻结截止时间',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
   `region` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '所在地区/城市',
+  `security_question` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '密保问题',
+  `security_answer` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '密保答案（BCrypt 哈希，答案不区分英文大小写）',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`),
   UNIQUE KEY `uk_phone` (`phone`)

@@ -1,7 +1,8 @@
 {
   "pages": [
-    { "path": "pages/auth/login", "style": { "navigationBarTitleText": "登录" } },
-    { "path": "pages/auth/register", "style": { "navigationBarTitleText": "注册" } },
+    { "path": "pages/auth/login", "style": { "navigationBarTitleText": "", "navigationBarBackgroundColor": "#1D5FF0", "navigationBarTextStyle": "white", "backgroundColor": "#F5F8FF" } },
+    { "path": "pages/auth/register", "style": { "navigationBarTitleText": "注册", "navigationBarBackgroundColor": "#1D5FF0", "navigationBarTextStyle": "white", "backgroundColor": "#F5F8FF" } },
+    { "path": "pages/auth/forgot", "style": { "navigationBarTitleText": "找回密码", "navigationBarBackgroundColor": "#1D5FF0", "navigationBarTextStyle": "white", "backgroundColor": "#F5F8FF" } },
     { "path": "pages/home/index", "style": { "navigationBarTitleText": "找家教" } },
     { "path": "pages/tutor/detail", "style": { "navigationBarTitleText": "老师详情" } },
     { "path": "pages/tutor/income", "style": { "navigationBarTitleText": "收入统计" } },

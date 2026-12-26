@@ -3,6 +3,9 @@ package com.tutor.platform.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.FailLimiter;
+import com.tutor.platform.common.SecurityAnswerUtil;
+import com.tutor.platform.dto.ForgotQuestionDTO;
+import com.tutor.platform.dto.ForgotResetDTO;
 import com.tutor.platform.dto.LoginDTO;
 import com.tutor.platform.dto.RegisterDTO;
 import com.tutor.platform.entity.UserEntity;
@@ -85,6 +88,15 @@ public class AuthServiceImpl implements AuthService {
         if (dto.getRealName() == null || dto.getRealName().length() < 2 || dto.getRealName().length() > 20) {
             throw new BizException(400, "姓名长度必须为2-20位");
         }
+        // 输入验证：密保问题与答案（去掉首尾空格后判断长度，答案后面 BCrypt 加密存储）
+        String question = dto.getSecurityQuestion() == null ? "" : dto.getSecurityQuestion().trim();
+        if (question.length() < 2 || question.length() > 50) {
+            throw new BizException(400, "密保问题长度必须为2-50位");
+        }
+        String rawAnswer = dto.getSecurityAnswer() == null ? "" : dto.getSecurityAnswer().trim();
+        if (rawAnswer.length() < 2 || rawAnswer.length() > 30) {
+            throw new BizException(400, "密保答案长度必须为2-30位");
+        }
         // 服务层兜底：注册角色仅允许学生(1)/老师(2)，防止越权注册管理员(3)
         if (dto.getRole() == null || (dto.getRole() != 1 && dto.getRole() != 2)) {
             throw new BizException(400, "注册角色仅支持学生(1)或老师(2)");
@@ -120,6 +132,8 @@ public class AuthServiceImpl implements AuthService {
         user.setUsername(dto.getUsername());
         user.setPhone(dto.getPhone());
         user.setPassword(ENCODER.encode(dto.getPassword()));
+        user.setSecurityQuestion(question);
+        user.setSecurityAnswer(SecurityAnswerUtil.encode(rawAnswer));
         user.setRole(dto.getRole());
         user.setRealName(dto.getRealName());
         if (dto.getRegion() != null && !dto.getRegion().trim().isEmpty()) {
@@ -184,5 +198,74 @@ public class AuthServiceImpl implements AuthService {
                 .avatar(user.getAvatar())
                 .region(user.getRegion())
                 .build();
+    }
+
+    @Override
+    public String getSecurityQuestion(ForgotQuestionDTO dto) {
+        String username = dto.getUsername() == null ? "" : dto.getUsername().trim();
+        if (username.isEmpty()) {
+            throw new BizException(400, "用户名不能为空");
+        }
+        UserEntity user = userMapper.selectOne(new LambdaQueryWrapper<UserEntity>()
+                .eq(UserEntity::getUsername, username)
+                .last("limit 1"));
+        if (user == null || !hasSecurityQuestion(user)) {
+            throw new BizException(400, "账号不存在或尚未设置密保，请联系管理员重置密码");
+        }
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new BizException(403, "账号已被禁用，请联系管理员");
+        }
+        return user.getSecurityQuestion();
+    }
+
+    @Override
+    public void resetPasswordBySecurity(ForgotResetDTO dto) {
+        String username = dto.getUsername() == null ? "" : dto.getUsername().trim();
+        if (username.isEmpty()) {
+            throw new BizException(400, "用户名不能为空");
+        }
+        String rawAnswer = dto.getSecurityAnswer() == null ? "" : dto.getSecurityAnswer().trim();
+        if (rawAnswer.length() < 2 || rawAnswer.length() > 30) {
+            throw new BizException(400, "密保答案长度必须为2-30位");
+        }
+        if (dto.getNewPassword() == null || dto.getNewPassword().length() < 6 || dto.getNewPassword().length() > 20) {
+            throw new BizException(400, "新密码长度必须为6-20位");
+        }
+        String failKey = "forgot:fail:" + username;
+        // 密保答案限流：防止通过公开找回接口暴力猜答案
+        if (failLimiter.isLocked(failKey, maxFail)) {
+            throw new BizException(429, "密保答案错误次数过多，请" + lockMinutes + "分钟后再试");
+        }
+        UserEntity user = userMapper.selectOne(new LambdaQueryWrapper<UserEntity>()
+                .eq(UserEntity::getUsername, username)
+                .last("limit 1"));
+        if (user == null || !hasSecurityQuestion(user)) {
+            throw new BizException(400, "账号不存在或尚未设置密保，请联系管理员重置密码");
+        }
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new BizException(403, "账号已被禁用，请联系管理员");
+        }
+        if (!SecurityAnswerUtil.matches(rawAnswer, user.getSecurityAnswer())) {
+            int cnt = failLimiter.recordFail(failKey, maxFail, lockMinutes);
+            int remain = Math.max(0, maxFail - cnt);
+            throw new BizException(400, remain > 0
+                    ? "密保答案不正确，还可尝试" + remain + "次"
+                    : "密保答案不正确，请" + lockMinutes + "分钟后再试或联系管理员");
+        }
+        if (ENCODER.matches(dto.getNewPassword(), user.getPassword())) {
+            throw new BizException(400, "新密码不能与原密码相同");
+        }
+        UserEntity upd = new UserEntity();
+        upd.setId(user.getId());
+        upd.setPassword(ENCODER.encode(dto.getNewPassword()));
+        userMapper.updateById(upd);
+        // 重置成功：清除密保失败记录与登录失败锁定，用户可立即用新密码登录
+        failLimiter.clear(failKey);
+        failLimiter.clear("login:fail:" + username);
+    }
+
+    private boolean hasSecurityQuestion(UserEntity user) {
+        return user.getSecurityQuestion() != null && !user.getSecurityQuestion().trim().isEmpty()
+                && user.getSecurityAnswer() != null && !user.getSecurityAnswer().trim().isEmpty();
     }
 }

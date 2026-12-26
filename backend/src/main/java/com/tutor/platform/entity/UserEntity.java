@@ -36,6 +36,13 @@ public class UserEntity {
     /** 所在地区/城市 */
     private String region;
 
+    /** 密保问题（忘记密码时展示） */
+    private String securityQuestion;
+
+    /** BCrypt 加密的密保答案，序列化时忽略，永不明文返回 */
+    @JsonIgnore
+    private String securityAnswer;
+
     /** 0禁用 1正常 */
     private Integer status;
 

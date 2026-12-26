@@ -22,3 +22,16 @@ export function updatePassword(oldPwd: string, newPwd: string): Promise<UTSJSONO
   body.set('newPassword', newPwd)
   return put('/users/password', body)
 }
+
+/** 设置或修改密保问题与答案（需校验当前密码） */
+export function updateSecurityQuestion(
+  currentPassword: string,
+  securityQuestion: string,
+  securityAnswer: string
+): Promise<UTSJSONObject> {
+  const body = new Map<string, any>()
+  body.set('currentPassword', currentPassword)
+  body.set('securityQuestion', securityQuestion)
+  body.set('securityAnswer', securityAnswer)
+  return put('/users/security-question', body)
+}

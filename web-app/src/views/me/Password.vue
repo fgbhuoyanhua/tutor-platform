@@ -52,14 +52,81 @@
         新密码需为 6-20 位，且不能与原密码相同。为保障账号安全，修改后当前登录状态会失效，请用新密码重新登录。
       </el-alert>
     </el-card>
+
+    <el-card class="pwd-card" shadow="never">
+      <template #header>
+        <div class="card-head">
+          <span class="card-title">密保设置</span>
+          <span class="card-hint">忘记密码时通过密保问题找回</span>
+        </div>
+      </template>
+
+      <el-alert
+        v-if="currentQuestion"
+        type="success"
+        :closable="false"
+        show-icon
+        class="tip security-tip"
+      >
+        当前密保问题：{{ currentQuestion }}。如需更换，请在下方填写新的密保问题与答案。
+      </el-alert>
+      <el-alert
+        v-else
+        type="warning"
+        :closable="false"
+        show-icon
+        class="tip security-tip"
+      >
+        尚未设置密保问题。设置后可在忘记密码时通过密保自助重置；若密保也忘记，则需联系管理员重置密码。
+      </el-alert>
+
+      <el-form
+        ref="secFormRef"
+        :model="secForm"
+        :rules="secRules"
+        label-width="96px"
+        @keyup.enter="onSaveSecurity"
+      >
+        <el-form-item label="密保问题" prop="securityQuestion">
+          <el-input
+            v-model="secForm.securityQuestion"
+            :placeholder="currentQuestion || '如：我的小学校名是什么？'"
+            maxlength="50"
+            show-word-limit
+          />
+        </el-form-item>
+        <el-form-item label="密保答案" prop="securityAnswer">
+          <el-input
+            v-model="secForm.securityAnswer"
+            placeholder="2-30 位，忘记密码时用于验证（不区分英文大小写）"
+            maxlength="30"
+            show-word-limit
+          />
+        </el-form-item>
+        <el-form-item label="当前密码" prop="currentPassword">
+          <el-input
+            v-model="secForm.currentPassword"
+            type="password"
+            show-password
+            placeholder="请输入当前登录密码以确认身份"
+            autocomplete="current-password"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="secSaving" @click="onSaveSecurity">
+            {{ currentQuestion ? '保存密保' : '设置密保' }}
+          </el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
-import { updatePassword } from '@tutor-platform/frontend-common';
+import { getProfile, updatePassword, updateSecurityQuestion } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 
 const router = useRouter();
@@ -105,6 +172,60 @@ const rules: FormRules = {
   ],
 };
 
+const secFormRef = ref<FormInstance>();
+const secSaving = ref(false);
+const currentQuestion = ref('');
+const secForm = reactive({
+  securityQuestion: '',
+  securityAnswer: '',
+  currentPassword: '',
+});
+const secRules: FormRules = {
+  securityQuestion: [
+    { required: true, message: '请输入密保问题', trigger: 'blur' },
+    { min: 2, max: 50, message: '密保问题长度需为 2-50 位', trigger: 'blur' },
+  ],
+  securityAnswer: [
+    { required: true, message: '请输入密保答案', trigger: 'blur' },
+    { min: 2, max: 30, message: '密保答案长度需为 2-30 位', trigger: 'blur' },
+  ],
+  currentPassword: [{ required: true, message: '请输入当前密码', trigger: 'blur' }],
+};
+
+async function loadSecurityQuestion() {
+  try {
+    const profile = await getProfile();
+    currentQuestion.value = profile.securityQuestion || '';
+  } catch {
+    // 资料加载失败不阻断修改密码
+  }
+}
+
+async function onSaveSecurity() {
+  const valid = await secFormRef.value?.validate().catch(() => false);
+  if (!valid) return;
+  secSaving.value = true;
+  try {
+    await updateSecurityQuestion(
+      secForm.currentPassword,
+      secForm.securityQuestion.trim(),
+      secForm.securityAnswer.trim()
+    );
+    ElMessage.success('密保已保存');
+    currentQuestion.value = secForm.securityQuestion.trim();
+    secForm.securityQuestion = '';
+    secForm.securityAnswer = '';
+    secForm.currentPassword = '';
+    secFormRef.value?.clearValidate();
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  } finally {
+    secSaving.value = false;
+  }
+}
+
+onMounted(loadSecurityQuestion);
+
 async function onSubmit() {
   const valid = await formRef.value?.validate().catch(() => false);
   if (!valid) return;
@@ -130,7 +251,9 @@ function onBack() {
 <style scoped>
 .pwd-page {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
 }
 .pwd-card {
   width: 100%;
@@ -154,5 +277,9 @@ function onBack() {
 .tip {
   margin-top: 8px;
   border-radius: 8px;
+}
+.security-tip {
+  margin-top: 0;
+  margin-bottom: 18px;
 }
 </style>

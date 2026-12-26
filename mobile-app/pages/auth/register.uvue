@@ -1,5 +1,5 @@
 ﻿<template>
-  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1400px;">
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1600px;">
     <view class="brand">
       <view class="brand-row">
         <text class="brand-name">青蓝</text>
@@ -19,7 +19,9 @@
       <input class="input" v-model="phone" placeholder="手机号" placeholder-class="ph" type="number" />
       <input class="input" v-model="region" placeholder="所在地区/城市（如：苏州，选填）" placeholder-class="ph" />
       <input class="input" v-model="password" password placeholder="密码（至少6位）" placeholder-class="ph" />
-      <input class="input" v-model="confirmPwd" password placeholder="确认密码" placeholder-class="ph" confirm-type="send" @confirm="doRegister" />
+      <input class="input" v-model="confirmPwd" password placeholder="确认密码" placeholder-class="ph" />
+      <input class="input" v-model="securityQuestion" placeholder="密保问题（如：我的小学校名是什么？）" placeholder-class="ph" />
+      <input class="input" v-model="securityAnswer" placeholder="密保答案（忘记密码时验证，2-30位）" placeholder-class="ph" confirm-type="send" @confirm="doRegister" />
 
       <view class="role-row">
         <view :class="['role-item', role == 1 ? 'role-active' : '']" @click="selectRole(1)">
@@ -51,6 +53,8 @@ export default {
       region: '',
       password: '',
       confirmPwd: '',
+      securityQuestion: '',
+      securityAnswer: '',
       role: 1,
       loading: false
     }
@@ -81,9 +85,19 @@ export default {
         uni.showToast({ title: '两次密码不一致', icon: 'none' })
         return
       }
+      const sq = this.securityQuestion.trim()
+      if (sq.length < 2 || sq.length > 50) {
+        uni.showToast({ title: '密保问题长度需为2-50位', icon: 'none' })
+        return
+      }
+      const sa = this.securityAnswer.trim()
+      if (sa.length < 2 || sa.length > 30) {
+        uni.showToast({ title: '密保答案长度需为2-30位', icon: 'none' })
+        return
+      }
       this.loading = true
       try {
-        await register(this.username.trim(), this.password, this.role, this.realName.trim(), this.phone.trim(), this.region.trim())
+        await register(this.username.trim(), this.password, this.role, this.realName.trim(), this.phone.trim(), this.region.trim(), sq, sa)
         uni.showToast({ title: '注册成功，请登录', icon: 'success' })
         setTimeout(() => {
           uni.navigateBack()
@@ -108,8 +122,8 @@ export default {
   padding-bottom: 60rpx;
 }
 .brand {
-  background-color: #0f172a;
-  padding: 80rpx 48rpx 60rpx;
+  background: linear-gradient(155deg, #1D5FF0 0%, #2F7BFF 100%);
+  padding: 72rpx 48rpx 64rpx;
 }
 .brand-row {
   display: flex;
@@ -126,12 +140,12 @@ export default {
 .brand-line {
   width: 2rpx;
   height: 28rpx;
-  background: rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.35);
   margin: 0 16rpx;
 }
 .brand-sub {
   font-size: 24rpx;
-  color: #22d3ee;
+  color: rgba(255,255,255,0.88);
   letter-spacing: 2rpx;
 }
 .brand-title {
@@ -141,7 +155,7 @@ export default {
 }
 .brand-slogan {
   font-size: 28rpx;
-  color: rgba(255,255,255,0.7);
+  color: rgba(255,255,255,0.86);
   margin-top: 12rpx;
 }
 .form-card {
@@ -193,7 +207,7 @@ export default {
   margin-right: 0;
 }
 .role-active {
-  background: linear-gradient(135deg, #3b82f6, #06b6d4);
+  background: #2563EB;
 }
 .role-text {
   font-size: 28rpx;
@@ -204,7 +218,7 @@ export default {
   color: #ffffff;
 }
 .btn-register {
-  background: linear-gradient(135deg, #3b82f6, #06b6d4);
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
   border-radius: 16rpx;
   height: 88rpx;
   line-height: 88rpx;
@@ -229,7 +243,7 @@ export default {
 }
 .link {
   font-size: 26rpx;
-  color: #3b82f6;
+  color: #2563EB;
   font-weight: 600;
   margin-left: 8rpx;
 }

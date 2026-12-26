@@ -29,6 +29,12 @@ const router = createRouter({
       meta: { public: true, title: '注册' },
     },
     {
+      path: '/forgot-password',
+      name: 'forgotPassword',
+      component: () => import('@/views/auth/ForgotPassword.vue'),
+      meta: { public: true, title: '找回密码' },
+    },
+    {
       path: '/',
       component: () => import('@/components/layout/MainLayout.vue'),
       redirect: '/home',

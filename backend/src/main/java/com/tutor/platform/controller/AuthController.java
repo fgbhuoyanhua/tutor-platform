@@ -2,6 +2,8 @@ package com.tutor.platform.controller;
 
 import com.tutor.platform.common.ApiResponse;
 import com.tutor.platform.common.RateLimitService;
+import com.tutor.platform.dto.ForgotQuestionDTO;
+import com.tutor.platform.dto.ForgotResetDTO;
 import com.tutor.platform.dto.LoginDTO;
 import com.tutor.platform.dto.RegisterDTO;
 import com.tutor.platform.service.AuthService;
@@ -45,5 +47,18 @@ public class AuthController {
                                       HttpServletRequest request) {
         rateLimitService.checkLogin(dto.getUsername(), request);
         return ApiResponse.ok(authService.login(dto));
+    }
+
+    @Operation(summary = "忘记密码：查询账号密保问题")
+    @PostMapping("/forgot/question")
+    public ApiResponse<String> forgotQuestion(@Valid @RequestBody ForgotQuestionDTO dto) {
+        return ApiResponse.ok(authService.getSecurityQuestion(dto));
+    }
+
+    @Operation(summary = "忘记密码：校验密保答案并重置密码")
+    @PostMapping("/forgot/reset")
+    public ApiResponse<Void> forgotReset(@Valid @RequestBody ForgotResetDTO dto) {
+        authService.resetPasswordBySecurity(dto);
+        return ApiResponse.ok();
     }
 }

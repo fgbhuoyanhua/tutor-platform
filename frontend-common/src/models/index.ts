@@ -37,6 +37,10 @@ export interface RegisterDTO {
   realName: string;
   region?: string;
   role: number;
+  /** 密保问题（忘记密码时用于找回） */
+  securityQuestion: string;
+  /** 密保答案（服务端加密存储） */
+  securityAnswer: string;
 }
 
 /** 家教信息（展示用） */
@@ -338,6 +342,8 @@ export interface UserEntity {
   penaltyOffline?: number | null;
   /** 家教信息状态：0待审核 1已上架 2已下架（非老师为空） */
   tutorStatus?: number | null;
+  /** 密保问题（未设置时为空；密保答案不返回） */
+  securityQuestion?: string | null;
 }
 
 /** 课时账单逐笔明细（订单快照） */

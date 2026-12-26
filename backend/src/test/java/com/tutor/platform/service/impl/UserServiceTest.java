@@ -1,8 +1,10 @@
 package com.tutor.platform.service.impl;
 
 import com.tutor.platform.common.BizException;
+import com.tutor.platform.common.SecurityAnswerUtil;
 import com.tutor.platform.dto.PasswordUpdateDTO;
 import com.tutor.platform.dto.ProfileUpdateDTO;
+import com.tutor.platform.dto.SecurityQuestionUpdateDTO;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -176,5 +178,61 @@ class UserServiceTest {
         assertNull(upd.getRealName());
         assertNull(upd.getAvatar());
         assertNull(upd.getRegion());
+    }
+
+    private SecurityQuestionUpdateDTO securityDto(String currentPassword, String question, String answer) {
+        SecurityQuestionUpdateDTO dto = new SecurityQuestionUpdateDTO();
+        dto.setCurrentPassword(currentPassword);
+        dto.setSecurityQuestion(question);
+        dto.setSecurityAnswer(answer);
+        return dto;
+    }
+
+    @Test
+    @DisplayName("密保设置：用户不存在 → 404；当前密码错误 → 400")
+    void updateSecurityRejectsMissingUserAndWrongPassword() {
+        when(userMapper.selectById(USER_ID)).thenReturn(null);
+        BizException e1 = assertThrows(BizException.class,
+                () -> service.updateSecurityQuestion(USER_ID, securityDto(OLD_RAW, "问题", "答案")));
+        assertEquals(404, e1.getCode());
+
+        when(userMapper.selectById(USER_ID)).thenReturn(user);
+        BizException e2 = assertThrows(BizException.class,
+                () -> service.updateSecurityQuestion(USER_ID, securityDto("wrong", "问题", "答案")));
+        assertEquals(400, e2.getCode());
+        assertEquals("当前密码不正确", e2.getMessage());
+        verify(userMapper, never()).updateById(any(UserEntity.class));
+    }
+
+    @Test
+    @DisplayName("密保设置：问题/答案长度不合法 → 400")
+    void updateSecurityRejectsInvalidQuestionOrAnswer() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user);
+        BizException e1 = assertThrows(BizException.class,
+                () -> service.updateSecurityQuestion(USER_ID, securityDto(OLD_RAW, "问", "答案")));
+        assertEquals("密保问题长度必须为2-50位", e1.getMessage());
+        BizException e2 = assertThrows(BizException.class,
+                () -> service.updateSecurityQuestion(USER_ID, securityDto(OLD_RAW, "我的小学校名？", " 答 ")));
+        assertEquals("密保答案长度必须为2-30位", e2.getMessage());
+        verify(userMapper, never()).updateById(any(UserEntity.class));
+    }
+
+    @Test
+    @DisplayName("密保设置：成功写入裁剪后的问题与 BCrypt 答案哈希")
+    void updateSecurityWritesQuestionAndHashedAnswer() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user);
+
+        service.updateSecurityQuestion(USER_ID,
+                securityDto(OLD_RAW, "  我的小学校名是什么？  ", "  实验小学  "));
+
+        ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userMapper).updateById(captor.capture());
+        UserEntity upd = captor.getValue();
+        assertEquals(USER_ID, upd.getId());
+        assertEquals("我的小学校名是什么？", upd.getSecurityQuestion());
+        assertNotEquals("实验小学", upd.getSecurityAnswer());
+        assertTrue(SecurityAnswerUtil.matches("实验小学", upd.getSecurityAnswer()));
+        assertTrue(SecurityAnswerUtil.matches("  实验小学 ", upd.getSecurityAnswer()));
+        assertNull(upd.getPassword());
     }
 }

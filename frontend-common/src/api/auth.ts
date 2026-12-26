@@ -24,7 +24,21 @@ export function updatePassword(oldPassword: string, newPassword: string): Promis
   return put<void>('/users/password', { oldPassword, newPassword });
 }
 
-/** 管理员联系方式（公开，用于忘记密码说明与联系管理员） */
+/** 管理员联系方式（公开，用于忘记密码/密保也忘记时联系管理员） */
 export function getAdminContact(): Promise<AdminContactVO> {
   return get<AdminContactVO>('/messages/admin-contact');
+}
+
+/** 忘记密码第一步：按用户名查询密保问题 */
+export function getSecurityQuestion(username: string): Promise<string> {
+  return post<string>('/auth/forgot/question', { username });
+}
+
+/** 忘记密码第二步：校验密保答案并重置密码 */
+export function resetPasswordBySecurity(
+  username: string,
+  securityAnswer: string,
+  newPassword: string
+): Promise<void> {
+  return post<void>('/auth/forgot/reset', { username, securityAnswer, newPassword });
 }

@@ -2,6 +2,7 @@ package com.tutor.platform.service;
 
 import com.tutor.platform.dto.PasswordUpdateDTO;
 import com.tutor.platform.dto.ProfileUpdateDTO;
+import com.tutor.platform.dto.SecurityQuestionUpdateDTO;
 import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -18,6 +19,9 @@ public interface UserService {
 
     /** 修改密码：校验原密码后更新 */
     void updatePassword(Long uid, PasswordUpdateDTO dto);
+
+    /** 设置或修改密保问题与答案：校验当前密码后更新，答案 BCrypt 存储 */
+    void updateSecurityQuestion(Long uid, SecurityQuestionUpdateDTO dto);
 
     /**
      * 管理员重置指定用户密码：生成一次性 8 位临时密码并返回。

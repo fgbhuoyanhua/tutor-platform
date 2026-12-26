@@ -2,6 +2,9 @@ package com.tutor.platform.service.impl;
 
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.FailLimiter;
+import com.tutor.platform.common.SecurityAnswerUtil;
+import com.tutor.platform.dto.ForgotQuestionDTO;
+import com.tutor.platform.dto.ForgotResetDTO;
 import com.tutor.platform.dto.LoginDTO;
 import com.tutor.platform.dto.RegisterDTO;
 import com.tutor.platform.entity.UserEntity;
@@ -22,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -76,6 +80,8 @@ class AuthServiceImplTest {
         d.setPhone("13900001111");
         d.setCode("123456");
         d.setPassword("abc123");
+        d.setSecurityQuestion("我的小学校名是什么？");
+        d.setSecurityAnswer("实验小学");
         d.setRealName("测试学生");
         d.setRegion("江苏苏州");
         d.setRole(1);
@@ -200,7 +206,29 @@ class AuthServiceImplTest {
         assertEquals(64, saved.getRegion().length());
         assertNotNull(saved.getCreateTime());
         assertTrue(encoder.matches("abc123", saved.getPassword()));
+        assertEquals("我的小学校名是什么？", saved.getSecurityQuestion());
+        assertNotNull(saved.getSecurityAnswer());
+        assertEquals(60, saved.getSecurityAnswer().length(), "密保答案必须是 BCrypt 哈希而非明文");
+        assertTrue(SecurityAnswerUtil.matches(" 实验小学 ", saved.getSecurityAnswer()), "首尾空格应被忽略");
+        assertTrue(SecurityAnswerUtil.matches("实验小学", saved.getSecurityAnswer()));
         verify(failLimiter).clear("sms:fail:13900001111");
+    }
+
+    @Test
+    @DisplayName("注册：密保问题或答案过短 → 400")
+    void registerRejectsInvalidSecurityQuestion() {
+        RegisterDTO d1 = registerDto();
+        d1.setSecurityQuestion("问");
+        BizException e1 = assertThrows(BizException.class, () -> service.register(d1));
+        assertEquals(400, e1.getCode());
+        assertEquals("密保问题长度必须为2-50位", e1.getMessage());
+
+        RegisterDTO d2 = registerDto();
+        d2.setSecurityAnswer(" 答 ");
+        BizException e2 = assertThrows(BizException.class, () -> service.register(d2));
+        assertEquals(400, e2.getCode());
+        assertEquals("密保答案长度必须为2-30位", e2.getMessage());
+        verify(userMapper, never()).insert(any(UserEntity.class));
     }
 
     @Test
@@ -279,6 +307,117 @@ class AuthServiceImplTest {
         assertEquals("student01", vo.getUsername());
         assertEquals("学生甲", vo.getRealName());
         assertEquals(1, vo.getRole());
+        verify(failLimiter).clear("login:fail:student01");
+    }
+
+    // ==================== 密保找回密码 ====================
+
+    private UserEntity userWithSecurity() {
+        UserEntity u = existingUser();
+        u.setSecurityQuestion("我的小学校名是什么？");
+        u.setSecurityAnswer(SecurityAnswerUtil.encode("实验小学"));
+        return u;
+    }
+
+    private ForgotQuestionDTO questionDto(String username) {
+        ForgotQuestionDTO d = new ForgotQuestionDTO();
+        d.setUsername(username);
+        return d;
+    }
+
+    private ForgotResetDTO resetDto(String username, String answer, String newPassword) {
+        ForgotResetDTO d = new ForgotResetDTO();
+        d.setUsername(username);
+        d.setSecurityAnswer(answer);
+        d.setNewPassword(newPassword);
+        return d;
+    }
+
+    @Test
+    @DisplayName("密保查询：账号不存在或未设置密保 → 400 引导联系管理员")
+    void getSecurityQuestionRejectsMissing() {
+        when(userMapper.selectOne(any())).thenReturn(null);
+        BizException e = assertThrows(BizException.class,
+                () -> service.getSecurityQuestion(questionDto("nobody")));
+        assertEquals(400, e.getCode());
+        assertTrue(e.getMessage().contains("联系管理员"));
+
+        when(userMapper.selectOne(any())).thenReturn(existingUser());
+        BizException e2 = assertThrows(BizException.class,
+                () -> service.getSecurityQuestion(questionDto("student01")));
+        assertEquals(400, e2.getCode());
+        assertTrue(e2.getMessage().contains("尚未设置密保"));
+    }
+
+    @Test
+    @DisplayName("密保查询：禁用账号 → 403；正常返回密保问题")
+    void getSecurityQuestionSuccessAndDisabled() {
+        UserEntity disabled = userWithSecurity();
+        disabled.setStatus(0);
+        when(userMapper.selectOne(any())).thenReturn(disabled);
+        BizException e = assertThrows(BizException.class,
+                () -> service.getSecurityQuestion(questionDto("student01")));
+        assertEquals(403, e.getCode());
+
+        when(userMapper.selectOne(any())).thenReturn(userWithSecurity());
+        assertEquals("我的小学校名是什么？",
+                service.getSecurityQuestion(questionDto(" student01 ")));
+    }
+
+    @Test
+    @DisplayName("密保重置：已锁定 → 429，不查用户表")
+    void resetRejectsLocked() {
+        when(failLimiter.isLocked("forgot:fail:student01", 5)).thenReturn(true);
+        BizException e = assertThrows(BizException.class,
+                () -> service.resetPasswordBySecurity(resetDto("student01", "实验小学", "newpass123")));
+        assertEquals(429, e.getCode());
+        verify(userMapper, never()).selectOne(any());
+    }
+
+    @Test
+    @DisplayName("密保重置：答案错误 → 400 记录失败次数，不更新密码")
+    void resetRejectsWrongAnswer() {
+        when(userMapper.selectOne(any())).thenReturn(userWithSecurity());
+        when(failLimiter.recordFail("forgot:fail:student01", 5, 15L)).thenReturn(2);
+        BizException e = assertThrows(BizException.class,
+                () -> service.resetPasswordBySecurity(resetDto("student01", "错误答案", "newpass123")));
+        assertEquals(400, e.getCode());
+        assertTrue(e.getMessage().contains("还可尝试3次"));
+        verify(failLimiter).recordFail("forgot:fail:student01", 5, 15L);
+        verify(userMapper, never()).updateById(any(UserEntity.class));
+    }
+
+    @Test
+    @DisplayName("密保重置：账号未设置密保 → 400；新密码与原密码相同 → 400")
+    void resetRejectsNoQuestionAndSamePassword() {
+        when(userMapper.selectOne(any())).thenReturn(existingUser());
+        BizException e = assertThrows(BizException.class,
+                () -> service.resetPasswordBySecurity(resetDto("student01", "实验小学", "newpass123")));
+        assertEquals(400, e.getCode());
+        assertTrue(e.getMessage().contains("尚未设置密保"));
+
+        when(userMapper.selectOne(any())).thenReturn(userWithSecurity());
+        BizException e2 = assertThrows(BizException.class,
+                () -> service.resetPasswordBySecurity(resetDto("student01", "实验小学", "123456")));
+        assertEquals(400, e2.getCode());
+        assertEquals("新密码不能与原密码相同", e2.getMessage());
+        verify(userMapper, never()).updateById(any(UserEntity.class));
+    }
+
+    @Test
+    @DisplayName("密保重置：答案正确 → 写入新密码 BCrypt 密文，清除密保与登录失败记录")
+    void resetSuccessUpdatesPasswordAndClearsLocks() {
+        when(userMapper.selectOne(any())).thenReturn(userWithSecurity());
+
+        service.resetPasswordBySecurity(resetDto(" student01 ", " 实验小学 ", "newpass123"));
+
+        ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userMapper).updateById(captor.capture());
+        UserEntity upd = captor.getValue();
+        assertEquals(10L, upd.getId());
+        assertTrue(encoder.matches("newpass123", upd.getPassword()));
+        assertNull(upd.getSecurityAnswer());
+        verify(failLimiter).clear("forgot:fail:student01");
         verify(failLimiter).clear("login:fail:student01");
     }
 

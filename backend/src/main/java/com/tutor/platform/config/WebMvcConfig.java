@@ -40,6 +40,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
             "/api/auth/login",
             "/api/auth/register",
             "/api/auth/code",
+            "/api/auth/forgot/question",
+            "/api/auth/forgot/reset",
             "/api/subjects/**",
             "/error"
     };

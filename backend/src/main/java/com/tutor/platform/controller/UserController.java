@@ -4,6 +4,7 @@ import com.tutor.platform.common.ApiResponse;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.dto.PasswordUpdateDTO;
 import com.tutor.platform.dto.ProfileUpdateDTO;
+import com.tutor.platform.dto.SecurityQuestionUpdateDTO;
 import com.tutor.platform.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,6 +45,13 @@ public class UserController {
     @PutMapping("/password")
     public ApiResponse<Void> updatePassword(@Valid @RequestBody PasswordUpdateDTO dto) {
         userService.updatePassword(UserContext.getUid(), dto);
+        return ApiResponse.ok();
+    }
+
+    @Operation(summary = "设置或修改密保问题与答案（需校验当前密码）")
+    @PutMapping("/security-question")
+    public ApiResponse<Void> updateSecurityQuestion(@Valid @RequestBody SecurityQuestionUpdateDTO dto) {
+        userService.updateSecurityQuestion(UserContext.getUid(), dto);
         return ApiResponse.ok();
     }
 

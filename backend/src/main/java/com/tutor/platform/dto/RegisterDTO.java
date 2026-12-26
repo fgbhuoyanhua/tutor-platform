@@ -28,6 +28,16 @@ public class RegisterDTO {
     @Size(min = 6, max = 20, message = "密码长度需为6-20位")
     private String password;
 
+    /** 密保问题（忘记密码时用于找回） */
+    @NotBlank(message = "密保问题不能为空")
+    @Size(min = 2, max = 50, message = "密保问题长度需为2-50位")
+    private String securityQuestion;
+
+    /** 密保答案（服务端 BCrypt 加密存储，不区分英文大小写） */
+    @NotBlank(message = "密保答案不能为空")
+    @Size(min = 2, max = 30, message = "密保答案长度需为2-30位")
+    private String securityAnswer;
+
     /** 真实姓名（可选） */
     private String realName;
 
