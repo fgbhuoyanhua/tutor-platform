@@ -87,6 +87,10 @@
             <el-icon><Checked /></el-icon>
             <span>家教审核</span>
           </el-menu-item>
+          <el-menu-item index="/admin/subjects">
+            <el-icon><Collection /></el-icon>
+            <span>科目管理</span>
+          </el-menu-item>
           <el-menu-item index="/admin/users">
             <el-icon><UserFilled /></el-icon>
             <span>用户管理</span>
@@ -296,6 +300,7 @@ import {
   AlarmClock,
   Picture,
   ChatLineSquare,
+  Collection,
 } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {

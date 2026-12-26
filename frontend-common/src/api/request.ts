@@ -67,8 +67,12 @@ export async function get<T>(url: string, params?: Record<string, unknown>): Pro
   return res.data.data;
 }
 
-export async function post<T>(url: string, data?: unknown): Promise<T> {
-  const res = await request.post<ApiResponse<T>>(url, data);
+export async function post<T>(
+  url: string,
+  data?: unknown,
+  params?: Record<string, unknown>
+): Promise<T> {
+  const res = await request.post<ApiResponse<T>>(url, data, { params });
   return res.data.data;
 }
 

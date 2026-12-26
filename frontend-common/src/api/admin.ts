@@ -1,4 +1,4 @@
-import { get, put } from './request';
+import { get, post, put, del } from './request';
 import type {
   AdminLogEntity,
   AdminTutorAuditVO,
@@ -6,6 +6,7 @@ import type {
   OrderVO,
   PageResult,
   StatsVO,
+  SubjectEntity,
   TutorOptionVO,
   TutorViolationVO,
   UserEntity,
@@ -141,4 +142,30 @@ export function cancelPendingOrder(id: number, reason: string): Promise<void> {
 /** 记一次违规警告（不扣分） */
 export function recordPendingViolation(id: number): Promise<void> {
   return put<void>(`/admin/orders/${id}/violation`);
+}
+
+/** 管理端全部科目（含子分类，按 sort、id 升序） */
+export function adminSubjects(): Promise<SubjectEntity[]> {
+  return get<SubjectEntity[]>('/admin/subjects');
+}
+
+/** 新增科目：后端 @RequestParam 要求参数走 query，不放 JSON body */
+export function addSubject(name: string, parentId = 0, sort = 0): Promise<number> {
+  return post<number>('/admin/subjects', undefined, { name, parentId, sort });
+}
+
+/** 修改科目名称/排序（不支持改 parentId，未传字段不改） */
+export function updateSubject(
+  id: number,
+  data: { name?: string; sort?: number }
+): Promise<void> {
+  const params: Record<string, unknown> = {};
+  if (data.name !== undefined) params.name = data.name;
+  if (data.sort !== undefined) params.sort = data.sort;
+  return put<void>(`/admin/subjects/${id}`, undefined, params);
+}
+
+/** 删除科目（存在子分类或被家教信息引用时后端返回 400 拒绝） */
+export function deleteSubject(id: number): Promise<void> {
+  return del<void>(`/admin/subjects/${id}`);
 }
