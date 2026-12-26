@@ -251,7 +251,7 @@ public class TutorServiceImpl implements TutorService {
     @Override
     public TutorVO detail(Long id) {
         TutorEntity t = tutorMapper.selectById(id);
-        if (t == null || t.getStatus() != 1) {
+        if (t == null || t.getStatus() == null || t.getStatus() != 1) {
             throw new BizException("家教信息不存在或未上架");
         }
         List<TutorEntity> one = List.of(t);

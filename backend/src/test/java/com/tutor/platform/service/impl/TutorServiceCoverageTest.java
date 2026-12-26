@@ -296,6 +296,22 @@ class TutorServiceCoverageTest {
     }
 
     @Test
+    @DisplayName("detail：status 为 null 或已下架时抛业务异常而非拆箱 NPE")
+    void detailStatusNullOrOfflineThrowsBizException() {
+        TutorEntity statusNull = tutor(12L, 2L, 7L, null);
+        when(tutorMapper.selectById(12L)).thenReturn(statusNull);
+        BizException nullStatus = assertThrows(BizException.class, () -> service.detail(12L));
+        assertEquals("家教信息不存在或未上架", nullStatus.getMessage());
+        assertEquals(400, nullStatus.getCode());
+
+        TutorEntity offline = tutor(13L, 2L, 7L, 2);
+        when(tutorMapper.selectById(13L)).thenReturn(offline);
+        BizException offlineEx = assertThrows(BizException.class, () -> service.detail(13L));
+        assertEquals("家教信息不存在或未上架", offlineEx.getMessage());
+        assertEquals(400, offlineEx.getCode());
+    }
+
+    @Test
     @DisplayName("mine：无档案返回 null；有档案带在线订单数与统计数据")
     void mineBranches() {
         when(tutorMapper.selectOne(any())).thenReturn(null);
