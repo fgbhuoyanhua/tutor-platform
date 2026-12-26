@@ -96,7 +96,10 @@
           <text class="dialog-close" @click="closeDetail">×</text>
         </view>
         <text class="dialog-time">{{ detailTime }}</text>
-        <text v-if="detailOrderNo != ''" class="dialog-order">关联订单：{{ detailOrderNo }}</text>
+        <view v-if="detailOrderNo != ''" class="dialog-order-row">
+          <text class="dialog-order-text">关联订单：{{ detailOrderNo }}</text>
+          <button v-if="canJumpOrder" class="dialog-jump-btn" @click="goOrderFromNotice">查看订单</button>
+        </view>
         <scroll-view class="dialog-body" scroll-y="true" style="max-height: 600px;">
           <text v-for="(line: string, li: number) in detailLines" :key="li" class="dialog-line">{{ line }}</text>
         </scroll-view>
@@ -111,6 +114,7 @@ import { listMessages, listConversations, markOneRead, markRead, deleteRead, unr
 import { pageAnnouncements, markAllAnnouncementsRead, announcementUnreadCount } from '../../api/waitlist'
 import { getAdminContact } from '../../api/auth'
 import { avatarSrc } from '../../utils/request'
+import { getUser } from '../../utils/storage'
 import { MESSAGE_TYPE_FN } from '../../constants'
 import { updateMessageBadge } from '../../utils/badge'
 
@@ -133,6 +137,7 @@ export default {
       detailTime: '',
       detailOrderNo: '',
       detailContent: '',
+      role: 0,
       timer: 0,
       polling: false
     }
@@ -144,9 +149,15 @@ export default {
     detailLines(): string[] {
       if (this.detailContent == '') return ['（无内容）'] as string[]
       return this.detailContent.split('\n')
+    },
+    canJumpOrder(): boolean {
+      return this.detailOrderNo != '' && (this.role == 1 || this.role == 2)
     }
   },
   onShow() {
+    const u = getUser()
+    const r = u == null ? null : u['role']
+    this.role = r == null ? 0 : (r as number)
     this.loadAll()
     this.startTimer()
   },
@@ -307,6 +318,14 @@ export default {
     },
     closeDetail() {
       this.showDetail = false
+    },
+    goOrderFromNotice() {
+      const no = this.detailOrderNo
+      if (no == '') return
+      this.showDetail = false
+      // 订单列表是 tabBar 页不能带 query，用一次性存储传递关键词，由订单页 onShow 消费后删除
+      uni.setStorageSync('order_keyword_pending', no)
+      uni.switchTab({ url: '/pages/order/list' })
     },
     async markAllCurrent() {
       try {
@@ -675,5 +694,31 @@ export default {
   height: 80rpx;
   line-height: 80rpx;
   font-size: 28rpx;
+}
+.dialog-order-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 12rpx;
+  margin-bottom: 16rpx;
+}
+.dialog-order-text {
+  flex: 1;
+  font-size: 24rpx;
+  color: #4f6ef7;
+  background: #eef2ff;
+  border-radius: 8rpx;
+  padding: 10rpx 16rpx;
+  margin-right: 12rpx;
+}
+.dialog-jump-btn {
+  background: #4f6ef7;
+  color: #ffffff;
+  font-size: 24rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  padding: 0 24rpx;
+  border-radius: 10rpx;
+  margin: 0;
 }
 </style>

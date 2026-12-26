@@ -210,7 +210,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -468,8 +468,21 @@ onMounted(() => {
   if (qs.startDate) query.startDate = String(qs.startDate);
   if (qs.endDate) query.endDate = String(qs.endDate);
   if (query.startDate && query.endDate) dateRange.value = [query.startDate, query.endDate];
+  // 支持从通知详情「查看订单」带订单号直达（只带关键词，不带其他筛选）
+  if (qs.keyword) query.keyword = String(qs.keyword);
   load(1);
 });
+
+// 已在订单页时路由 query 变化（如再次从通知跳转/浏览器前进后退）同步关键词并重新查询
+watch(
+  () => route.query.keyword,
+  (kw) => {
+    const next = kw !== undefined && kw !== '' ? String(kw) : '';
+    if ((query.keyword || '') === next) return;
+    query.keyword = next === '' ? undefined : next;
+    load(1);
+  }
+);
 
 async function load(page: number) {
   loading.value = true;

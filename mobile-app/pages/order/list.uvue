@@ -253,6 +253,15 @@ export default {
       uni.removeStorageSync('order_filter_start')
       uni.removeStorageSync('order_filter_end')
     }
+    // 消费通知详情「查看订单」传来的一次性订单号：清掉其它筛选，只按该单号查询
+    const kw = uni.getStorageSync('order_keyword_pending')
+    if (kw != null && ('' + kw) != '') {
+      this.filterStatus = ''
+      this.filterStart = ''
+      this.filterEnd = ''
+      this.filterKeyword = '' + kw
+      uni.removeStorageSync('order_keyword_pending')
+    }
     this.resetAndLoad()
     this.loadEvaluated()
   },

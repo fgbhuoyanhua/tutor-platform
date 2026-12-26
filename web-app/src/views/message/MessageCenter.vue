@@ -176,6 +176,12 @@
           <span>关联订单：</span>
           <el-tag size="small" type="info">{{ noticeDetail.relatedOrderNo }}</el-tag>
           <el-button link type="primary" size="small" @click="copyOrderNo(noticeDetail.relatedOrderNo)">复制订单号</el-button>
+          <el-button
+            v-if="userStore.role === 1 || userStore.role === 2"
+            type="primary"
+            size="small"
+            @click="goOrderFromNotice"
+          >查看订单</el-button>
         </div>
         <div class="detail-content">{{ noticeDetail.content }}</div>
       </div>
@@ -661,6 +667,14 @@ async function copyOrderNo(orderNo: string | null | undefined) {
   } catch {
     ElMessage.warning('复制失败，请手动选择订单号复制');
   }
+}
+
+/** 通知详情「查看订单」：关闭弹窗并带订单号跳到订单列表（仅学生/老师显示该按钮） */
+function goOrderFromNotice() {
+  const no = noticeDetail.value?.relatedOrderNo;
+  if (!no) return;
+  noticeDetailVisible.value = false;
+  router.push({ path: '/orders', query: { keyword: String(no) } });
 }
 
 async function tapNotice(n: MessageEntity) {
