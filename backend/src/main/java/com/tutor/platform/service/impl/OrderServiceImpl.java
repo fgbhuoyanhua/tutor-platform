@@ -682,7 +682,7 @@ public class OrderServiceImpl implements OrderService {
                 tutorInfoMap.get(o.getTutorId())));
     }
 
-    /** 批量查订单老师对应的家教信息主键（tutor.id），用于「再次预约」；同一老师优先取已上架那条 */
+    /** 批量查订单老师当前已上架的家教信息主键（tutor.id），用于「再次预约」；无已上架记录不回填 */
     private Map<Long, Long> loadTutorInfoIdMap(List<AppointmentEntity> records) {
         List<Long> tutorUserIds = records.stream().map(AppointmentEntity::getTutorId)
                 .filter(Objects::nonNull).distinct().toList();
@@ -694,10 +694,9 @@ public class OrderServiceImpl implements OrderService {
                 .in(TutorEntity::getUserId, tutorUserIds).orderByAsc(TutorEntity::getId));
         if (tutors != null) {
             for (TutorEntity t : tutors) {
+                // 只有当前已上架(status=1)的家教信息才允许再次预约；待审核/已下架/驳回记录不能作为回退值
                 if (t.getStatus() != null && t.getStatus() == 1) {
                     map.put(t.getUserId(), t.getId());
-                } else {
-                    map.putIfAbsent(t.getUserId(), t.getId());
                 }
             }
         }

@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -170,6 +171,48 @@ class OrderServicePageListTest {
         IPage<OrderVO> result = service.pageList(4L, 1, 1, 10, null, null, null, null, "   ");
 
         assertEquals(9L, result.getRecords().get(0).getTutorInfoId());
+        verify(userMapper, never()).selectList(any());
+        verify(subjectMapper, never()).selectList(any());
+        // 一次批量查询拿全部老师家教信息，不产生 N+1
+        verify(tutorMapper, times(1)).selectList(any());
+    }
+
+    @Test
+    @DisplayName("订单列表：老师只有待审核(status=0)或已下架(status=2)家教信息时 tutorInfoId 为 null")
+    void pageListOfflineOrPendingTutorLeavesTutorInfoIdNull() {
+        AppointmentEntity o1 = order(3L, 4L, 2L, 3L);
+        AppointmentEntity o2 = order(4L, 4L, 3L, 3L);
+        Page<AppointmentEntity> page = new Page<>(1, 10);
+        page.setRecords(List.of(o1, o2));
+        page.setTotal(2);
+        when(appointmentMapper.selectPage(any(), any())).thenReturn(page);
+
+        UserEntity teacher1 = user(2L, "王老师", "tutor01");
+        UserEntity teacher2 = user(3L, "李老师", "tutor02");
+        when(userMapper.selectBatchIds(any())).thenReturn(List.of(teacher1, teacher2));
+        when(subjectMapper.selectBatchIds(any())).thenReturn(List.of());
+        when(rescheduleMapper.selectByOrderIds(any())).thenReturn(List.of());
+
+        TutorEntity offline = new TutorEntity();
+        offline.setId(5L);
+        offline.setUserId(2L);
+        offline.setStatus(2);
+        TutorEntity pending = new TutorEntity();
+        pending.setId(6L);
+        pending.setUserId(2L);
+        pending.setStatus(0);
+        TutorEntity pending2 = new TutorEntity();
+        pending2.setId(7L);
+        pending2.setUserId(3L);
+        pending2.setStatus(0);
+        when(tutorMapper.selectList(any())).thenReturn(List.of(offline, pending, pending2));
+
+        IPage<OrderVO> result = service.pageList(4L, 1, 1, 10, null, null, null, null, null);
+
+        assertEquals(2, result.getRecords().size());
+        assertNull(result.getRecords().get(0).getTutorInfoId(), "已下架/待审核老师不能回填 tutorInfoId");
+        assertNull(result.getRecords().get(1).getTutorInfoId(), "待审核老师不能回填 tutorInfoId");
+        verify(tutorMapper, times(1)).selectList(any());
         verify(userMapper, never()).selectList(any());
         verify(subjectMapper, never()).selectList(any());
     }
