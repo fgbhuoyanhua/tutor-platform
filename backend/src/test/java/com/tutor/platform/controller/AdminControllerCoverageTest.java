@@ -493,6 +493,216 @@ class AdminControllerCoverageTest {
         assertEquals(3L, status0.get("count"));
     }
 
+    @Test
+    @DisplayName("AdminController：学科分布按订单数→完课数→科目ID排序，缺失/无效科目归为未知科目")
+    void statsSubjectDistributionGroupsAndSorts() {
+        stubStatsBasics();
+        List<AppointmentEntity> orders = new ArrayList<>();
+        // 科目2：3 单 2 完课；科目1：3 单 1 完课（同单数按完课数降序）
+        orders.add(order(3, 2L, null, new BigDecimal("100"), null));
+        orders.add(order(1, 2L, null, new BigDecimal("100"), null));
+        orders.add(order(3, 2L, null, new BigDecimal("100"), null));
+        orders.add(order(3, 1L, null, new BigDecimal("100"), null));
+        orders.add(order(2, 1L, null, new BigDecimal("100"), null));
+        orders.add(order(4, 1L, null, new BigDecimal("100"), null));
+        // 科目3：2 单 0 完课（科目表中名称为空 → 未知科目）
+        orders.add(order(1, 3L, null, new BigDecimal("100"), null));
+        orders.add(order(5, 3L, null, new BigDecimal("100"), null));
+        // 科目4：1 单 1 完课（科目表缺失 → 未知科目）
+        orders.add(order(3, 4L, null, new BigDecimal("100"), null));
+        // 未填科目：1 单 0 完课（subjectId=null，排最后）
+        orders.add(order(1, null, null, new BigDecimal("100"), null));
+        // 科目5、6 同单数同完课数：按 subjectId 升序
+        orders.add(order(1, 6L, null, new BigDecimal("100"), null));
+        orders.add(order(1, 5L, null, new BigDecimal("100"), null));
+        when(appointmentMapper.selectList((Wrapper<AppointmentEntity>) isNull())).thenReturn(orders);
+
+        SubjectEntity s1 = subject(1L, "数学");
+        SubjectEntity s2 = subject(2L, "英语");
+        SubjectEntity s3 = subject(3L, "   ");
+        SubjectEntity sNullName = subject(4L, null);
+        SubjectEntity sNullId = subject(null, "幽灵");
+        when(subjectMapper.selectBatchIds(any())).thenReturn(
+                java.util.Arrays.asList(null, sNullId, sNullName, s3, s1, s2));
+
+        Map<String, Object> data = controller.stats().getData();
+        List<Map<String, Object>> dist = (List<Map<String, Object>>) data.get("subjectDistribution");
+        assertEquals(7, dist.size());
+
+        assertEquals(2L, dist.get(0).get("subjectId"));
+        assertEquals("英语", dist.get(0).get("subjectName"));
+        assertEquals(3L, dist.get(0).get("orderCount"));
+        assertEquals(2L, dist.get(0).get("finishedCount"));
+
+        assertEquals(1L, dist.get(1).get("subjectId"));
+        assertEquals("数学", dist.get(1).get("subjectName"));
+        assertEquals(3L, dist.get(1).get("orderCount"));
+        assertEquals(1L, dist.get(1).get("finishedCount"));
+
+        assertEquals(3L, dist.get(2).get("subjectId"));
+        assertEquals("未知科目", dist.get(2).get("subjectName"));
+        assertEquals(2L, dist.get(2).get("orderCount"));
+        assertEquals(0L, dist.get(2).get("finishedCount"));
+
+        assertEquals(4L, dist.get(3).get("subjectId"));
+        assertEquals("未知科目", dist.get(3).get("subjectName"));
+        assertEquals(1L, dist.get(3).get("finishedCount"));
+
+        assertEquals(5L, dist.get(4).get("subjectId"));
+        assertEquals(6L, dist.get(5).get("subjectId"));
+        assertEquals(1L, dist.get(5).get("orderCount"));
+
+        assertNull(dist.get(6).get("subjectId"));
+        assertEquals("未知科目", dist.get(6).get("subjectName"));
+        assertEquals(1L, dist.get(6).get("orderCount"));
+        assertEquals(0L, dist.get(6).get("finishedCount"));
+    }
+
+    @Test
+    @DisplayName("AdminController：老师完课排行仅统计已完成单，按完课数→金额→ID排序并截断Top5，姓名逐级回退")
+    void statsTopTutorsGroupsSortsLimitsAndFallsBack() {
+        stubStatsBasics();
+        List<AppointmentEntity> orders = new ArrayList<>();
+        // 老师10：3 单完成，金额 100+200=300
+        orders.add(order(3, 1L, 10L, new BigDecimal("100"), null));
+        orders.add(order(3, 1L, 10L, new BigDecimal("200"), null));
+        orders.add(order(3, 1L, 10L, null, null));
+        // 老师11、12：3 单完成、金额均 200 → 按 tutorId 升序
+        orders.add(order(3, 1L, 11L, new BigDecimal("200"), null));
+        orders.add(order(3, 1L, 11L, null, null));
+        orders.add(order(3, 1L, 11L, null, null));
+        orders.add(order(3, 1L, 12L, new BigDecimal("200"), null));
+        orders.add(order(3, 1L, 12L, null, null));
+        orders.add(order(3, 1L, 12L, null, null));
+        // 老师13：2 单完成金额高但完课数少，排后
+        orders.add(order(3, 1L, 13L, new BigDecimal("1000"), null));
+        orders.add(order(3, 1L, 13L, null, null));
+        // 老师14：2 单完成且金额全空 → 0
+        orders.add(order(3, 1L, 14L, null, null));
+        orders.add(order(3, 1L, 14L, null, null));
+        // 老师15：1 单完成，排第 6 被截断
+        orders.add(order(3, 1L, 15L, new BigDecimal("9999"), null));
+        // 未填老师：1 单完成，同样被截断
+        orders.add(order(3, 1L, null, new BigDecimal("9999"), null));
+        // 非已完成订单不计入排行
+        orders.add(order(1, 1L, 10L, new BigDecimal("500"), null));
+        orders.add(order(0, 1L, 16L, new BigDecimal("500"), null));
+        when(appointmentMapper.selectList((Wrapper<AppointmentEntity>) isNull())).thenReturn(orders);
+
+        UserEntity u10 = user(10L, "王老师", "t10");
+        UserEntity u11 = user(11L, null, "t11");
+        UserEntity u12 = user(12L, "  ", "  ");
+        UserEntity u14 = user(14L, null, null);
+        UserEntity uNullId = user(null, "无ID", "x");
+        when(userMapper.selectBatchIds(any())).thenReturn(
+                java.util.Arrays.asList(null, uNullId, u10, u11, u12, u14));
+
+        Map<String, Object> data = controller.stats().getData();
+        List<Map<String, Object>> top = (List<Map<String, Object>>) data.get("topTutorsByFinished");
+        assertEquals(5, top.size());
+
+        assertEquals(10L, top.get(0).get("tutorId"));
+        assertEquals("王老师", top.get(0).get("tutorName"));
+        assertEquals(3L, top.get(0).get("finishedCount"));
+        assertEquals(0, new BigDecimal("300").compareTo((BigDecimal) top.get(0).get("totalIncome")));
+
+        assertEquals(11L, top.get(1).get("tutorId"));
+        assertEquals("t11", top.get(1).get("tutorName"));
+        assertEquals(3L, top.get(1).get("finishedCount"));
+        assertEquals(0, new BigDecimal("200").compareTo((BigDecimal) top.get(1).get("totalIncome")));
+
+        assertEquals(12L, top.get(2).get("tutorId"));
+        assertEquals("老师#12", top.get(2).get("tutorName"));
+        assertEquals(0, new BigDecimal("200").compareTo((BigDecimal) top.get(2).get("totalIncome")));
+
+        assertEquals(13L, top.get(3).get("tutorId"));
+        assertEquals("老师#13", top.get(3).get("tutorName"));
+        assertEquals(2L, top.get(3).get("finishedCount"));
+        assertEquals(0, new BigDecimal("1000").compareTo((BigDecimal) top.get(3).get("totalIncome")));
+
+        assertEquals(14L, top.get(4).get("tutorId"));
+        assertEquals("老师#14", top.get(4).get("tutorName"));
+        assertEquals(2L, top.get(4).get("finishedCount"));
+        assertEquals(0, BigDecimal.ZERO.compareTo((BigDecimal) top.get(4).get("totalIncome")));
+
+        // 批量取用户一次，避免 N+1
+        verify(userMapper, times(1)).selectBatchIds(any());
+    }
+
+    @Test
+    @DisplayName("AdminController：批量查询返回null/空数据时统计降级不报错，无老师ID回退「老师」")
+    void statsToleratesNullBatchResultsAndMissingIds() {
+        stubStatsBasics();
+        List<AppointmentEntity> orders = new ArrayList<>();
+        orders.add(order(3, 9L, 8L, new BigDecimal("50"), null));
+        orders.add(order(3, null, null, null, null));
+        when(appointmentMapper.selectList((Wrapper<AppointmentEntity>) isNull())).thenReturn(orders);
+        when(subjectMapper.selectBatchIds(any())).thenReturn(null);
+        when(userMapper.selectBatchIds(any())).thenReturn(null);
+
+        Map<String, Object> data = controller.stats().getData();
+        List<Map<String, Object>> dist = (List<Map<String, Object>>) data.get("subjectDistribution");
+        assertEquals(2, dist.size());
+        assertEquals(9L, dist.get(0).get("subjectId"));
+        assertEquals("未知科目", dist.get(0).get("subjectName"));
+        assertNull(dist.get(1).get("subjectId"));
+        assertEquals("未知科目", dist.get(1).get("subjectName"));
+
+        List<Map<String, Object>> top = (List<Map<String, Object>>) data.get("topTutorsByFinished");
+        assertEquals(2, top.size());
+        assertEquals(8L, top.get(0).get("tutorId"));
+        assertEquals("老师#8", top.get(0).get("tutorName"));
+        assertEquals(0, new BigDecimal("50").compareTo((BigDecimal) top.get(0).get("totalIncome")));
+        assertNull(top.get(1).get("tutorId"));
+        assertEquals("老师", top.get(1).get("tutorName"));
+        assertEquals(0, BigDecimal.ZERO.compareTo((BigDecimal) top.get(1).get("totalIncome")));
+    }
+
+    @Test
+    @DisplayName("AdminController：无订单时学科分布与完课排行均为空数组且不批量查询")
+    void statsEmptyOrdersReturnEmptyDistributions() {
+        stubStatsBasics();
+        when(appointmentMapper.selectList((Wrapper<AppointmentEntity>) isNull())).thenReturn(List.of());
+
+        Map<String, Object> data = controller.stats().getData();
+        assertTrue(((List<?>) data.get("subjectDistribution")).isEmpty());
+        assertTrue(((List<?>) data.get("topTutorsByFinished")).isEmpty());
+        verify(subjectMapper, never()).selectBatchIds(any());
+        verify(userMapper, never()).selectBatchIds(any());
+    }
+
+    private void stubStatsBasics() {
+        when(orderTimeoutProperties.getT3()).thenReturn(Duration.ofMinutes(15));
+        when(userMapper.selectCount(any())).thenReturn(10L);
+        when(userMapper.selectList(any())).thenReturn(List.of());
+        when(tutorMapper.selectCount(any(LambdaQueryWrapper.class))).thenReturn(4L);
+        when(tutorMapper.selectCount(isNull())).thenReturn(11L);
+        when(complaintMapper.selectCount(any())).thenReturn(2L);
+        when(tutorViolationMapper.selectCount(any())).thenReturn(3L);
+    }
+
+    private SubjectEntity subject(Long id, String name) {
+        SubjectEntity s = new SubjectEntity();
+        s.setId(id);
+        s.setName(name);
+        return s;
+    }
+
+    private UserEntity user(Long id, String realName, String username) {
+        UserEntity u = new UserEntity();
+        u.setId(id);
+        u.setRealName(realName);
+        u.setUsername(username);
+        return u;
+    }
+
+    private AppointmentEntity order(Integer status, Long subjectId, Long tutorId, BigDecimal price, LocalDateTime createTime) {
+        AppointmentEntity o = order(status, price, createTime);
+        o.setSubjectId(subjectId);
+        o.setTutorId(tutorId);
+        return o;
+    }
+
     private AppointmentEntity order(Integer status, BigDecimal price, LocalDateTime createTime) {
         AppointmentEntity o = new AppointmentEntity();
         o.setStatus(status);

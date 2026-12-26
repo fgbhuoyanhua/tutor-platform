@@ -13,6 +13,7 @@ import com.tutor.platform.common.PageResult;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.AdminLogEntity;
+import com.tutor.platform.entity.SubjectEntity;
 import com.tutor.platform.entity.TutorEntity;
 import com.tutor.platform.entity.TutorCertEntity;
 import com.tutor.platform.entity.UserEntity;
@@ -47,10 +48,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 管理员接口：审核家教信息、用户管理、订单监管、数据统计（全角色双端登录，管理功能 Web/移动端均可触达）
@@ -60,6 +63,8 @@ import java.util.Map;
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
 public class AdminController {
+
+    private static final int TOP_TUTOR_LIMIT = 5;
 
     private final TutorService tutorService;
     private final OrderService orderService;
@@ -470,7 +475,7 @@ public class AdminController {
         return ApiResponse.ok(PageResult.of(p));
     }
 
-    @Operation(summary = "平台数据统计（平台级指标：用户/老师/订单/成交额/状态分布/待处理治理/30天趋势）")
+    @Operation(summary = "平台数据统计（平台级指标：用户/老师/订单/成交额/状态分布/学科分布/老师完课排行/待处理治理/30天趋势）")
     @GetMapping("/stats")
     @RequireRole({UserContext.ROLE_ADMIN})
     public ApiResponse<Map<String, Object>> stats() {
@@ -566,6 +571,119 @@ public class AdminController {
         m.put("violationCount", tutorViolationMapper.selectCount(new LambdaQueryWrapper<TutorViolationEntity>()
                 .eq(TutorViolationEntity::getStatus, 1)));
         m.put("trend", trend);
+        m.put("subjectDistribution", buildSubjectDistribution(allOrders));
+        m.put("topTutorsByFinished", buildTopTutorsByFinished(allOrders));
         return ApiResponse.ok(m);
+    }
+
+    /**
+     * 学科分布：按订单 subjectId 分组统计全部订单数与已完成数；
+     * 科目缺失/不存在归为「未知科目」（subjectId 保留原值，null 表示订单未填科目），
+     * 排序：订单数降序 → 完课数降序 → subjectId 升序（null 最后）。无订单返回空数组。
+     */
+    private List<Map<String, Object>> buildSubjectDistribution(List<AppointmentEntity> allOrders) {
+        Map<Long, long[]> grouped = new LinkedHashMap<>();
+        for (AppointmentEntity o : allOrders) {
+            long[] cnt = grouped.computeIfAbsent(o.getSubjectId(), k -> new long[2]);
+            cnt[0]++;
+            if (Integer.valueOf(3).equals(o.getStatus())) {
+                cnt[1]++;
+            }
+        }
+        List<Long> ids = grouped.keySet().stream().filter(Objects::nonNull).toList();
+        Map<Long, String> names = new HashMap<>();
+        if (!ids.isEmpty()) {
+            List<SubjectEntity> subjects = subjectMapper.selectBatchIds(ids);
+            if (subjects != null) {
+                for (SubjectEntity s : subjects) {
+                    if (s != null && s.getId() != null && s.getName() != null && !s.getName().isBlank()) {
+                        names.put(s.getId(), s.getName());
+                    }
+                }
+            }
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map.Entry<Long, long[]> e : grouped.entrySet()) {
+            Long sid = e.getKey();
+            String name = sid == null ? null : names.get(sid);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("subjectId", sid);
+            row.put("subjectName", name == null ? "未知科目" : name);
+            row.put("orderCount", e.getValue()[0]);
+            row.put("finishedCount", e.getValue()[1]);
+            rows.add(row);
+        }
+        Comparator<Map<String, Object>> byOrderCount = Comparator
+                .comparingLong((Map<String, Object> r) -> ((Number) r.get("orderCount")).longValue()).reversed();
+        Comparator<Map<String, Object>> byFinishedCount = Comparator
+                .comparingLong((Map<String, Object> r) -> ((Number) r.get("finishedCount")).longValue()).reversed();
+        Comparator<Map<String, Object>> bySubjectId = Comparator
+                .<Map<String, Object>, Long>comparing(r -> (Long) r.get("subjectId"),
+                        Comparator.nullsLast(Comparator.naturalOrder()));
+        rows.sort(byOrderCount.thenComparing(byFinishedCount).thenComparing(bySubjectId));
+        return rows;
+    }
+
+    /**
+     * 老师完课排行 Top5：仅统计已完成（status=3）订单，按老师用户ID 分组；
+     * 排序：完课数降序 → 完课金额降序 → tutorId 升序（null 最后），最多 5 条。无已完成订单返回空数组。
+     */
+    private List<Map<String, Object>> buildTopTutorsByFinished(List<AppointmentEntity> allOrders) {
+        Map<Long, long[]> finishedCounts = new LinkedHashMap<>();
+        Map<Long, BigDecimal> incomeByTutor = new HashMap<>();
+        for (AppointmentEntity o : allOrders) {
+            if (!Integer.valueOf(3).equals(o.getStatus())) {
+                continue;
+            }
+            Long tid = o.getTutorId();
+            finishedCounts.computeIfAbsent(tid, k -> new long[1])[0]++;
+            if (o.getTotalPrice() != null) {
+                incomeByTutor.merge(tid, o.getTotalPrice(), BigDecimal::add);
+            }
+        }
+        List<Long> ids = finishedCounts.keySet().stream().filter(Objects::nonNull).toList();
+        Map<Long, UserEntity> users = new HashMap<>();
+        if (!ids.isEmpty()) {
+            List<UserEntity> list = userMapper.selectBatchIds(ids);
+            if (list != null) {
+                for (UserEntity u : list) {
+                    if (u != null && u.getId() != null) {
+                        users.put(u.getId(), u);
+                    }
+                }
+            }
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map.Entry<Long, long[]> e : finishedCounts.entrySet()) {
+            Long tid = e.getKey();
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("tutorId", tid);
+            row.put("tutorName", resolveTutorName(tid, tid == null ? null : users.get(tid)));
+            row.put("finishedCount", e.getValue()[0]);
+            row.put("totalIncome", incomeByTutor.getOrDefault(tid, BigDecimal.ZERO));
+            rows.add(row);
+        }
+        Comparator<Map<String, Object>> byFinished = Comparator
+                .comparingLong((Map<String, Object> r) -> ((Number) r.get("finishedCount")).longValue()).reversed();
+        Comparator<Map<String, Object>> byIncome = Comparator
+                .comparing((Map<String, Object> r) -> (BigDecimal) r.get("totalIncome")).reversed();
+        Comparator<Map<String, Object>> byTutorId = Comparator
+                .<Map<String, Object>, Long>comparing(r -> (Long) r.get("tutorId"),
+                        Comparator.nullsLast(Comparator.naturalOrder()));
+        rows.sort(byFinished.thenComparing(byIncome).thenComparing(byTutorId));
+        return rows.size() > TOP_TUTOR_LIMIT ? new ArrayList<>(rows.subList(0, TOP_TUTOR_LIMIT)) : rows;
+    }
+
+    /** 老师展示名：真实姓名 → 用户名 → 老师#id（tutorId 为空时回退「老师」） */
+    private String resolveTutorName(Long tutorId, UserEntity u) {
+        if (u != null) {
+            if (u.getRealName() != null && !u.getRealName().isBlank()) {
+                return u.getRealName();
+            }
+            if (u.getUsername() != null && !u.getUsername().isBlank()) {
+                return u.getUsername();
+            }
+        }
+        return tutorId == null ? "老师" : "老师#" + tutorId;
     }
 }

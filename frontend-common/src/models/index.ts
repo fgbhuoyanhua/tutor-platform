@@ -310,6 +310,20 @@ export interface StatsVO {
   violationCount?: number;
   statusDistribution?: { status: number; name: string; count: number }[];
   trend?: { date: string; orders: number; users: number }[];
+  /** 学科分布：按订单 subjectId 分组；科目缺失归为「未知科目」（subjectId 为 null 表示订单未填科目） */
+  subjectDistribution?: {
+    subjectId: number | null;
+    subjectName: string;
+    orderCount: number;
+    finishedCount: number;
+  }[];
+  /** 老师完课排行 Top5（仅统计已完成订单，tutorId 为老师用户ID） */
+  topTutorsByFinished?: {
+    tutorId: number | null;
+    tutorName: string;
+    finishedCount: number;
+    totalIncome: number;
+  }[];
 }
 
 /** 老师月度收入 */
