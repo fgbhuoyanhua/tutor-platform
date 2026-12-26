@@ -26,6 +26,21 @@
       <view style="height: 20rpx;"></view>
     </scroll-view>
 
+    <!-- 快捷回复（按角色预设短语，点选只填入输入框，不自动发送） -->
+    <view v-if="quickPhrases.length > 0" class="quick-wrap">
+      <view class="quick-bar">
+        <text class="quick-toggle" @click="toggleQuick">{{ quickToggleText }}</text>
+        <text class="quick-tip">点选短语填入输入框，可修改后发送</text>
+      </view>
+      <scroll-view v-if="quickOpen" class="quick-scroll" scroll-x="true">
+        <view class="quick-row">
+          <view v-for="(q: string, qi: number) in quickPhrases" :key="qi" class="quick-chip" @click="pickQuick(q)">
+            <text class="quick-chip-text">{{ q }}</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
     <view class="input-bar">
       <input
         class="input"
@@ -160,7 +175,14 @@ export default {
       pfRating: '',
       pfSchool: '',
       pfGradeLevel: '',
-      pfIntroduce: ''
+      pfIntroduce: '',
+      quickOpen: false,
+      quickPhrases: [] as string[]
+    }
+  },
+  computed: {
+    quickToggleText(): string {
+      return this.quickOpen ? '收起快捷回复' : '快捷回复'
     }
   },
   onLoad(query: OnLoadOptions) {
@@ -182,6 +204,7 @@ export default {
     if (this.otherName != '') {
       uni.setNavigationBarTitle({ title: this.otherName })
     }
+    this.quickPhrases = this.buildQuickPhrases(this.myRole)
   },
   onShow() {
     this.syncMyProfile()
@@ -196,6 +219,41 @@ export default {
     this.stopTimer()
   },
   methods: {
+    buildQuickPhrases(role: number): string[] {
+      if (role == 2) {
+        return [
+          '您好，请问想辅导哪个年级和科目？',
+          '方便说一下目前的学习情况吗？',
+          '可以预约体验一节课，时间您来选。',
+          '好的，我稍后回复您。',
+          '收到，谢谢！'
+        ] as string[]
+      }
+      if (role == 1) {
+        return [
+          '您好，请问这个时段还可以预约吗？',
+          '请问您擅长哪个年级和科目？',
+          '好的，我考虑一下，谢谢！',
+          '收到，谢谢老师！',
+          '方便再详细说一下吗？'
+        ] as string[]
+      }
+      return [] as string[]
+    },
+    toggleQuick() {
+      this.quickOpen = !this.quickOpen
+    },
+    pickQuick(q: string) {
+      if (this.sending) return
+      const cur = this.input
+      if (cur.trim() == '') {
+        this.input = q
+      } else {
+        // 输入框已有文字时追加，不覆盖用户已输入内容
+        this.input = cur + ' ' + q
+      }
+      this.quickOpen = false
+    },
     avatarUrl(path: string): string {
       return avatarSrc(path)
     },
@@ -537,6 +595,51 @@ export default {
   color: #909399;
   padding: 120rpx 0;
   font-size: 26rpx;
+}
+.quick-wrap {
+  background: #ffffff;
+  border-top: 1px solid #f0f2f5;
+  padding: 12rpx 20rpx 0;
+  flex-shrink: 0;
+}
+.quick-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.quick-toggle {
+  font-size: 24rpx;
+  color: #4f6ef7;
+  font-weight: 600;
+  padding: 6rpx 0;
+}
+.quick-tip {
+  font-size: 20rpx;
+  color: #9ca3af;
+}
+.quick-scroll {
+  width: 100%;
+  margin-top: 10rpx;
+  padding-bottom: 8rpx;
+}
+.quick-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 4rpx;
+}
+.quick-chip {
+  flex-shrink: 0;
+  background: #eef2ff;
+  border-radius: 28rpx;
+  padding: 12rpx 22rpx;
+  margin-right: 14rpx;
+}
+.quick-chip-text {
+  font-size: 24rpx;
+  color: #3b5bdb;
+  white-space: nowrap;
 }
 .input-bar {
   display: flex;
