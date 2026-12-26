@@ -1,18 +1,22 @@
 package com.tutor.platform.service.impl;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.domain.OrderDomain;
 import com.tutor.platform.dto.EvaluationCreateDTO;
 import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.EvaluationEntity;
+import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.AppointmentMapper;
 import com.tutor.platform.mapper.EvaluationMapper;
 import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.service.MessageService;
+import com.tutor.platform.vo.EvaluationVO;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +30,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -232,5 +237,57 @@ class EvaluationServiceTest {
         when(evaluationMapper.selectList(any())).thenReturn(List.of(a, b, dup));
         List<Long> ids = service.listEvaluatedOrderIds(STUDENT_ID);
         assertEquals(List.of(11L, 12L), ids);
+    }
+
+    @Test
+    @DisplayName("老师评价分页：页码/页大小收敛到合法范围，并转换学生姓名")
+    void pageByTutorNormalizesAndConverts() {
+        EvaluationEntity e = new EvaluationEntity();
+        e.setId(1L);
+        e.setOrderId(100L);
+        e.setStudentId(STUDENT_ID);
+        e.setTutorId(TUTOR_ID);
+        e.setScore(5);
+        e.setContent("讲得很清楚");
+        Page<EvaluationEntity> page = new Page<>(1, 200);
+        page.setRecords(List.of(e));
+        page.setTotal(1);
+        when(evaluationMapper.selectPage(any(), any())).thenReturn(page);
+        UserEntity stu = new UserEntity();
+        stu.setId(STUDENT_ID);
+        stu.setRealName("学生甲");
+        when(userMapper.selectById(STUDENT_ID)).thenReturn(stu);
+
+        IPage<EvaluationVO> result = service.pageByTutor(TUTOR_ID, 0, 9999);
+
+        ArgumentCaptor<IPage> pageCaptor = ArgumentCaptor.forClass(IPage.class);
+        verify(evaluationMapper).selectPage(pageCaptor.capture(), any());
+        assertEquals(1L, pageCaptor.getValue().getCurrent());
+        assertEquals(200L, pageCaptor.getValue().getSize());
+        assertEquals(1, result.getRecords().size());
+        assertEquals("学生甲", result.getRecords().get(0).getStudentName());
+        assertEquals("讲得很清楚", result.getRecords().get(0).getContent());
+        assertEquals(5, result.getRecords().get(0).getScore());
+    }
+
+    @Test
+    @DisplayName("老师评价分页：学生账号缺失时 studentName 为 null，不抛空指针")
+    void pageByTutorMissingStudentDoesNotNpe() {
+        EvaluationEntity e = new EvaluationEntity();
+        e.setId(2L);
+        e.setOrderId(101L);
+        e.setStudentId(999L);
+        e.setTutorId(TUTOR_ID);
+        e.setScore(4);
+        Page<EvaluationEntity> page = new Page<>(1, 10);
+        page.setRecords(List.of(e));
+        when(evaluationMapper.selectPage(any(), any())).thenReturn(page);
+        when(userMapper.selectById(999L)).thenReturn(null);
+
+        IPage<EvaluationVO> result = service.pageByTutor(TUTOR_ID, 1, 10);
+
+        assertEquals(1, result.getRecords().size());
+        assertEquals(999L, result.getRecords().get(0).getStudentId());
+        assertNull(result.getRecords().get(0).getStudentName());
     }
 }

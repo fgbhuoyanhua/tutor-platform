@@ -2,6 +2,7 @@ package com.tutor.platform.service.impl;
 
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.dto.PasswordUpdateDTO;
+import com.tutor.platform.dto.ProfileUpdateDTO;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +14,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -120,5 +122,59 @@ class UserServiceTest {
         BCryptPasswordEncoder loginEncoder = new BCryptPasswordEncoder();
         assertTrue(loginEncoder.matches(NEW_RAW, stored), "后续登录用新密码应能通过 matches");
         assertFalse(loginEncoder.matches(OLD_RAW, stored), "旧密码不应再能登录");
+    }
+
+    @Test
+    @DisplayName("资料修改：用户不存在 → 404")
+    void updateProfileRejectsMissingUser() {
+        when(userMapper.selectById(USER_ID)).thenReturn(null);
+        ProfileUpdateDTO dto = new ProfileUpdateDTO();
+        dto.setRealName("新名字");
+        BizException e = assertThrows(BizException.class, () -> service.updateProfile(USER_ID, dto));
+        assertEquals(404, e.getCode());
+        assertEquals("用户不存在", e.getMessage());
+        verify(userMapper, never()).updateById(any(UserEntity.class));
+    }
+
+    @Test
+    @DisplayName("资料修改：写入非空姓名/头像并裁剪地区首尾空格")
+    void updateProfileWritesProvidedFieldsAndTrimsRegion() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user);
+        ProfileUpdateDTO dto = new ProfileUpdateDTO();
+        dto.setRealName("新名字");
+        dto.setAvatar("/api/users/avatar/10/a.png");
+        dto.setRegion("  江苏苏州  ");
+
+        service.updateProfile(USER_ID, dto);
+
+        ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userMapper).updateById(captor.capture());
+        UserEntity upd = captor.getValue();
+        assertEquals(USER_ID, upd.getId());
+        assertEquals("新名字", upd.getRealName());
+        assertEquals("/api/users/avatar/10/a.png", upd.getAvatar());
+        assertEquals("江苏苏州", upd.getRegion());
+        assertNull(upd.getPassword());
+        assertNull(upd.getPhone());
+    }
+
+    @Test
+    @DisplayName("资料修改：空白姓名/头像与 null 地区不覆盖原值")
+    void updateProfileIgnoresBlankAndNullFields() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user);
+        ProfileUpdateDTO dto = new ProfileUpdateDTO();
+        dto.setRealName("   ");
+        dto.setAvatar("");
+        dto.setRegion(null);
+
+        service.updateProfile(USER_ID, dto);
+
+        ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userMapper).updateById(captor.capture());
+        UserEntity upd = captor.getValue();
+        assertEquals(USER_ID, upd.getId());
+        assertNull(upd.getRealName());
+        assertNull(upd.getAvatar());
+        assertNull(upd.getRegion());
     }
 }
