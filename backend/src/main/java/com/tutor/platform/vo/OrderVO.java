@@ -30,6 +30,9 @@ public class OrderVO {
 
     private String tutorName;
 
+    /** 家教信息表主键（tutor.id），学生「再次预约」跳转下单用 */
+    private Long tutorInfoId;
+
     private Long subjectId;
 
     private String subjectName;

@@ -194,6 +194,8 @@ export interface OrderVO {
   studentName: string;
   tutorId: number;
   tutorName: string;
+  /** 家教信息表主键（tutor.id），「再次预约」跳转下单用 */
+  tutorInfoId?: number | null;
   subjectId: number;
   subjectName: string;
   appointDate: string;

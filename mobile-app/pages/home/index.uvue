@@ -1,5 +1,5 @@
 <template>
-  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;" @scrolltolower="loadMore" lower-threshold="80">
     <view v-if="role == 2" class="workbench">
       <view class="welcome">
         <text class="welcome-title">老师工作台</text>
@@ -175,6 +175,8 @@
     </view>
 
     <text v-if="!loading && list.length == 0" class="empty">暂无符合条件的家教</text>
+    <text v-if="loadingMore" class="load-tip">加载中...</text>
+    <text v-if="!loading && !loadingMore && !hasMore && list.length > 0" class="load-tip">没有更多了</text>
     <view class="bottom-spacer"></view>
     </template>
     <view v-if="role == 2" class="bottom-spacer"></view>
@@ -199,6 +201,10 @@ export default {
       subjects: [] as UTSJSONObject[],
       subjectId: 0,
       loading: false,
+      loadingMore: false,
+      hasMore: true,
+      page: 1,
+      size: 20,
       onlyFav: false,
       role: 0,
       allOrders: [] as UTSJSONObject[],
@@ -408,32 +414,63 @@ export default {
     },
     async load() {
       this.loading = true
+      this.page = 1
+      this.hasMore = true
       try {
         if (this.onlyFav) {
           const res = await listFavorites()
           this.list = res['list'] as UTSJSONObject[]
+          this.hasMore = false
         } else {
           const subRes = await listSubjects()
           this.subjects = subRes['list'] as UTSJSONObject[]
-          const params = new Map<string, any>()
-          params.set('page', 1)
-          params.set('size', 20)
-          if (this.subjectId != 0) {
-            params.set('subjectId', this.subjectId)
-          }
-          if (this.cityKeyword.trim() != '') {
-            params.set('city', this.cityKeyword.trim())
-          }
-          if (this.keyword.trim() != '') {
-            params.set('keyword', this.keyword.trim())
-          }
-          const res = await pageTutors(params)
-          this.list = res['records'] as UTSJSONObject[]
+          const res = await pageTutors(this.buildTutorParams(1))
+          const records = res['records'] as UTSJSONObject[]
+          this.list = records
+          this.hasMore = records.length >= this.size
+          if (this.hasMore) this.page = 2
         }
       } catch (e) {
         uni.showToast({ title: '加载失败', icon: 'none' })
       } finally {
         this.loading = false
+      }
+    },
+    buildTutorParams(page: number): Map<string, any> {
+      const params = new Map<string, any>()
+      params.set('page', page)
+      params.set('size', this.size)
+      if (this.subjectId != 0) {
+        params.set('subjectId', this.subjectId)
+      }
+      if (this.cityKeyword.trim() != '') {
+        params.set('city', this.cityKeyword.trim())
+      }
+      if (this.keyword.trim() != '') {
+        params.set('keyword', this.keyword.trim())
+      }
+      return params
+    },
+    async loadMore() {
+      if (this.role != 1) return
+      if (this.loading || this.loadingMore || !this.hasMore) return
+      if (this.onlyFav) return
+      this.loadingMore = true
+      try {
+        const res = await pageTutors(this.buildTutorParams(this.page))
+        const records = res['records'] as UTSJSONObject[]
+        const merged: UTSJSONObject[] = this.list
+        for (let i = 0; i < records.length; i++) {
+          merged.push(records[i])
+        }
+        this.list = merged
+        this.hasMore = records.length >= this.size
+        if (this.hasMore) this.page = this.page + 1
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.loadingMore = false
       }
     },
     toggleFav() {
@@ -444,6 +481,7 @@ export default {
       try {
         const res = await recommendRanked(this.subjectId, 5)
         this.list = res['list'] as UTSJSONObject[]
+        this.hasMore = false
         this.onlyFav = false
         uni.showToast({ title: '已按加权推荐排序', icon: 'none' })
       } catch (e) {
@@ -754,6 +792,12 @@ export default {
   color: #909399;
   padding: 120rpx 0;
   font-size: 28rpx;
+}
+.load-tip {
+  text-align: center;
+  color: #c0c4cc;
+  font-size: 24rpx;
+  padding: 20rpx 0;
 }
 .notice-panel {
   background: #ffffff;

@@ -15,16 +15,27 @@
           style="width: 260px"
           @change="search"
         />
+        <el-input
+          v-model="query.keyword"
+          placeholder="订单号/对方姓名/科目"
+          clearable
+          style="width: 220px"
+          @keyup.enter="search"
+          @clear="search"
+        />
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="resetFilter">重置</el-button>
       </div>
-      <div v-if="query.status !== undefined || dateRange" class="active-filters">
+      <div v-if="query.status !== undefined || dateRange || query.keyword" class="active-filters">
         <span class="filter-label">当前筛选：</span>
         <el-tag v-if="query.status !== undefined" closable @close="clearStatusFilter">
           状态：{{ ORDER_STATUS_LABELS[query.status] || query.status }}
         </el-tag>
         <el-tag v-if="dateRange" closable @close="clearDateFilter">
           日期：{{ dateRange[0] }} ~ {{ dateRange[1] }}
+        </el-tag>
+        <el-tag v-if="query.keyword" closable @close="clearKeywordFilter">
+          关键词：{{ query.keyword }}
         </el-tag>
         <el-button link type="primary" size="small" @click="resetFilter">清除筛选</el-button>
       </div>
@@ -88,7 +99,7 @@
         <el-table-column label="下单时间" width="150">
           <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="260" fixed="right">
+        <el-table-column label="操作" width="320" fixed="right">
           <template #default="{ row }">
             <!-- 学生端 -->
             <template v-if="userStore.isStudent">
@@ -102,6 +113,15 @@
                 <el-button link type="primary" size="small" @click="viewReport(row)">学习报告</el-button>
                 <el-button v-if="!evaluatedIds.has(row.id)" link type="warning" size="small" @click="openEval(row)">评价老师</el-button>
               </template>
+              <el-button
+                v-if="(row.status === 3 || row.status === 4 || row.status === 5) && row.tutorInfoId"
+                link
+                type="primary"
+                size="small"
+                @click="rebook(row)"
+              >
+                再次预约
+              </el-button>
             </template>
             <!-- 老师端 -->
             <template v-if="userStore.isTutor">
@@ -223,7 +243,7 @@ const userStore = useUserStore();
 const loading = ref(false);
 const list = ref<OrderVO[]>([]);
 const total = ref(0);
-const query = reactive<{ page: number; size: number; status?: number; startDate?: string; endDate?: string }>({
+const query = reactive<{ page: number; size: number; status?: number; startDate?: string; endDate?: string; keyword?: string }>({
   page: 1,
   size: 10,
 });
@@ -283,9 +303,16 @@ function canOperate(row: OrderVO): boolean {
     if (row.status === 0 || row.status === 2) return true;
     if (row.status === 1) return true;
     if (row.status === 3) return true;
+    if (row.status === 4 || row.status === 5) return !!row.tutorInfoId;
   }
   if (userStore.isTutor) return row.status === 0 || row.status === 1 || row.status === 3;
   return false;
+}
+
+/** 再次预约：带着老师跳找家教页，页面会按 tutorId 自动弹出下单窗口 */
+function rebook(row: OrderVO) {
+  if (!row.tutorInfoId) return;
+  router.push({ path: '/tutors', query: { tutorId: String(row.tutorInfoId) } });
 }
 
 /** 仅允许今天起 30 天内（与后端 BookingRules 一致） */
@@ -409,10 +436,16 @@ function clearDateFilter() {
   load(1);
 }
 
+function clearKeywordFilter() {
+  query.keyword = undefined;
+  load(1);
+}
+
 function resetFilter() {
   query.status = undefined;
   query.startDate = undefined;
   query.endDate = undefined;
+  query.keyword = undefined;
   dateRange.value = null;
   if (Object.keys(route.query).length > 0) {
     router.replace({ path: route.path, query: {} });
@@ -450,6 +483,7 @@ async function load(page: number) {
       status: query.status,
       startDate: query.startDate,
       endDate: query.endDate,
+      keyword: query.keyword?.trim() || undefined,
     });
     list.value = res.records;
     total.value = res.total;

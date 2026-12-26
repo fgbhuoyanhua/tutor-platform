@@ -17,6 +17,10 @@
           >{{ s['label'] }}</text>
         </view>
       </scroll-view>
+      <view class="kw-row">
+        <input class="kw-input" v-model="filterKeyword" placeholder="订单号/对方姓名/科目" confirm-type="search" @confirm="applyFilter" />
+        <text class="query-btn" @click="applyFilter">搜索</text>
+      </view>
       <view class="date-row">
         <picker mode="date" :value="filterStart" @change="onStartChange">
           <view class="date-box">{{ filterStart == '' ? '开始日期' : filterStart }}</view>
@@ -113,6 +117,9 @@
         <view v-if="isTutor && o['status'] == 3">
           <button class="btn-sm btn-primary" @click="openReport(o, true)">查看/编辑报告</button>
         </view>
+        <view v-if="canRebook(o)">
+          <button class="btn-sm btn-primary" @click="rebook(o)">再次预约</button>
+        </view>
       </view>
 
       <!-- 学习报告面板 -->
@@ -206,6 +213,7 @@ export default {
       filterStatus: '',
       filterStart: '',
       filterEnd: '',
+      filterKeyword: '',
       statusOptions: [
         { label: '全部', value: '' },
         { label: '待确认', value: '0' },
@@ -343,7 +351,7 @@ export default {
       return r == null || (r as string) == '' ? '老师未填写原因' : (r as string)
     },
     hasFilter(): boolean {
-      return this.filterStatus != '' || this.filterStart != '' || this.filterEnd != ''
+      return this.filterStatus != '' || this.filterStart != '' || this.filterEnd != '' || this.filterKeyword.trim() != ''
     },
     filterSummary(): string {
       const parts: string[] = []
@@ -352,6 +360,9 @@ export default {
       }
       if (this.filterStart != '' || this.filterEnd != '') {
         parts.push((this.filterStart == '' ? '不限' : this.filterStart) + ' ~ ' + (this.filterEnd == '' ? '不限' : this.filterEnd))
+      }
+      if (this.filterKeyword.trim() != '') {
+        parts.push('关键词=' + this.filterKeyword.trim())
       }
       return parts.join('，')
     },
@@ -376,6 +387,7 @@ export default {
       this.filterStatus = ''
       this.filterStart = ''
       this.filterEnd = ''
+      this.filterKeyword = ''
       this.resetAndLoad()
     },
     resetAndLoad() {
@@ -391,6 +403,7 @@ export default {
       if (this.filterStatus != '') params.set('status', parseInt(this.filterStatus))
       if (this.filterStart != '') params.set('startDate', this.filterStart)
       if (this.filterEnd != '') params.set('endDate', this.filterEnd)
+      if (this.filterKeyword.trim() != '') params.set('keyword', this.filterKeyword.trim())
       return params
     },
     async load(append: boolean) {
@@ -427,6 +440,17 @@ export default {
     },
     goIncome() {
       uni.navigateTo({ url: '/pages/tutor/income' })
+    },
+    canRebook(o: UTSJSONObject): boolean {
+      if (this.isTutor) return false
+      const st = o['status'] as number
+      if (st != 3 && st != 4 && st != 5) return false
+      return o['tutorInfoId'] != null
+    },
+    rebook(o: UTSJSONObject) {
+      const tid = o['tutorInfoId']
+      if (tid == null) return
+      uni.navigateTo({ url: '/pages/order/create?id=' + (tid as number) })
     },
     goReschedule(o: UTSJSONObject) {
       if (this.rsPending(o)) {
@@ -609,6 +633,21 @@ export default {
 .status-chip-active {
   background: #4f6ef7;
   color: #ffffff;
+}
+.kw-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 18rpx;
+}
+.kw-input {
+  flex: 1;
+  height: 64rpx;
+  background: #f0f2f5;
+  border-radius: 10rpx;
+  padding-left: 18rpx;
+  padding-right: 18rpx;
+  font-size: 24rpx;
 }
 .date-row {
   display: flex;

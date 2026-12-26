@@ -37,6 +37,11 @@ public interface OrderService {
     IPage<OrderVO> pageList(Long uid, Integer role, long page, long size,
                             Integer status, LocalDate startDate, LocalDate endDate, Long studentId);
 
+    /** 按角色查订单列表，支持状态、授课日期范围、学生筛选（老师端）与关键词（订单号/对方姓名/科目） */
+    IPage<OrderVO> pageList(Long uid, Integer role, long page, long size,
+                            Integer status, LocalDate startDate, LocalDate endDate, Long studentId,
+                            String keyword);
+
     /** 老师收入统计（按授课月份，仅已完成订单） */
     IncomeVO incomeByMonth(Long tutorId, String month);
 

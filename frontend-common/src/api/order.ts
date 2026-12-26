@@ -8,6 +8,8 @@ export interface OrderQuery {
   startDate?: string;
   endDate?: string;
   studentId?: number;
+  /** 关键词：订单号 / 对方姓名 / 科目 */
+  keyword?: string;
 }
 
 /** 我的订单列表（学生看发出的，老师看收到的） */

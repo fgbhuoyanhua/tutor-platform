@@ -206,12 +206,19 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public IPage<OrderVO> pageList(Long uid, Integer role, long page, long size) {
-        return pageList(uid, role, page, size, null, null, null, null);
+        return pageList(uid, role, page, size, null, null, null, null, null);
     }
 
     @Override
     public IPage<OrderVO> pageList(Long uid, Integer role, long page, long size,
                                    Integer status, LocalDate startDate, LocalDate endDate, Long studentId) {
+        return pageList(uid, role, page, size, status, startDate, endDate, studentId, null);
+    }
+
+    @Override
+    public IPage<OrderVO> pageList(Long uid, Integer role, long page, long size,
+                                   Integer status, LocalDate startDate, LocalDate endDate, Long studentId,
+                                   String keyword) {
         if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
             throw new BizException(400, "开始日期不能晚于结束日期");
         }
@@ -224,12 +231,39 @@ public class OrderServiceImpl implements OrderService {
         }
         qw.eq(status != null, AppointmentEntity::getStatus, status)
                 .ge(startDate != null, AppointmentEntity::getAppointDate, startDate)
-                .le(endDate != null, AppointmentEntity::getAppointDate, endDate)
-                .orderByDesc(AppointmentEntity::getCreateTime)
+                .le(endDate != null, AppointmentEntity::getAppointDate, endDate);
+        applyKeywordFilter(qw, keyword, false);
+        qw.orderByDesc(AppointmentEntity::getCreateTime)
                 .orderByDesc(AppointmentEntity::getId);
         IPage<AppointmentEntity> p = appointmentMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
         return convertPage(p);
+    }
+
+    /** 订单关键词筛选：订单号 / 双方姓名或账号 / 科目名；管理端额外支持手机号 */
+    private void applyKeywordFilter(LambdaQueryWrapper<AppointmentEntity> qw, String keyword, boolean includePhone) {
+        if (keyword == null || keyword.trim().isEmpty()) {
+            return;
+        }
+        String kw = keyword.trim();
+        LambdaQueryWrapper<UserEntity> uq = new LambdaQueryWrapper<UserEntity>()
+                .like(UserEntity::getRealName, kw).or().like(UserEntity::getUsername, kw);
+        if (includePhone) {
+            uq.or().like(UserEntity::getPhone, kw);
+        }
+        List<Long> uids = userMapper.selectList(uq).stream().map(UserEntity::getId).toList();
+        List<Long> sids = subjectMapper.selectList(new LambdaQueryWrapper<SubjectEntity>()
+                .like(SubjectEntity::getName, kw)).stream().map(SubjectEntity::getId).toList();
+        qw.and(w -> {
+            w.like(AppointmentEntity::getOrderNo, kw);
+            if (!uids.isEmpty()) {
+                w.or().in(AppointmentEntity::getStudentId, uids)
+                        .or().in(AppointmentEntity::getTutorId, uids);
+            }
+            if (!sids.isEmpty()) {
+                w.or().in(AppointmentEntity::getSubjectId, sids);
+            }
+        });
     }
 
     /**
@@ -349,25 +383,7 @@ public class OrderServiceImpl implements OrderService {
         qw.eq(status != null, AppointmentEntity::getStatus, status)
                 .ge(startDate != null, AppointmentEntity::getAppointDate, startDate)
                 .le(endDate != null, AppointmentEntity::getAppointDate, endDate);
-        if (keyword != null && !keyword.trim().isEmpty()) {
-            String kw = keyword.trim();
-            List<Long> uids = userMapper.selectList(new LambdaQueryWrapper<UserEntity>()
-                    .like(UserEntity::getRealName, kw).or().like(UserEntity::getUsername, kw)
-                    .or().like(UserEntity::getPhone, kw))
-                    .stream().map(UserEntity::getId).toList();
-            List<Long> sids = subjectMapper.selectList(new LambdaQueryWrapper<SubjectEntity>()
-                    .like(SubjectEntity::getName, kw)).stream().map(SubjectEntity::getId).toList();
-            qw.and(w -> {
-                w.like(AppointmentEntity::getOrderNo, kw);
-                if (!uids.isEmpty()) {
-                    w.or().in(AppointmentEntity::getStudentId, uids)
-                            .or().in(AppointmentEntity::getTutorId, uids);
-                }
-                if (!sids.isEmpty()) {
-                    w.or().in(AppointmentEntity::getSubjectId, sids);
-                }
-            });
-        }
+        applyKeywordFilter(qw, keyword, true);
         qw.orderByDesc(AppointmentEntity::getCreateTime).orderByDesc(AppointmentEntity::getId);
         IPage<AppointmentEntity> p = appointmentMapper.selectPage(
                 new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)), qw);
@@ -384,7 +400,8 @@ public class OrderServiceImpl implements OrderService {
         Map<Long, UserEntity> userMap = loadUserMap(one);
         Map<Long, SubjectEntity> subjectMap = loadSubjectMap(one);
         Map<Long, RescheduleEntity> rm = loadRescheduleMap(one);
-        return toVO(o, userMap, subjectMap, rm.get(o.getId()));
+        Map<Long, Long> tutorInfoMap = loadTutorInfoIdMap(one);
+        return toVO(o, userMap, subjectMap, rm.get(o.getId()), tutorInfoMap.get(o.getTutorId()));
     }
 
     @Override
@@ -660,7 +677,31 @@ public class OrderServiceImpl implements OrderService {
         Map<Long, UserEntity> userMap = loadUserMap(records);
         Map<Long, SubjectEntity> subjectMap = loadSubjectMap(records);
         Map<Long, RescheduleEntity> rescheduleMap = loadRescheduleMap(records);
-        return p.convert(o -> toVO(o, userMap, subjectMap, rescheduleMap.get(o.getId())));
+        Map<Long, Long> tutorInfoMap = loadTutorInfoIdMap(records);
+        return p.convert(o -> toVO(o, userMap, subjectMap, rescheduleMap.get(o.getId()),
+                tutorInfoMap.get(o.getTutorId())));
+    }
+
+    /** 批量查订单老师对应的家教信息主键（tutor.id），用于「再次预约」；同一老师优先取已上架那条 */
+    private Map<Long, Long> loadTutorInfoIdMap(List<AppointmentEntity> records) {
+        List<Long> tutorUserIds = records.stream().map(AppointmentEntity::getTutorId)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, Long> map = new HashMap<>();
+        if (tutorUserIds.isEmpty()) {
+            return map;
+        }
+        List<TutorEntity> tutors = tutorMapper.selectList(new LambdaQueryWrapper<TutorEntity>()
+                .in(TutorEntity::getUserId, tutorUserIds).orderByAsc(TutorEntity::getId));
+        if (tutors != null) {
+            for (TutorEntity t : tutors) {
+                if (t.getStatus() != null && t.getStatus() == 1) {
+                    map.put(t.getUserId(), t.getId());
+                } else {
+                    map.putIfAbsent(t.getUserId(), t.getId());
+                }
+            }
+        }
+        return map;
     }
 
     /** 批量查订单最新调课申请（每条订单只保留最新一条，避免 N+1） */
@@ -701,7 +742,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private OrderVO toVO(AppointmentEntity o, Map<Long, UserEntity> userMap,
-                         Map<Long, SubjectEntity> subjectMap, RescheduleEntity r) {
+                         Map<Long, SubjectEntity> subjectMap, RescheduleEntity r, Long tutorInfoId) {
         UserEntity stu = userMap.get(o.getStudentId());
         UserEntity tut = userMap.get(o.getTutorId());
         SubjectEntity s = subjectMap.get(o.getSubjectId());
@@ -712,6 +753,7 @@ public class OrderServiceImpl implements OrderService {
                 .studentName(stu == null ? null : stu.getRealName())
                 .tutorId(o.getTutorId())
                 .tutorName(tut == null ? null : tut.getRealName())
+                .tutorInfoId(tutorInfoId)
                 .subjectId(o.getSubjectId())
                 .subjectName(s == null ? null : s.getName())
                 .appointDate(o.getAppointDate())

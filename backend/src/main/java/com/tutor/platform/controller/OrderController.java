@@ -40,9 +40,10 @@ public class OrderController {
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam(required = false) Long studentId) {
+            @RequestParam(required = false) Long studentId,
+            @RequestParam(required = false) String keyword) {
         IPage<OrderVO> p = orderService.pageList(UserContext.getUid(), UserContext.getRole(),
-                page, size, status, startDate, endDate, studentId);
+                page, size, status, startDate, endDate, studentId, keyword);
         return ApiResponse.ok(PageResult.of(p));
     }
 
