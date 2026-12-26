@@ -75,6 +75,7 @@ class AuthServiceImplTest {
         when(failLimiter.isLocked(anyString(), anyInt())).thenReturn(false);
         when(failLimiter.recordFail(anyString(), anyInt(), anyLong())).thenReturn(1);
         when(subjectMapper.selectById(anyLong())).thenReturn(new SubjectEntity());
+        when(subjectMapper.selectCount(any())).thenReturn(1L);
 
         service = new AuthServiceImpl(userMapper, tutorMapper, subjectMapper, redisTemplate, jwtUtil, failLimiter);
         ReflectionTestUtils.setField(service, "smsMock", true);
@@ -197,6 +198,30 @@ class AuthServiceImplTest {
     }
 
     @Test
+    @DisplayName("注册：学生非法年级 → 400，不查科目也不写库")
+    void registerRejectsInvalidStudentGrade() {
+        RegisterDTO d = registerDto();
+        d.setGradeStage("博士后");
+        BizException e = assertThrows(BizException.class, () -> service.register(d));
+        assertEquals(400, e.getCode());
+        assertEquals("请选择有效的当前年级", e.getMessage());
+        verify(subjectMapper, never()).selectCount(any());
+        verify(userMapper, never()).insert(any(UserEntity.class));
+    }
+
+    @Test
+    @DisplayName("注册：学生辅导科目不存在 → 400，不写库")
+    void registerRejectsUnknownLearningSubject() {
+        RegisterDTO d = registerDto();
+        d.setLearningSubject("量子力学");
+        when(subjectMapper.selectCount(any())).thenReturn(0L);
+        BizException e = assertThrows(BizException.class, () -> service.register(d));
+        assertEquals(400, e.getCode());
+        assertEquals("请选择有效的辅导科目", e.getMessage());
+        verify(userMapper, never()).insert(any(UserEntity.class));
+    }
+
+    @Test
     @DisplayName("注册：老师缺少院校/专业/年级/学段/时薪/简介 → 400")
     void registerRejectsTeacherProfile() {
         RegisterDTO d1 = teacherDto();
@@ -274,6 +299,7 @@ class AuthServiceImplTest {
         assertEquals(60, saved.getSecurityAnswer().length(), "密保答案必须是 BCrypt 哈希而非明文");
         assertTrue(SecurityAnswerUtil.matches(" 实验小学 ", saved.getSecurityAnswer()), "首尾空格应被忽略");
         assertTrue(SecurityAnswerUtil.matches("实验小学", saved.getSecurityAnswer()));
+        verify(subjectMapper).selectCount(any());
         verify(tutorMapper, never()).insert(any(TutorEntity.class));
     }
 

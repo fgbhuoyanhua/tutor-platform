@@ -8,6 +8,7 @@ import com.tutor.platform.dto.ForgotQuestionDTO;
 import com.tutor.platform.dto.ForgotResetDTO;
 import com.tutor.platform.dto.LoginDTO;
 import com.tutor.platform.dto.RegisterDTO;
+import com.tutor.platform.entity.SubjectEntity;
 import com.tutor.platform.entity.TutorEntity;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.SubjectMapper;
@@ -44,6 +45,9 @@ public class AuthServiceImpl implements AuthService {
     private static final long CODE_EXPIRE_MINUTES = 5;
     /** 老师注册可选的当前年级（与资格认证页保持一致） */
     private static final Set<String> GRADE_LEVELS = Set.of("大一", "大二", "大三", "大四", "研一", "研二", "研三");
+    /** 学生注册可选当前年级（与 Web Register.vue、小程序 register.uvue 保持一致） */
+    private static final Set<String> STUDENT_GRADE_STAGES = Set.of(
+            "小学", "初一", "初二", "初三", "高一", "高二", "高三", "大学", "成人");
     /** 老师注册可选的可教学段 */
     private static final Set<String> TEACH_GRADES = Set.of("小学", "初中", "高中", "全学段");
 
@@ -130,9 +134,17 @@ public class AuthServiceImpl implements AuthService {
             if (gradeStage.isEmpty() || gradeStage.length() > 20) {
                 throw new BizException(400, "请选择当前年级");
             }
+            if (!STUDENT_GRADE_STAGES.contains(gradeStage)) {
+                throw new BizException(400, "请选择有效的当前年级");
+            }
             learningSubject = dto.getLearningSubject() == null ? "" : dto.getLearningSubject().trim();
             if (learningSubject.isEmpty() || learningSubject.length() > 50) {
                 throw new BizException(400, "请选择辅导科目");
+            }
+            Long learningSubjectCount = subjectMapper.selectCount(new LambdaQueryWrapper<SubjectEntity>()
+                    .eq(SubjectEntity::getName, learningSubject));
+            if (learningSubjectCount == null || learningSubjectCount == 0) {
+                throw new BizException(400, "请选择有效的辅导科目");
             }
             learningGoal = dto.getLearningGoal() == null ? "" : dto.getLearningGoal().trim();
             if (learningGoal.length() > 200) {
