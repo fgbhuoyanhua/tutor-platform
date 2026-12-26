@@ -1,5 +1,5 @@
 ﻿<template>
-  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 2200px;">
+  <scroll-view class="page" scroll-y="true" :scroll-top="scrollTop" style="flex: 1; height: 2200px;">
     <view class="hero">
       <view class="hero-circle hero-circle-1"></view>
       <view class="hero-circle hero-circle-2"></view>
@@ -13,117 +13,155 @@
     <view class="sheet">
       <view class="form-head">
         <text class="form-title">创建账号</text>
-        <text class="form-sub">先选择身份，再填写对应资料</text>
+        <text class="form-sub">两步完成注册，先账号后资料</text>
       </view>
 
-      <view class="section-head">
-        <view class="section-bar"></view>
-        <text class="section-title">选择身份</text>
-      </view>
-      <view class="role-row">
-        <view :class="role == 1 ? 'role-card role-card-on' : 'role-card'" @click="selectRole(1)">
-          <text :class="role == 1 ? 'role-name role-name-on' : 'role-name'">我是学生</text>
-          <text :class="role == 1 ? 'role-desc role-desc-on' : 'role-desc'">找老师 · 预约课程</text>
+      <!-- 步骤条 -->
+      <view class="steps">
+        <view class="step-item">
+          <view :class="step == 1 ? 'step-dot step-dot-on' : 'step-dot step-dot-done'">
+            <text :class="step == 1 ? 'step-num step-num-on' : 'step-num step-num-done'">1</text>
+          </view>
+          <text :class="step == 1 ? 'step-label step-label-on' : 'step-label step-label-done'">身份与账号</text>
         </view>
-        <view :class="role == 2 ? 'role-card role-card-on' : 'role-card'" @click="selectRole(2)">
-          <text :class="role == 2 ? 'role-name role-name-on' : 'role-name'">我是老师</text>
-          <text :class="role == 2 ? 'role-desc role-desc-on' : 'role-desc'">发布资料 · 接单授课</text>
+        <view :class="step == 2 ? 'step-line step-line-on' : 'step-line'"></view>
+        <view class="step-item">
+          <view :class="step == 2 ? 'step-dot step-dot-on' : 'step-dot'">
+            <text :class="step == 2 ? 'step-num step-num-on' : 'step-num'">2</text>
+          </view>
+          <text :class="step == 2 ? 'step-label step-label-on' : 'step-label'">{{ role == 1 ? '学习情况' : '教学资料' }}</text>
         </view>
       </view>
 
-      <view class="section-head">
-        <view class="section-bar"></view>
-        <text class="section-title">账号信息</text>
-      </view>
-      <view class="field">
-        <input class="input" v-model="username" placeholder="用户名（登录用，3-20位）" placeholder-class="ph" maxlength="20" />
-      </view>
-      <view class="field">
-        <input class="input" v-model="realName" placeholder="姓名 / 称呼（2-20位）" placeholder-class="ph" maxlength="20" />
-      </view>
-      <view class="field">
-        <input class="input" v-model="region" placeholder="所在城市（如：苏州）" placeholder-class="ph" maxlength="64" />
-      </view>
-
-      <!-- 学生资料 -->
-      <template v-if="role == 1">
+      <!-- 第一步：身份与账号 -->
+      <template v-if="step == 1">
         <view class="section-head">
           <view class="section-bar"></view>
-          <text class="section-title">学习情况</text>
+          <text class="section-title">选择身份</text>
         </view>
-        <picker class="picker" :range="studentGrades" :value="studentGradeIndex" @change="onStudentGradeChange">
-          <view class="field picker-field">
-            <text :class="gradeStage == '' ? 'picker-text picker-ph' : 'picker-text'">{{ gradeStage == '' ? '请选择当前年级' : gradeStage }}</text>
-            <text class="picker-arrow">›</text>
+        <view class="role-row">
+          <view :class="role == 1 ? 'role-card role-card-on' : 'role-card'" @click="selectRole(1)">
+            <text :class="role == 1 ? 'role-name role-name-on' : 'role-name'">我是学生</text>
+            <text :class="role == 1 ? 'role-desc role-desc-on' : 'role-desc'">找老师 · 预约课程</text>
           </view>
-        </picker>
-        <picker class="picker" :range="subjectNames" :value="learningSubjectIndex" @change="onStudentSubjectChange">
-          <view class="field picker-field">
-            <text :class="learningSubject == '' ? 'picker-text picker-ph' : 'picker-text'">{{ learningSubject == '' ? '请选择辅导科目' : learningSubject }}</text>
-            <text class="picker-arrow">›</text>
+          <view :class="role == 2 ? 'role-card role-card-on' : 'role-card'" @click="selectRole(2)">
+            <text :class="role == 2 ? 'role-name role-name-on' : 'role-name'">我是老师</text>
+            <text :class="role == 2 ? 'role-desc role-desc-on' : 'role-desc'">发布资料 · 接单授课</text>
           </view>
-        </picker>
-        <view class="field field-area">
-          <textarea class="textarea" v-model="learningGoal" placeholder="学习需求 / 目标（选填，如：数学函数薄弱，想同步提高）" placeholder-class="ph" maxlength="200" />
         </view>
+
+        <view class="section-head">
+          <view class="section-bar"></view>
+          <text class="section-title">账号信息</text>
+        </view>
+        <view class="field">
+          <input class="input" v-model="username" placeholder="用户名（登录用，3-20位）" placeholder-class="ph" maxlength="20" />
+        </view>
+        <view class="field">
+          <input class="input" v-model="realName" placeholder="姓名 / 称呼（2-20位）" placeholder-class="ph" maxlength="20" />
+        </view>
+        <view class="field">
+          <input class="input" v-model="region" placeholder="所在城市（如：苏州）" placeholder-class="ph" maxlength="64" />
+        </view>
+
+        <view class="section-head">
+          <view class="section-bar"></view>
+          <text class="section-title">账号安全</text>
+        </view>
+        <view class="field">
+          <input class="input" v-model="password" password placeholder="密码（6-20位）" placeholder-class="ph" maxlength="20" />
+        </view>
+        <view class="field">
+          <input class="input" v-model="confirmPassword" password placeholder="确认密码" placeholder-class="ph" maxlength="20" />
+        </view>
+        <view class="field">
+          <input class="input" v-model="securityQuestion" placeholder="密保问题（如：我的小学校名是什么？）" placeholder-class="ph" maxlength="50" />
+        </view>
+        <view class="field">
+          <input class="input" v-model="securityAnswer" placeholder="密保答案（忘记密码时验证，2-30位）" placeholder-class="ph" maxlength="30" />
+        </view>
+
+        <button class="btn-register" @click="goNext">下一步</button>
       </template>
 
-      <!-- 老师资料 -->
+      <!-- 第二步：按身份完善资料 -->
       <template v-else>
-        <view class="section-head">
-          <view class="section-bar"></view>
-          <text class="section-title">教学资料</text>
-        </view>
-        <view class="field">
-          <input class="input" v-model="school" placeholder="就读 / 毕业院校（如：苏州大学）" placeholder-class="ph" maxlength="100" />
-        </view>
-        <view class="field">
-          <input class="input" v-model="major" placeholder="专业（如：计算机科学与技术）" placeholder-class="ph" maxlength="100" />
-        </view>
-        <picker class="picker" :range="teacherGrades" :value="teacherGradeIndex" @change="onTeacherGradeChange">
-          <view class="field picker-field">
-            <text :class="gradeLevel == '' ? 'picker-text picker-ph' : 'picker-text'">{{ gradeLevel == '' ? '当前年级' : gradeLevel }}</text>
-            <text class="picker-arrow">›</text>
+        <view class="step-summary">
+          <view class="summary-left">
+            <view class="summary-tag">
+              <text class="summary-tag-text">{{ role == 1 ? '我是学生' : '我是老师' }}</text>
+            </view>
+            <text class="summary-text">账号：{{ username }}</text>
           </view>
-        </picker>
-        <picker class="picker" :range="teachGrades" :value="teachGradeIndex" @change="onTeachGradeChange">
-          <view class="field picker-field">
-            <text :class="teachGrade == '' ? 'picker-text picker-ph' : 'picker-text'">{{ teachGrade == '' ? '可教学段' : teachGrade }}</text>
-            <text class="picker-arrow">›</text>
-          </view>
-        </picker>
-        <picker class="picker" :range="subjectNames" :value="teacherSubjectIndex" @change="onTeacherSubjectChange">
-          <view class="field picker-field">
-            <text :class="subjectId == 0 ? 'picker-text picker-ph' : 'picker-text'">{{ teacherSubjectName == '' ? '可教学科' : teacherSubjectName }}</text>
-            <text class="picker-arrow">›</text>
-          </view>
-        </picker>
-        <view class="field">
-          <input class="input" v-model="price" type="digit" placeholder="期望时薪（元/小时，1-2000）" placeholder-class="ph" maxlength="7" />
+          <text class="summary-edit" @click="backToStep1">修改</text>
         </view>
-        <view class="field field-area">
-          <textarea class="textarea" v-model="introduce" placeholder="教学经验 / 个人简介（10-300字，如：有两年高中数学家教经验，擅长函数与几何）" placeholder-class="ph" maxlength="300" />
+
+        <!-- 学生资料 -->
+        <template v-if="role == 1">
+          <view class="section-head">
+            <view class="section-bar"></view>
+            <text class="section-title">学习情况</text>
+          </view>
+          <picker class="picker" :range="studentGrades" :value="studentGradeIndex" @change="onStudentGradeChange">
+            <view class="field picker-field">
+              <text :class="gradeStage == '' ? 'picker-text picker-ph' : 'picker-text'">{{ gradeStage == '' ? '请选择当前年级' : gradeStage }}</text>
+              <text class="picker-arrow">›</text>
+            </view>
+          </picker>
+          <picker class="picker" :range="subjectNames" :value="learningSubjectIndex" @change="onStudentSubjectChange">
+            <view class="field picker-field">
+              <text :class="learningSubject == '' ? 'picker-text picker-ph' : 'picker-text'">{{ learningSubject == '' ? '请选择辅导科目' : learningSubject }}</text>
+              <text class="picker-arrow">›</text>
+            </view>
+          </picker>
+          <view class="field field-area">
+            <textarea class="textarea" v-model="learningGoal" placeholder="学习需求 / 目标（选填，如：数学函数薄弱，想同步提高）" placeholder-class="ph" maxlength="200" />
+          </view>
+        </template>
+
+        <!-- 老师资料 -->
+        <template v-else>
+          <view class="section-head">
+            <view class="section-bar"></view>
+            <text class="section-title">教学资料</text>
+          </view>
+          <view class="field">
+            <input class="input" v-model="school" placeholder="就读 / 毕业院校（如：苏州大学）" placeholder-class="ph" maxlength="100" />
+          </view>
+          <view class="field">
+            <input class="input" v-model="major" placeholder="专业（如：计算机科学与技术）" placeholder-class="ph" maxlength="100" />
+          </view>
+          <picker class="picker" :range="teacherGrades" :value="teacherGradeIndex" @change="onTeacherGradeChange">
+            <view class="field picker-field">
+              <text :class="gradeLevel == '' ? 'picker-text picker-ph' : 'picker-text'">{{ gradeLevel == '' ? '当前年级' : gradeLevel }}</text>
+              <text class="picker-arrow">›</text>
+            </view>
+          </picker>
+          <picker class="picker" :range="teachGrades" :value="teachGradeIndex" @change="onTeachGradeChange">
+            <view class="field picker-field">
+              <text :class="teachGrade == '' ? 'picker-text picker-ph' : 'picker-text'">{{ teachGrade == '' ? '可教学段' : teachGrade }}</text>
+              <text class="picker-arrow">›</text>
+            </view>
+          </picker>
+          <picker class="picker" :range="subjectNames" :value="teacherSubjectIndex" @change="onTeacherSubjectChange">
+            <view class="field picker-field">
+              <text :class="subjectId == 0 ? 'picker-text picker-ph' : 'picker-text'">{{ teacherSubjectName == '' ? '可教学科' : teacherSubjectName }}</text>
+              <text class="picker-arrow">›</text>
+            </view>
+          </picker>
+          <view class="field">
+            <input class="input" v-model="price" type="digit" placeholder="期望时薪（元/小时，1-2000）" placeholder-class="ph" maxlength="7" />
+          </view>
+          <view class="field field-area">
+            <textarea class="textarea" v-model="introduce" placeholder="教学经验 / 个人简介（10-300字，如：有两年高中数学家教经验，擅长函数与几何）" placeholder-class="ph" maxlength="300" />
+          </view>
+        </template>
+
+        <view class="btn-row">
+          <button class="btn-back" @click="backToStep1">上一步</button>
+          <button class="btn-next" :loading="loading" @click="doRegister">完成注册</button>
         </view>
       </template>
-
-      <view class="section-head">
-        <view class="section-bar"></view>
-        <text class="section-title">账号安全</text>
-      </view>
-      <view class="field">
-        <input class="input" v-model="password" password placeholder="密码（6-20位）" placeholder-class="ph" maxlength="20" />
-      </view>
-      <view class="field">
-        <input class="input" v-model="confirmPassword" password placeholder="确认密码" placeholder-class="ph" maxlength="20" />
-      </view>
-      <view class="field">
-        <input class="input" v-model="securityQuestion" placeholder="密保问题（如：我的小学校名是什么？）" placeholder-class="ph" maxlength="50" />
-      </view>
-      <view class="field">
-        <input class="input" v-model="securityAnswer" placeholder="密保答案（忘记密码时验证，2-30位）" placeholder-class="ph" maxlength="30" />
-      </view>
-
-      <button class="btn-register" :loading="loading" @click="doRegister">注 册</button>
 
       <view class="links">
         <text class="muted">已有账号？</text>
@@ -141,6 +179,8 @@ import { listSubjects } from '../../api/subject'
 export default {
   data() {
     return {
+      step: 1,
+      scrollTop: 0,
       role: 1,
       username: '',
       realName: '',
@@ -209,6 +249,105 @@ export default {
     selectRole(r: number) {
       this.role = r
     },
+    switchStep(s: number) {
+      this.step = s
+      setTimeout(() => {
+        this.scrollTop = this.scrollTop == 0 ? 1 : 0
+      }, 100)
+    },
+    goNext() {
+      if (!this.validateStep1()) return
+      this.switchStep(2)
+    },
+    backToStep1() {
+      this.switchStep(1)
+    },
+    validateStep1(): boolean {
+      const uname = this.username.trim()
+      if (uname.length < 3 || uname.length > 20) {
+        uni.showToast({ title: '用户名长度需为3-20位', icon: 'none' })
+        return false
+      }
+      const rname = this.realName.trim()
+      if (rname.length < 2 || rname.length > 20) {
+        uni.showToast({ title: '姓名长度需为2-20位', icon: 'none' })
+        return false
+      }
+      const reg = this.region.trim()
+      if (reg.length < 2 || reg.length > 64) {
+        uni.showToast({ title: '请填写所在城市（2-64位）', icon: 'none' })
+        return false
+      }
+      if (this.password.length < 6 || this.password.length > 20) {
+        uni.showToast({ title: '密码长度需为6-20位', icon: 'none' })
+        return false
+      }
+      if (this.password != this.confirmPassword) {
+        uni.showToast({ title: '两次输入的密码不一致', icon: 'none' })
+        return false
+      }
+      const q = this.securityQuestion.trim()
+      if (q.length < 2 || q.length > 50) {
+        uni.showToast({ title: '密保问题长度需为2-50位', icon: 'none' })
+        return false
+      }
+      const ans = this.securityAnswer.trim()
+      if (ans.length < 2 || ans.length > 30) {
+        uni.showToast({ title: '密保答案长度需为2-30位', icon: 'none' })
+        return false
+      }
+      return true
+    },
+    validateStep2(): boolean {
+      if (this.role == 1) {
+        if (this.gradeStage == '') {
+          uni.showToast({ title: '请选择当前年级', icon: 'none' })
+          return false
+        }
+        if (this.learningSubject == '') {
+          uni.showToast({ title: '请选择辅导科目', icon: 'none' })
+          return false
+        }
+        if (this.learningGoal.trim().length > 200) {
+          uni.showToast({ title: '学习需求不能超过200字', icon: 'none' })
+          return false
+        }
+        return true
+      }
+      const sch = this.school.trim()
+      if (sch.length < 2 || sch.length > 100) {
+        uni.showToast({ title: '请填写就读/毕业院校（2-100位）', icon: 'none' })
+        return false
+      }
+      const mj = this.major.trim()
+      if (mj.length < 2 || mj.length > 100) {
+        uni.showToast({ title: '请填写专业（2-100位）', icon: 'none' })
+        return false
+      }
+      if (this.gradeLevel == '') {
+        uni.showToast({ title: '请选择当前年级', icon: 'none' })
+        return false
+      }
+      if (this.teachGrade == '') {
+        uni.showToast({ title: '请选择可教学段', icon: 'none' })
+        return false
+      }
+      if (this.subjectId == 0) {
+        uni.showToast({ title: '请选择可教学科', icon: 'none' })
+        return false
+      }
+      const priceNum = parseFloat(this.price)
+      if (isNaN(priceNum) || priceNum < 1 || priceNum > 2000) {
+        uni.showToast({ title: '期望时薪需在1-2000元之间', icon: 'none' })
+        return false
+      }
+      const intro = this.introduce.trim()
+      if (intro.length < 10 || intro.length > 300) {
+        uni.showToast({ title: '教学经验/个人简介需为10-300字', icon: 'none' })
+        return false
+      }
+      return true
+    },
     onStudentGradeChange(e: UniPickerChangeEvent) {
       const idx = (e.detail.value as number)
       this.studentGradeIndex = idx
@@ -236,82 +375,12 @@ export default {
       this.teacherSubjectName = this.subjectNames[idx]
     },
     async doRegister() {
+      if (!this.validateStep2()) return
       const uname = this.username.trim()
-      if (uname.length < 3 || uname.length > 20) {
-        uni.showToast({ title: '用户名长度需为3-20位', icon: 'none' })
-        return
-      }
       const rname = this.realName.trim()
-      if (rname.length < 2 || rname.length > 20) {
-        uni.showToast({ title: '姓名长度需为2-20位', icon: 'none' })
-        return
-      }
       const reg = this.region.trim()
-      if (reg.length < 2 || reg.length > 64) {
-        uni.showToast({ title: '请填写所在城市（2-64位）', icon: 'none' })
-        return
-      }
-      if (this.role == 1) {
-        if (this.gradeStage == '') {
-          uni.showToast({ title: '请选择当前年级', icon: 'none' })
-          return
-        }
-        if (this.learningSubject == '') {
-          uni.showToast({ title: '请选择辅导科目', icon: 'none' })
-          return
-        }
-      } else {
-        const sch = this.school.trim()
-        if (sch.length < 2 || sch.length > 100) {
-          uni.showToast({ title: '请填写就读/毕业院校（2-100位）', icon: 'none' })
-          return
-        }
-        const mj = this.major.trim()
-        if (mj.length < 2 || mj.length > 100) {
-          uni.showToast({ title: '请填写专业（2-100位）', icon: 'none' })
-          return
-        }
-        if (this.gradeLevel == '') {
-          uni.showToast({ title: '请选择当前年级', icon: 'none' })
-          return
-        }
-        if (this.teachGrade == '') {
-          uni.showToast({ title: '请选择可教学段', icon: 'none' })
-          return
-        }
-        if (this.subjectId == 0) {
-          uni.showToast({ title: '请选择可教学科', icon: 'none' })
-          return
-        }
-        const priceNum = parseFloat(this.price)
-        if (isNaN(priceNum) || priceNum < 1 || priceNum > 2000) {
-          uni.showToast({ title: '期望时薪需在1-2000元之间', icon: 'none' })
-          return
-        }
-        const intro = this.introduce.trim()
-        if (intro.length < 10 || intro.length > 300) {
-          uni.showToast({ title: '教学经验/个人简介需为10-300字', icon: 'none' })
-          return
-        }
-      }
-      if (this.password.length < 6 || this.password.length > 20) {
-        uni.showToast({ title: '密码长度需为6-20位', icon: 'none' })
-        return
-      }
-      if (this.password != this.confirmPassword) {
-        uni.showToast({ title: '两次输入的密码不一致', icon: 'none' })
-        return
-      }
       const q = this.securityQuestion.trim()
-      if (q.length < 2 || q.length > 50) {
-        uni.showToast({ title: '密保问题长度需为2-50位', icon: 'none' })
-        return
-      }
       const ans = this.securityAnswer.trim()
-      if (ans.length < 2 || ans.length > 30) {
-        uni.showToast({ title: '密保答案长度需为2-30位', icon: 'none' })
-        return
-      }
       this.loading = true
       try {
         const body = new Map<string, any>()
@@ -445,6 +514,117 @@ export default {
   font-size: 26rpx;
   color: #6B7280;
 }
+.steps {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 28rpx;
+  margin-bottom: 8rpx;
+}
+.step-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.step-dot {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 24rpx;
+  background: #F1F5F9;
+  border: 2rpx solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.step-dot-on {
+  background: #2563EB;
+  border-color: #2563EB;
+}
+.step-dot-done {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+}
+.step-num {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #94A3B8;
+}
+.step-num-on {
+  color: #FFFFFF;
+}
+.step-num-done {
+  color: #2563EB;
+}
+.step-label {
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  color: #94A3B8;
+}
+.step-label-on {
+  color: #1D4ED8;
+  font-weight: 700;
+}
+.step-label-done {
+  color: #2563EB;
+}
+.step-line {
+  flex: 1;
+  height: 4rpx;
+  margin-left: 16rpx;
+  margin-right: 16rpx;
+  background: #E2E8F0;
+  border-radius: 2rpx;
+}
+.step-line-on {
+  background: #93C5FD;
+}
+.step-summary {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28rpx;
+  margin-bottom: 8rpx;
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
+  padding-left: 24rpx;
+  padding-right: 24rpx;
+  background: #F8FAFC;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 20rpx;
+}
+.summary-left {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.summary-tag {
+  padding-top: 4rpx;
+  padding-bottom: 4rpx;
+  padding-left: 16rpx;
+  padding-right: 16rpx;
+  border-radius: 999rpx;
+  background: #EFF6FF;
+  margin-right: 14rpx;
+}
+.summary-tag-text {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #1D4ED8;
+}
+.summary-text {
+  font-size: 26rpx;
+  color: #475569;
+}
+.summary-edit {
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+  padding-left: 12rpx;
+  padding-right: 4rpx;
+  font-size: 26rpx;
+  color: #2563EB;
+  font-weight: 600;
+}
 .section-head {
   display: flex;
   flex-direction: row;
@@ -569,6 +749,37 @@ export default {
   font-size: 32rpx;
   font-weight: 700;
   letter-spacing: 6rpx;
+}
+.btn-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 28rpx;
+}
+.btn-back {
+  flex: 1;
+  height: 96rpx;
+  line-height: 96rpx;
+  margin-right: 20rpx;
+  border: 2rpx solid #E2E8F0;
+  border-radius: 24rpx;
+  background: #F8FAFC;
+  color: #475569;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.btn-next {
+  flex: 2;
+  height: 96rpx;
+  line-height: 96rpx;
+  border: none;
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+  box-shadow: 0 14rpx 28rpx rgba(37, 99, 235, 0.25);
+  color: #FFFFFF;
+  font-size: 32rpx;
+  font-weight: 700;
+  letter-spacing: 4rpx;
 }
 .links {
   margin-top: 28rpx;

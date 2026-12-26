@@ -13,191 +13,227 @@
       </div>
 
       <div class="card-body">
-        <el-form ref="formRef" :model="form" :rules="rules" label-width="0" class="register-form">
-          <div class="section-title">选择身份</div>
-          <div class="role-cards">
-            <button
-              type="button"
-              :class="['role-card', form.role === ROLE_STUDENT ? 'role-card-active' : '']"
-              @click="selectRole(ROLE_STUDENT)"
-            >
-              <span class="role-name">我是学生</span>
-              <span class="role-desc">找老师 · 预约课程</span>
-            </button>
-            <button
-              type="button"
-              :class="['role-card', form.role === ROLE_TUTOR ? 'role-card-active' : '']"
-              @click="selectRole(ROLE_TUTOR)"
-            >
-              <span class="role-name">我是老师</span>
-              <span class="role-desc">发布资料 · 接单授课</span>
-            </button>
+        <!-- 步骤条 -->
+        <div class="steps">
+          <div class="step-item">
+            <span :class="['step-dot', step === 1 ? 'step-dot-active' : 'step-dot-done']">1</span>
+            <span :class="['step-label', step === 1 ? 'step-label-active' : 'step-label-done']">身份与账号</span>
           </div>
+          <div :class="['step-line', step === 2 ? 'step-line-done' : '']"></div>
+          <div class="step-item">
+            <span :class="['step-dot', step === 2 ? 'step-dot-active' : '']">2</span>
+            <span :class="['step-label', step === 2 ? 'step-label-active' : '']">
+              {{ form.role === ROLE_STUDENT ? '学习情况' : '教学资料' }}
+            </span>
+          </div>
+        </div>
 
-          <div class="section-title">账号信息</div>
-          <el-form-item prop="username">
-            <el-input
-              v-model="form.username"
-              placeholder="用户名（登录用，3-20位）"
-              size="large"
-              :prefix-icon="User"
-              class="custom-input"
-              maxlength="20"
-            />
-          </el-form-item>
-          <el-form-item prop="realName">
-            <el-input
-              v-model="form.realName"
-              placeholder="姓名 / 称呼（2-20位）"
-              size="large"
-              :prefix-icon="Avatar"
-              class="custom-input"
-              maxlength="20"
-            />
-          </el-form-item>
-          <el-form-item prop="region">
-            <el-input
-              v-model="form.region"
-              placeholder="所在城市（如：苏州）"
-              size="large"
-              :prefix-icon="Location"
-              class="custom-input"
-              maxlength="64"
-            />
-          </el-form-item>
-
-          <!-- 学生资料 -->
-          <template v-if="form.role === ROLE_STUDENT">
-            <div class="section-title">学习情况</div>
-            <div class="grid-2">
-              <el-form-item prop="gradeStage">
-                <el-select v-model="form.gradeStage" placeholder="当前年级" size="large" class="custom-select">
-                  <el-option v-for="g in studentGrades" :key="g" :label="g" :value="g" />
-                </el-select>
-              </el-form-item>
-              <el-form-item prop="learningSubject">
-                <el-select v-model="form.learningSubject" placeholder="辅导科目" size="large" class="custom-select">
-                  <el-option v-for="s in subjects" :key="s.id" :label="s.name" :value="s.name" />
-                </el-select>
-              </el-form-item>
+        <el-form ref="formRef" :model="form" :rules="rules" label-width="0" class="register-form">
+          <!-- 第一步：身份与账号 -->
+          <template v-if="step === 1">
+            <div class="section-title">选择身份</div>
+            <div class="role-cards">
+              <button
+                type="button"
+                :class="['role-card', form.role === ROLE_STUDENT ? 'role-card-active' : '']"
+                @click="selectRole(ROLE_STUDENT)"
+              >
+                <span class="role-name">我是学生</span>
+                <span class="role-desc">找老师 · 预约课程</span>
+              </button>
+              <button
+                type="button"
+                :class="['role-card', form.role === ROLE_TUTOR ? 'role-card-active' : '']"
+                @click="selectRole(ROLE_TUTOR)"
+              >
+                <span class="role-name">我是老师</span>
+                <span class="role-desc">发布资料 · 接单授课</span>
+              </button>
             </div>
-            <el-form-item prop="learningGoal">
+
+            <div class="section-title">账号信息</div>
+            <el-form-item prop="username">
               <el-input
-                v-model="form.learningGoal"
-                type="textarea"
-                :rows="3"
-                placeholder="学习需求 / 目标（选填，如：数学函数薄弱，想同步提高）"
-                maxlength="200"
-                show-word-limit
+                v-model="form.username"
+                placeholder="用户名（登录用，3-20位）"
+                size="large"
+                :prefix-icon="User"
+                class="custom-input"
+                maxlength="20"
               />
             </el-form-item>
-          </template>
+            <el-form-item prop="realName">
+              <el-input
+                v-model="form.realName"
+                placeholder="姓名 / 称呼（2-20位）"
+                size="large"
+                :prefix-icon="Avatar"
+                class="custom-input"
+                maxlength="20"
+              />
+            </el-form-item>
+            <el-form-item prop="region">
+              <el-input
+                v-model="form.region"
+                placeholder="所在城市（如：苏州）"
+                size="large"
+                :prefix-icon="Location"
+                class="custom-input"
+                maxlength="64"
+              />
+            </el-form-item>
 
-          <!-- 老师资料 -->
-          <template v-else>
-            <div class="section-title">教学资料</div>
+            <div class="section-title">账号安全</div>
             <div class="grid-2">
-              <el-form-item prop="school">
-                <el-input v-model="form.school" placeholder="就读 / 毕业院校（如：苏州大学）" size="large" maxlength="100" />
+              <el-form-item prop="password">
+                <el-input
+                  v-model="form.password"
+                  type="password"
+                  placeholder="密码（6-20位）"
+                  size="large"
+                  show-password
+                  :prefix-icon="Lock"
+                  class="custom-input"
+                  maxlength="20"
+                />
               </el-form-item>
-              <el-form-item prop="major">
-                <el-input v-model="form.major" placeholder="专业（如：计算机科学与技术）" size="large" maxlength="100" />
-              </el-form-item>
-            </div>
-            <div class="grid-2">
-              <el-form-item prop="gradeLevel">
-                <el-select v-model="form.gradeLevel" placeholder="当前年级" size="large" class="custom-select">
-                  <el-option v-for="g in teacherGrades" :key="g" :label="g" :value="g" />
-                </el-select>
-              </el-form-item>
-              <el-form-item prop="teachGrade">
-                <el-select v-model="form.teachGrade" placeholder="可教学段" size="large" class="custom-select">
-                  <el-option v-for="g in teachGrades" :key="g" :label="g" :value="g" />
-                </el-select>
-              </el-form-item>
-            </div>
-            <div class="grid-2">
-              <el-form-item prop="subjectId">
-                <el-select v-model="form.subjectId" placeholder="可教学科" size="large" class="custom-select">
-                  <el-option v-for="s in subjects" :key="s.id" :label="s.name" :value="s.id" />
-                </el-select>
-              </el-form-item>
-              <el-form-item prop="price">
-                <el-input-number
-                  v-model="form.price"
-                  :min="1"
-                  :max="2000"
-                  :step="10"
-                  :precision="0"
-                  controls-position="right"
-                  placeholder="期望时薪（元/小时）"
-                  class="price-input"
+              <el-form-item prop="confirmPassword">
+                <el-input
+                  v-model="form.confirmPassword"
+                  type="password"
+                  placeholder="确认密码"
+                  size="large"
+                  show-password
+                  :prefix-icon="Lock"
+                  class="custom-input"
+                  maxlength="20"
                 />
               </el-form-item>
             </div>
-            <el-form-item prop="introduce">
+            <el-form-item prop="securityQuestion">
               <el-input
-                v-model="form.introduce"
-                type="textarea"
-                :rows="3"
-                placeholder="教学经验 / 个人简介（10-300字，如：有两年高中数学家教经验，擅长函数与几何）"
-                maxlength="300"
-                show-word-limit
+                v-model="form.securityQuestion"
+                placeholder="密保问题（如：我的小学校名是什么？）"
+                size="large"
+                :prefix-icon="QuestionFilled"
+                class="custom-input"
+                maxlength="50"
               />
             </el-form-item>
+            <el-form-item prop="securityAnswer">
+              <el-input
+                v-model="form.securityAnswer"
+                placeholder="密保答案（忘记密码时验证，2-30位）"
+                size="large"
+                :prefix-icon="Key"
+                class="custom-input"
+                maxlength="30"
+              />
+            </el-form-item>
+
+            <el-button type="primary" size="large" class="submit-btn" @click="goNext">
+              下一步
+            </el-button>
           </template>
 
-          <div class="section-title">账号安全</div>
-          <div class="grid-2">
-            <el-form-item prop="password">
-              <el-input
-                v-model="form.password"
-                type="password"
-                placeholder="密码（6-20位）"
-                size="large"
-                show-password
-                :prefix-icon="Lock"
-                class="custom-input"
-                maxlength="20"
-              />
-            </el-form-item>
-            <el-form-item prop="confirmPassword">
-              <el-input
-                v-model="form.confirmPassword"
-                type="password"
-                placeholder="确认密码"
-                size="large"
-                show-password
-                :prefix-icon="Lock"
-                class="custom-input"
-                maxlength="20"
-              />
-            </el-form-item>
-          </div>
-          <el-form-item prop="securityQuestion">
-            <el-input
-              v-model="form.securityQuestion"
-              placeholder="密保问题（如：我的小学校名是什么？）"
-              size="large"
-              :prefix-icon="QuestionFilled"
-              class="custom-input"
-              maxlength="50"
-            />
-          </el-form-item>
-          <el-form-item prop="securityAnswer">
-            <el-input
-              v-model="form.securityAnswer"
-              placeholder="密保答案（忘记密码时验证，2-30位）"
-              size="large"
-              :prefix-icon="Key"
-              class="custom-input"
-              maxlength="30"
-            />
-          </el-form-item>
+          <!-- 第二步：按身份完善资料 -->
+          <template v-else>
+            <div class="step-summary">
+              <div class="summary-main">
+                <span class="summary-tag">{{ form.role === ROLE_STUDENT ? '我是学生' : '我是老师' }}</span>
+                <span class="summary-text">账号：{{ form.username }}</span>
+              </div>
+              <el-link type="primary" @click="backToStep1">修改</el-link>
+            </div>
 
-          <el-button type="primary" size="large" class="submit-btn" :loading="loading" @click="onSubmit">
-            注 册
-          </el-button>
+            <!-- 学生资料 -->
+            <template v-if="form.role === ROLE_STUDENT">
+              <div class="section-title">学习情况</div>
+              <div class="grid-2">
+                <el-form-item prop="gradeStage">
+                  <el-select v-model="form.gradeStage" placeholder="当前年级" size="large" class="custom-select">
+                    <el-option v-for="g in studentGrades" :key="g" :label="g" :value="g" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item prop="learningSubject">
+                  <el-select v-model="form.learningSubject" placeholder="辅导科目" size="large" class="custom-select">
+                    <el-option v-for="s in subjects" :key="s.id" :label="s.name" :value="s.name" />
+                  </el-select>
+                </el-form-item>
+              </div>
+              <el-form-item prop="learningGoal">
+                <el-input
+                  v-model="form.learningGoal"
+                  type="textarea"
+                  :rows="3"
+                  placeholder="学习需求 / 目标（选填，如：数学函数薄弱，想同步提高）"
+                  maxlength="200"
+                  show-word-limit
+                />
+              </el-form-item>
+            </template>
+
+            <!-- 老师资料 -->
+            <template v-else>
+              <div class="section-title">教学资料</div>
+              <div class="grid-2">
+                <el-form-item prop="school">
+                  <el-input v-model="form.school" placeholder="就读 / 毕业院校（如：苏州大学）" size="large" maxlength="100" />
+                </el-form-item>
+                <el-form-item prop="major">
+                  <el-input v-model="form.major" placeholder="专业（如：计算机科学与技术）" size="large" maxlength="100" />
+                </el-form-item>
+              </div>
+              <div class="grid-2">
+                <el-form-item prop="gradeLevel">
+                  <el-select v-model="form.gradeLevel" placeholder="当前年级" size="large" class="custom-select">
+                    <el-option v-for="g in teacherGrades" :key="g" :label="g" :value="g" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item prop="teachGrade">
+                  <el-select v-model="form.teachGrade" placeholder="可教学段" size="large" class="custom-select">
+                    <el-option v-for="g in teachGrades" :key="g" :label="g" :value="g" />
+                  </el-select>
+                </el-form-item>
+              </div>
+              <div class="grid-2">
+                <el-form-item prop="subjectId">
+                  <el-select v-model="form.subjectId" placeholder="可教学科" size="large" class="custom-select">
+                    <el-option v-for="s in subjects" :key="s.id" :label="s.name" :value="s.id" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item prop="price">
+                  <el-input-number
+                    v-model="form.price"
+                    :min="1"
+                    :max="2000"
+                    :step="10"
+                    :precision="0"
+                    controls-position="right"
+                    placeholder="期望时薪（元/小时）"
+                    class="price-input"
+                  />
+                </el-form-item>
+              </div>
+              <el-form-item prop="introduce">
+                <el-input
+                  v-model="form.introduce"
+                  type="textarea"
+                  :rows="3"
+                  placeholder="教学经验 / 个人简介（10-300字，如：有两年高中数学家教经验，擅长函数与几何）"
+                  maxlength="300"
+                  show-word-limit
+                />
+              </el-form-item>
+            </template>
+
+            <div class="btn-row">
+              <el-button size="large" class="back-btn" @click="backToStep1">上一步</el-button>
+              <el-button type="primary" size="large" class="submit-btn submit-btn-final" :loading="loading" @click="onSubmit">
+                完成注册
+              </el-button>
+            </div>
+          </template>
         </el-form>
 
         <div class="links">
@@ -237,6 +273,7 @@ const router = useRouter();
 const policyVisible = ref(false);
 const agreementVisible = ref(false);
 const userStore = useUserStore();
+const step = ref(1);
 
 const studentGrades = ['小学', '初一', '初二', '初三', '高一', '高二', '高三', '大学', '成人'];
 const teacherGrades = ['大一', '大二', '大三', '大四', '研一', '研二', '研三'];
@@ -349,8 +386,32 @@ function selectRole(role: number) {
   formRef.value?.clearValidate();
 }
 
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function validateCurrentStep(): Promise<boolean> {
+  if (!formRef.value) return false;
+  return await new Promise<boolean>((resolve) => {
+    formRef.value?.validate((valid) => resolve(valid));
+  });
+}
+
+async function goNext() {
+  const valid = await validateCurrentStep();
+  if (!valid) return;
+  step.value = 2;
+  scrollToTop();
+}
+
+function backToStep1() {
+  step.value = 1;
+  formRef.value?.clearValidate();
+  scrollToTop();
+}
+
 async function onSubmit() {
-  const valid = await formRef.value?.validate().catch(() => false);
+  const valid = await validateCurrentStep();
   if (!valid) return;
   loading.value = true;
   try {
@@ -443,6 +504,92 @@ async function onSubmit() {
 }
 .card-body {
   padding: 20px 36px 28px;
+}
+.steps {
+  display: flex;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.step-item {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.step-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  box-sizing: border-box;
+}
+.step-dot-active {
+  color: #fff;
+  background: #2563eb;
+  border-color: #2563eb;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+.step-dot-done {
+  color: #2563eb;
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+.step-label {
+  margin-left: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+.step-label-active {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+.step-label-done { color: #2563eb; }
+.step-line {
+  flex: 1;
+  height: 2px;
+  margin: 0 12px;
+  background: #e2e8f0;
+  border-radius: 1px;
+}
+.step-line-done { background: #93c5fd; }
+.step-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  margin-bottom: 4px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #475569;
+}
+.summary-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.summary-tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.summary-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .section-title {
   margin: 18px 0 12px;
@@ -541,6 +688,32 @@ async function onSubmit() {
   transition: all 0.2s;
 }
 .submit-btn:hover { background: linear-gradient(135deg, #1d4ed8, #2563eb); }
+.btn-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+.btn-row .el-button + .el-button { margin-left: 0; }
+.back-btn {
+  flex: 1;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.back-btn:hover {
+  color: #2563eb;
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+.submit-btn-final {
+  flex: 2;
+  width: auto;
+  margin-top: 0;
+}
 .links {
   margin-top: 18px;
   text-align: center;
@@ -563,5 +736,7 @@ async function onSubmit() {
   .card-hero { padding: 24px 22px 22px; }
   .card-body { padding: 16px 22px 22px; }
   .grid-2 { flex-direction: column; gap: 0; }
+  .step-label { font-size: 13px; }
+  .step-line { margin: 0 8px; }
 }
 </style>
