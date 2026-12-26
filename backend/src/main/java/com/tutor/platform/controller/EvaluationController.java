@@ -47,6 +47,15 @@ public class EvaluationController {
         return ApiResponse.ok(evaluationService.listEvaluatedOrderIds(UserContext.getUid()));
     }
 
+    @Operation(summary = "当前学生写过的评价列表（含老师回复，分页）")
+    @GetMapping("/mine")
+    @RequireRole({UserContext.ROLE_STUDENT})
+    public ApiResponse<PageResult<EvaluationVO>> mine(@RequestParam(defaultValue = "1") long page,
+                                                      @RequestParam(defaultValue = "10") long size) {
+        IPage<EvaluationVO> p = evaluationService.pageByStudent(UserContext.getUid(), page, size);
+        return ApiResponse.ok(PageResult.of(p));
+    }
+
     @Operation(summary = "老师历史评价列表（公开，分页）")
     @GetMapping("/tutor/{userId}")
     public ApiResponse<PageResult<EvaluationVO>> listByTutor(@PathVariable Long userId,

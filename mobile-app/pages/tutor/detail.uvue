@@ -75,13 +75,26 @@
       <!-- 评价列表 -->
       <view class="card">
         <text class="section-title">学生评价</text>
-        <text v-if="evaluations.length == 0" class="empty-small">还没有评价</text>
+        <view v-if="evaluations.length > 0" class="dist">
+          <view v-for="(d: UTSJSONObject, i: number) in ratingDist" :key="i" class="dist-row">
+            <text class="dist-star">{{ d['star'] }} 星</text>
+            <view class="dist-bar-wrap">
+              <view class="dist-bar" :style="{ width: d['percentText'] }"></view>
+            </view>
+            <text class="dist-count">{{ d['count'] }} 条</text>
+          </view>
+          <text class="dist-note">好评率 {{ goodRateText }} · 基于最近 {{ evaluations.length }} 条评价</text>
+        </view>
+        <text v-else class="empty-small">还没有评价</text>
         <view v-for="(ev: UTSJSONObject, i: number) in evaluations" :key="i" class="eval-item">
           <view class="eval-head">
             <text class="eval-name">{{ ev['studentName'] }}</text>
             <text class="eval-score">★ {{ ev['score'] }}</text>
           </view>
           <text v-if="ev['content'] != null && ev['content'] != ''" class="eval-content">{{ ev['content'] }}</text>
+          <view v-if="ev['reply'] != null && ev['reply'] != ''" class="eval-reply">
+            <text class="eval-reply-text">老师回复：{{ ev['reply'] }}</text>
+          </view>
           <text class="eval-time">{{ ev['createTime'] }}</text>
         </view>
       </view>
@@ -103,6 +116,7 @@ export default {
       tutorId: 0,
       tutor: null as UTSJSONObject | null,
       evaluations: [] as UTSJSONObject[],
+      ratingDist: [] as UTSJSONObject[],
       isFav: false,
       loading: true,
       role: 0,
@@ -121,6 +135,17 @@ export default {
     this.role = u != null ? (u['role'] as number) : 0
     this.load()
   },
+  computed: {
+    goodRateText(): string {
+      if (this.evaluations.length == 0) return '-'
+      let good = 0
+      for (let i = 0; i < this.evaluations.length; i++) {
+        const s = this.evaluations[i]['score'] as number
+        if (s >= 4) good++
+      }
+      return ((good * 100) / this.evaluations.length).toFixed(0) + '%'
+    }
+  },
   onShow() {
     // 从收藏页/老师列表返回时，重新同步收藏状态，
     // 避免在别处取消收藏后本页仍显示「已收藏」
@@ -135,6 +160,29 @@ export default {
     }
   },
   methods: {
+    buildDist(list: UTSJSONObject[]): UTSJSONObject[] {
+      const counts: number[] = [0, 0, 0, 0, 0]
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i]['score'] as number
+        let idx = s - 1
+        if (idx < 0) idx = 0
+        if (idx > 4) idx = 4
+        counts[idx] = counts[idx] + 1
+      }
+      const total = list.length
+      const rows: UTSJSONObject[] = []
+      for (let star = 5; star >= 1; star--) {
+        const c = counts[star - 1]
+        let pct = '0'
+        if (total > 0) pct = ((c * 100) / total).toFixed(0)
+        const row = new UTSJSONObject()
+        row.set('star', star)
+        row.set('count', c)
+        row.set('percentText', pct + '%')
+        rows.push(row)
+      }
+      return rows
+    },
     avatarUrl(path: string): string {
       return avatarSrc(path)
     },
@@ -211,6 +259,7 @@ export default {
         const uid = t['userId'] as number
         const evRes = await tutorEvaluations(uid, 1, 20)
         this.evaluations = evRes['records'] as UTSJSONObject[]
+        this.ratingDist = this.buildDist(this.evaluations)
         // 关键修复：加载时同步收藏状态（原先 isFav 硬编码 false，
         // 导致已收藏的老师重新进入页面显示「☆ 收藏」）
         await this.syncFavState()
@@ -453,6 +502,58 @@ background: #f5f7fa;
   font-size: 26rpx;
   color: #6b7280;
   margin-top: 8rpx;
+}
+.eval-reply {
+  margin-top: 10rpx;
+  padding: 12rpx 16rpx;
+  background: #f0fdf4;
+  border-radius: 10rpx;
+}
+.eval-reply-text {
+  font-size: 24rpx;
+  color: #166534;
+  line-height: 1.6;
+}
+.dist {
+  margin-bottom: 16rpx;
+  padding: 16rpx;
+  background: #f8fafc;
+  border-radius: 12rpx;
+}
+.dist-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+.dist-star {
+  width: 70rpx;
+  font-size: 22rpx;
+  color: #6b7280;
+}
+.dist-bar-wrap {
+  flex: 1;
+  height: 12rpx;
+  background: #e5e7eb;
+  border-radius: 6rpx;
+  margin-left: 10rpx;
+  margin-right: 10rpx;
+}
+.dist-bar {
+  height: 12rpx;
+  background: #faad14;
+  border-radius: 6rpx;
+}
+.dist-count {
+  width: 70rpx;
+  text-align: right;
+  font-size: 22rpx;
+  color: #909399;
+}
+.dist-note {
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 4rpx;
 }
 .eval-time {
   font-size: 22rpx;

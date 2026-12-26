@@ -1,0 +1,141 @@
+<template>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+    <view class="header">
+      <text class="title">我的评价</text>
+      <text v-if="list.length > 0" class="summary">共 {{ list.length }} 条</text>
+    </view>
+    <text v-if="loading" class="empty">加载中...</text>
+    <text v-else-if="list.length == 0" class="empty">还没有评价，完成课程后可在订单里评价老师</text>
+    <view v-for="(ev: UTSJSONObject, i: number) in list" :key="i" class="card">
+      <view class="eval-head">
+        <text class="tutor-name">{{ ev['tutorName'] != null && ev['tutorName'] != '' ? ev['tutorName'] : '老师' }}</text>
+        <text class="score">★ {{ ev['score'] }}</text>
+      </view>
+      <text class="content">{{ ev['content'] != null && ev['content'] != '' ? ev['content'] : '未填写评价内容' }}</text>
+      <view v-if="ev['reply'] != null && ev['reply'] != ''" class="reply-box">
+        <text class="reply-label">老师回复</text>
+        <text class="reply-text">{{ ev['reply'] }}</text>
+      </view>
+      <text v-else class="no-reply">老师暂未回复</text>
+      <text class="time">{{ ev['createTime'] }}</text>
+    </view>
+    <text class="bottom-spacer"> </text>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import { myEvaluations } from '../../api/evaluation'
+
+export default {
+  data() {
+    return {
+      loading: true,
+      list: [] as UTSJSONObject[]
+    }
+  },
+  onShow() {
+    this.load()
+  },
+  methods: {
+    async load() {
+      this.loading = true
+      try {
+        const res = await myEvaluations(1, 100)
+        const recs = res['records']
+        this.list = recs != null ? (recs as UTSJSONObject[]) : ([] as UTSJSONObject[])
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.loading = false
+      }
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  background: #f5f7fa;
+  padding-top: 20rpx; padding-right: 20rpx; padding-left: 20rpx; padding-bottom: 0;
+}
+.header {
+  margin-bottom: 20rpx;
+}
+.title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.summary {
+  font-size: 24rpx;
+  color: #909399;
+  margin-left: 16rpx;
+}
+.empty {
+  text-align: center;
+  color: #909399;
+  padding: 120rpx 0;
+  font-size: 26rpx;
+}
+.card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+.eval-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.tutor-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.score {
+  font-size: 26rpx;
+  color: #faad14;
+  font-weight: 600;
+}
+.content {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #606266;
+  line-height: 1.6;
+}
+.reply-box {
+  margin-top: 16rpx;
+  padding: 16rpx;
+  background: #f0fdf4;
+  border-radius: 12rpx;
+}
+.reply-label {
+  font-size: 22rpx;
+  color: #059669;
+  font-weight: 600;
+}
+.reply-text {
+  margin-top: 6rpx;
+  font-size: 25rpx;
+  color: #166534;
+  line-height: 1.6;
+}
+.no-reply {
+  margin-top: 16rpx;
+  font-size: 23rpx;
+  color: #b0b7c3;
+}
+.time {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #909399;
+}
+.bottom-spacer {
+  height: 60rpx;
+  font-size: 1px;
+  line-height: 60rpx;
+}
+</style>

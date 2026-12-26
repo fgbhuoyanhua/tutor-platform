@@ -1,6 +1,10 @@
 <template>
   <div>
     <el-card>
+      <div class="toolbar">
+        <el-button type="success" plain :loading="exporting" @click="exportCsv">导出 CSV</el-button>
+        <span class="toolbar-tip">导出全部用户（手机号已脱敏）</span>
+      </div>
       <el-table :data="list" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="70" />
         <el-table-column prop="username" label="用户名" width="120" />
@@ -140,6 +144,7 @@ import {
   type UserEntity,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
+import { downloadCsv, csvCell } from '@/utils/csv';
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -147,6 +152,7 @@ const loading = ref(false);
 const list = ref<UserEntity[]>([]);
 const total = ref(0);
 const query = reactive({ page: 1, size: 10 });
+const exporting = ref(false);
 
 const creditVisible = ref(false);
 const creditSubmitting = ref(false);
@@ -167,6 +173,62 @@ function creditTag(score?: number | null): 'success' | 'primary' | 'warning' | '
   if (s >= 75) return 'primary';
   if (s >= 60) return 'warning';
   return 'danger';
+}
+
+function accountStatusText(row: UserEntity): string {
+  if (row.banned) return '永久封禁';
+  if (row.status === 1) return '正常';
+  if (row.freezeUntil) return '冻结中';
+  return '禁用/封禁';
+}
+
+/** 拉全量用户（每页 200，直到取完） */
+async function fetchAllUsers(): Promise<UserEntity[]> {
+  const size = 200;
+  const all: UserEntity[] = [];
+  let page = 1;
+  for (;;) {
+    const res = await pageUsers({ page, size });
+    all.push(...res.records);
+    if (all.length >= res.total || res.records.length === 0) break;
+    page++;
+  }
+  return all;
+}
+
+async function exportCsv() {
+  exporting.value = true;
+  try {
+    const rows = await fetchAllUsers();
+    if (rows.length === 0) {
+      ElMessage.warning('没有可导出的用户');
+      return;
+    }
+    const lines = [['ID', '用户名', '姓名', '手机号', '角色', '账号状态', '信用分', '有效违规', '本月违规', '注册时间'].join(',')];
+    for (const r of rows) {
+      const isTutor = r.role === 2;
+      lines.push(
+        [
+          csvCell(r.id),
+          csvCell(r.username),
+          csvCell(r.realName),
+          csvCell(r.phone),
+          csvCell(roleLabel(r.role)),
+          csvCell(accountStatusText(r)),
+          csvCell(isTutor ? r.creditScore ?? 100 : ''),
+          csvCell(isTutor ? r.violationCount ?? 0 : ''),
+          csvCell(isTutor ? r.monthlyViolationCount ?? 0 : ''),
+          csvCell(formatDateTime(r.createTime)),
+        ].join(',')
+      );
+    }
+    downloadCsv(`用户列表-${new Date().toISOString().slice(0, 10)}.csv`, lines);
+    ElMessage.success(`已导出 ${rows.length} 个用户`);
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  } finally {
+    exporting.value = false;
+  }
 }
 
 onMounted(() => load(1));
@@ -356,4 +418,6 @@ async function resetPwd(row: UserEntity) {
 .ops { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .ops .el-button { margin-left: 0; }
 .tip { margin-left: 10px; color: #909399; font-size: 12px; }
+.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.toolbar-tip { color: #909399; font-size: 12px; }
 </style>

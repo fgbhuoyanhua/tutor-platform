@@ -290,4 +290,65 @@ class EvaluationServiceTest {
         assertEquals(999L, result.getRecords().get(0).getStudentId());
         assertNull(result.getRecords().get(0).getStudentName());
     }
+
+    @Test
+    @DisplayName("学生我的评价分页：返回老师姓名与老师回复，页码/页大小收敛")
+    void pageByStudentReturnsTutorNameAndReply() {
+        EvaluationEntity e = new EvaluationEntity();
+        e.setId(3L);
+        e.setOrderId(102L);
+        e.setStudentId(STUDENT_ID);
+        e.setTutorId(TUTOR_ID);
+        e.setScore(5);
+        e.setContent("很有耐心");
+        e.setReply("谢谢认可");
+        e.setCreateTime(LocalDateTime.of(2026, 12, 20, 10, 0));
+        Page<EvaluationEntity> page = new Page<>(1, 100);
+        page.setRecords(List.of(e));
+        page.setTotal(1);
+        when(evaluationMapper.selectPage(any(), any())).thenReturn(page);
+        UserEntity stu = new UserEntity();
+        stu.setId(STUDENT_ID);
+        stu.setRealName("学生甲");
+        when(userMapper.selectById(STUDENT_ID)).thenReturn(stu);
+        UserEntity tutor = new UserEntity();
+        tutor.setId(TUTOR_ID);
+        tutor.setRealName("王老师");
+        when(userMapper.selectById(TUTOR_ID)).thenReturn(tutor);
+
+        IPage<EvaluationVO> result = service.pageByStudent(STUDENT_ID, 0, 9999);
+
+        ArgumentCaptor<IPage> pageCaptor = ArgumentCaptor.forClass(IPage.class);
+        verify(evaluationMapper).selectPage(pageCaptor.capture(), any());
+        assertEquals(1L, pageCaptor.getValue().getCurrent());
+        assertEquals(200L, pageCaptor.getValue().getSize());
+        assertEquals(1, result.getRecords().size());
+        EvaluationVO vo = result.getRecords().get(0);
+        assertEquals("王老师", vo.getTutorName());
+        assertEquals("谢谢认可", vo.getReply());
+        assertEquals("很有耐心", vo.getContent());
+    }
+
+    @Test
+    @DisplayName("学生我的评价分页：老师未填真实姓名时回退用户名")
+    void pageByStudentTutorNameFallsBackToUsername() {
+        EvaluationEntity e = new EvaluationEntity();
+        e.setId(4L);
+        e.setOrderId(103L);
+        e.setStudentId(STUDENT_ID);
+        e.setTutorId(TUTOR_ID);
+        e.setScore(4);
+        Page<EvaluationEntity> page = new Page<>(1, 10);
+        page.setRecords(List.of(e));
+        when(evaluationMapper.selectPage(any(), any())).thenReturn(page);
+        UserEntity tutor = new UserEntity();
+        tutor.setId(TUTOR_ID);
+        tutor.setUsername("tutor01");
+        when(userMapper.selectById(TUTOR_ID)).thenReturn(tutor);
+
+        IPage<EvaluationVO> result = service.pageByStudent(STUDENT_ID, 1, 10);
+
+        assertEquals("tutor01", result.getRecords().get(0).getTutorName());
+        assertEquals(STUDENT_ID, result.getRecords().get(0).getStudentId());
+    }
 }

@@ -23,4 +23,9 @@ public interface EvaluationService {
      * 当前学生已评价过的订单 ID 列表（用于订单列表标记“已评价”）
      */
     java.util.List<Long> listEvaluatedOrderIds(Long studentId);
+
+    /**
+     * 按学生分页查询自己写过的评价（含老师姓名与老师回复）
+     */
+    IPage<EvaluationVO> pageByStudent(Long studentId, long page, long size);
 }

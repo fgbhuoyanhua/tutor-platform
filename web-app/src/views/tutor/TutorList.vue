@@ -246,6 +246,14 @@
         <h4 class="detail-sec">个人简介</h4>
         <p class="detail-intro">{{ detailTutor.introduce || '暂无简介' }}</p>
         <h4 class="detail-sec">学生评价（{{ evaluationTotal }} 条）</h4>
+        <div v-if="evaluations.length > 0" class="rating-dist">
+          <div v-for="r in ratingDist" :key="r.star" class="dist-row">
+            <span class="dist-star">{{ r.star }} 星</span>
+            <el-progress :percentage="r.percent" :stroke-width="8" :show-text="false" class="dist-bar" />
+            <span class="dist-count">{{ r.count }} 条</span>
+          </div>
+          <div class="dist-foot">好评率 {{ goodRate }}%（基于最近 {{ evaluations.length }} 条评价）</div>
+        </div>
         <div v-loading="evLoading">
           <div v-if="evaluations.length === 0 && !evLoading" class="ev-empty">还没有学生评价，预约后即可成为 TA 的第一位学生</div>
           <div v-for="ev in evaluations" :key="ev.id" class="ev-item">
@@ -271,7 +279,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { StarFilled } from '@element-plus/icons-vue';
@@ -465,6 +473,28 @@ const detailTutor = ref<TutorVO | null>(null);
 const evaluations = ref<EvaluationVO[]>([]);
 const evaluationTotal = ref(0);
 const evLoading = ref(false);
+
+/** 评分分布：按已加载的评价计算 5~1 星各自占比 */
+const ratingDist = computed(() => {
+  const counts = [0, 0, 0, 0, 0];
+  for (const e of evaluations.value) {
+    const idx = Math.min(4, Math.max(0, Math.round(e.score || 0) - 1));
+    counts[idx]++;
+  }
+  const total = evaluations.value.length;
+  return [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: counts[star - 1],
+    percent: total ? Math.round((counts[star - 1] / total) * 100) : 0,
+  }));
+});
+/** 好评率：4 星及以上占比 */
+const goodRate = computed(() => {
+  const total = evaluations.value.length;
+  if (!total) return 0;
+  const good = evaluations.value.filter((e) => (e.score || 0) >= 4).length;
+  return Math.round((good / total) * 100);
+});
 
 function openDetail(t: TutorVO) {
   detailTutor.value = t;
@@ -796,6 +826,39 @@ async function submitOrder() {
   max-height: 180px;
   overflow-y: auto;
   padding-right: 4px;
+}
+.rating-dist {
+  margin: 6px 0 12px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+.dist-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.dist-star {
+  width: 34px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.dist-bar {
+  flex: 1;
+}
+.dist-count {
+  width: 42px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.dist-foot {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 .ev-item {
   border-bottom: 1px solid #f0f0f0;

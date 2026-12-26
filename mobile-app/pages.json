@@ -15,6 +15,7 @@
     { "path": "pages/tutor/bill", "style": { "navigationBarTitleText": "课时账单" } },
     { "path": "pages/tutor/waitlist", "style": { "navigationBarTitleText": "候补队列" } },
     { "path": "pages/student/complaint", "style": { "navigationBarTitleText": "投诉举报" } },
+    { "path": "pages/student/evaluations", "style": { "navigationBarTitleText": "我的评价" } },
     { "path": "pages/order/list", "style": { "navigationBarTitleText": "我的订单" } },
     { "path": "pages/student/calendar", "style": { "navigationBarTitleText": "我的课程表" } },
     { "path": "pages/order/create", "style": { "navigationBarTitleText": "预约老师" } },

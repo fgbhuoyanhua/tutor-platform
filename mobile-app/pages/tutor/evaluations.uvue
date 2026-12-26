@@ -15,19 +15,37 @@
         <text class="score">★ {{ ev['score'] }}</text>
       </view>
       <text class="content">{{ ev['content'] != null && ev['content'] != '' ? ev['content'] : '这位学生很优秀' }}</text>
+      <view v-if="ev['reply'] != null && ev['reply'] != ''" class="reply-box">
+        <text class="reply-label">我的回复</text>
+        <text class="reply-text">{{ ev['reply'] }}</text>
+      </view>
+      <view v-else-if="replyTargetId != ev['id']" class="reply-entry" @click="openReply(ev)">
+        <text class="reply-entry-text">回复评价</text>
+      </view>
+      <view v-if="replyTargetId == ev['id']" class="reply-panel">
+        <textarea class="reply-input" v-model="replyText" placeholder="回复学生评价（500字内）" maxlength="500" />
+        <view class="reply-actions">
+          <button class="btn-cancel" @click="closeReply">取消</button>
+          <button class="btn-submit" :loading="replySubmitting" @click="submitReply(ev)">提交回复</button>
+        </view>
+      </view>
     </view>
   </scroll-view>
 </template>
 
 <script lang="uts">
 import { tutorEvaluations } from '../../api/evaluation'
+import { replyEvaluation } from '../../api/tutor'
 import { getUser } from '../../utils/storage'
 
 export default {
   data() {
     return {
       loading: false,
-      list: [] as UTSJSONObject[]
+      list: [] as UTSJSONObject[],
+      replyTargetId: -1,
+      replyText: '',
+      replySubmitting: false
     }
   },
   computed: {
@@ -44,6 +62,39 @@ export default {
     this.load()
   },
   methods: {
+    openReply(ev: UTSJSONObject) {
+      this.replyTargetId = ev['id'] as number
+      this.replyText = ''
+    },
+    closeReply() {
+      this.replyTargetId = -1
+      this.replyText = ''
+    },
+    async submitReply(ev: UTSJSONObject) {
+      const txt = this.replyText.trim()
+      if (txt == '') {
+        uni.showToast({ title: '请输入回复内容', icon: 'none' })
+        return
+      }
+      if (txt.length > 500) {
+        uni.showToast({ title: '回复不能超过500字', icon: 'none' })
+        return
+      }
+      if (this.replySubmitting) return
+      this.replySubmitting = true
+      try {
+        await replyEvaluation(ev['id'] as number, txt)
+        this.replyTargetId = -1
+        this.replyText = ''
+        uni.showToast({ title: '回复成功', icon: 'success' })
+        await this.load()
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '回复失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 5000 })
+      } finally {
+        this.replySubmitting = false
+      }
+    },
     async load() {
       this.loading = true
       try {
@@ -134,5 +185,75 @@ export default {
   font-size: 26rpx;
   color: #606266;
   line-height: 1.6;
+}
+.reply-box {
+  margin-top: 16rpx;
+  padding: 16rpx;
+  background: #f0fdf4;
+  border-radius: 12rpx;
+}
+.reply-label {
+  font-size: 22rpx;
+  color: #059669;
+  font-weight: 600;
+}
+.reply-text {
+  margin-top: 6rpx;
+  font-size: 25rpx;
+  color: #166534;
+  line-height: 1.6;
+}
+.reply-entry {
+  margin-top: 16rpx;
+  align-self: flex-start;
+}
+.reply-entry-text {
+  font-size: 25rpx;
+  color: #4f6ef7;
+  font-weight: 600;
+}
+.reply-panel {
+  margin-top: 16rpx;
+  padding: 16rpx;
+  background: #f8fafc;
+  border-radius: 12rpx;
+}
+.reply-input {
+  width: 100%;
+  height: 140rpx;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #e4e7ed;
+  border-radius: 10rpx;
+  padding: 12rpx;
+  font-size: 26rpx;
+  color: #303133;
+}
+.reply-actions {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  margin-top: 14rpx;
+}
+.btn-cancel {
+  height: 64rpx;
+  line-height: 64rpx;
+  font-size: 25rpx;
+  color: #606266;
+  background: #f0f2f5;
+  border-radius: 10rpx;
+  margin-right: 14rpx;
+  padding-left: 26rpx;
+  padding-right: 26rpx;
+}
+.btn-submit {
+  height: 64rpx;
+  line-height: 64rpx;
+  font-size: 25rpx;
+  color: #ffffff;
+  background: #4f6ef7;
+  border-radius: 10rpx;
+  padding-left: 26rpx;
+  padding-right: 26rpx;
 }
 </style>

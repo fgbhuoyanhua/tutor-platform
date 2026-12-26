@@ -25,6 +25,7 @@
         />
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="reset">重置</el-button>
+        <el-button type="success" plain :loading="exporting" @click="exportCsv">导出 CSV</el-button>
       </div>
 
       <el-table :data="list" v-loading="loading" stripe>
@@ -137,6 +138,7 @@ import {
   formatDateTime,
   type OrderVO,
 } from '@tutor-platform/frontend-common';
+import { downloadCsv, csvCell } from '@/utils/csv';
 
 const route = useRoute();
 const loading = ref(false);
@@ -144,6 +146,7 @@ const list = ref<OrderVO[]>([]);
 const total = ref(0);
 const query = reactive<{ page: number; size: number; status?: number; keyword?: string }>({ page: 1, size: 10 });
 const dateRange = ref<[string, string] | null>(null);
+const exporting = ref(false);
 
 const detailVisible = ref(false);
 const detailLoading = ref(false);
@@ -227,6 +230,61 @@ async function openDetail(row: OrderVO) {
   } finally {
     reportLoaded.value = true;
     reportLoading.value = false;
+  }
+}
+
+/** 按当前筛选条件拉全量订单（每页 200，直到取完） */
+async function fetchAllOrders(): Promise<OrderVO[]> {
+  const size = 200;
+  const all: OrderVO[] = [];
+  let page = 1;
+  for (;;) {
+    const res = await adminOrders({
+      page,
+      size,
+      status: query.status,
+      keyword: query.keyword?.trim() || undefined,
+      startDate: dateRange.value?.[0],
+      endDate: dateRange.value?.[1],
+    });
+    all.push(...res.records);
+    if (all.length >= res.total || res.records.length === 0) break;
+    page++;
+  }
+  return all;
+}
+
+async function exportCsv() {
+  exporting.value = true;
+  try {
+    const rows = await fetchAllOrders();
+    if (rows.length === 0) {
+      ElMessage.warning('当前筛选条件下没有可导出的订单');
+      return;
+    }
+    const lines = [['订单号', '学生', '老师', '科目', '授课日期', '时段', '金额(元)', '状态', '调课状态', '下单时间'].join(',')];
+    for (const r of rows) {
+      lines.push(
+        [
+          csvCell(r.orderNo),
+          csvCell(r.studentName),
+          csvCell(r.tutorName),
+          csvCell(r.subjectName),
+          csvCell(r.appointDate),
+          csvCell(r.timeSlot),
+          csvCell(r.totalPrice),
+          csvCell(r.statusName || orderStatusLabel(r.status)),
+          csvCell(r.rescheduleId ? r.rescheduleStatusLabel || rsLabel(r.rescheduleStatus) : ''),
+          csvCell(formatDateTime(r.createTime)),
+        ].join(',')
+      );
+    }
+    downloadCsv(`订单列表-${new Date().toISOString().slice(0, 10)}.csv`, lines);
+    ElMessage.success(`已导出 ${rows.length} 条订单`);
+  } catch (e) {
+    ElMessage.error((e as Error).message);
+  } finally {
+    exporting.value = false;
   }
 }
 

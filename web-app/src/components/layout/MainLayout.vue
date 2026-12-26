@@ -23,6 +23,10 @@
           <el-icon><Calendar /></el-icon>
           <span>我的课程表</span>
         </el-menu-item>
+        <el-menu-item v-if="userStore.isStudent" index="/student/evaluations">
+          <el-icon><ChatLineSquare /></el-icon>
+          <span>我的评价</span>
+        </el-menu-item>
         <el-menu-item v-if="userStore.isStudent" index="/student/complaints">
           <el-icon><Warning /></el-icon>
           <span>投诉举报</span>
@@ -291,6 +295,7 @@ import {
   Lock,
   AlarmClock,
   Picture,
+  ChatLineSquare,
 } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {

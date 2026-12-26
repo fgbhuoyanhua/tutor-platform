@@ -151,6 +151,8 @@ export interface EvaluationVO {
   orderId: number;
   studentId: number;
   studentName: string;
+  /** 被评价老师姓名（学生「我的评价」列表） */
+  tutorName?: string;
   score: number;
   content: string;
   reply?: string;

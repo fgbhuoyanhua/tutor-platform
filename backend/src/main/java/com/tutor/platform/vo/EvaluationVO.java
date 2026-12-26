@@ -24,6 +24,9 @@ public class EvaluationVO {
 
     private String studentName;
 
+    /** 被评价老师姓名（学生「我的评价」列表展示用） */
+    private String tutorName;
+
     private Integer score;
 
     private String content;

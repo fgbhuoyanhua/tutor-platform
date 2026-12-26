@@ -100,6 +100,17 @@ public class EvaluationServiceImpl implements EvaluationService {
     }
 
     @Override
+    public IPage<EvaluationVO> pageByStudent(Long studentId, long page, long size) {
+        IPage<EvaluationEntity> p = evaluationMapper.selectPage(
+                new Page<>(PageParam.normalizePage(page), PageParam.normalizeSize(size)),
+                new LambdaQueryWrapper<EvaluationEntity>()
+                        .eq(EvaluationEntity::getStudentId, studentId)
+                        .orderByDesc(EvaluationEntity::getCreateTime)
+                        .orderByDesc(EvaluationEntity::getId));
+        return p.convert(this::toVO);
+    }
+
+    @Override
     public java.util.List<Long> listEvaluatedOrderIds(Long studentId) {
         java.util.List<EvaluationEntity> rows = evaluationMapper.selectList(
                 new LambdaQueryWrapper<EvaluationEntity>()
@@ -115,11 +126,18 @@ public class EvaluationServiceImpl implements EvaluationService {
 
     private EvaluationVO toVO(EvaluationEntity e) {
         UserEntity stu = userMapper.selectById(e.getStudentId());
+        UserEntity tutor = userMapper.selectById(e.getTutorId());
+        String tutorName = null;
+        if (tutor != null) {
+            tutorName = (tutor.getRealName() == null || tutor.getRealName().isBlank())
+                    ? tutor.getUsername() : tutor.getRealName();
+        }
         return EvaluationVO.builder()
                 .id(e.getId())
                 .orderId(e.getOrderId())
                 .studentId(e.getStudentId())
                 .studentName(stu == null ? null : stu.getRealName())
+                .tutorName(tutorName)
                 .score(e.getScore())
                 .content(e.getContent())
                 .reply(e.getReply())
