@@ -1,5 +1,18 @@
 ﻿<template>
   <div>
+    <el-card v-if="recentTutors.length > 0" class="recent-card" shadow="never">
+      <div class="recent-head">
+        <span class="recent-title">最近浏览的老师</span>
+        <el-button link type="info" size="small" @click="clearRecentClick">清空</el-button>
+      </div>
+      <div class="recent-row">
+        <div v-for="r in recentTutors" :key="r.id" class="recent-chip" @click="openRecentTutor(r)">
+          <span class="recent-name">{{ r.tutorName }}</span>
+          <span class="recent-sub">{{ r.subjectName || '未知科目' }}</span>
+          <span class="recent-price">{{ formatPrice(r.price) }}/小时</span>
+        </div>
+      </div>
+    </el-card>
     <el-card class="filter-card">
       <el-form inline>
         <el-form-item label="科目">
@@ -20,10 +33,10 @@
           />
         </el-form-item>
         <el-form-item label="关键词">
-          <el-input v-model="query.keyword" placeholder="老师姓名/科目/简介/城市" clearable style="width: 220px" @keyup.enter="load(1)" @clear="load(1)" />
+          <el-input v-model="query.keyword" placeholder="老师姓名/科目/简介/城市" clearable style="width: 220px" @keyup.enter="submitSearch" @clear="load(1)" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="load(1)">查询</el-button>
+          <el-button type="primary" @click="submitSearch">查询</el-button>
         </el-form-item>
         <el-form-item>
           <el-checkbox v-model="onlyFav" @change="onFavFilterChange">只看我的收藏</el-checkbox>
@@ -35,6 +48,17 @@
           <el-button type="warning" plain @click="openRanking">热门家教榜</el-button>
         </el-form-item>
       </el-form>
+      <div v-if="searchHistory.length > 0" class="history-row">
+        <span class="history-label">最近搜索：</span>
+        <el-tag
+          v-for="(kw, i) in searchHistory"
+          :key="i"
+          class="history-chip"
+          effect="plain"
+          @click="applyHistory(kw)"
+        >{{ kw }}</el-tag>
+        <el-button link type="info" size="small" @click="clearHistoryClick">清空历史</el-button>
+      </div>
     </el-card>
 
     <el-row :gutter="16" v-loading="loading">
@@ -311,6 +335,16 @@ import {
   type WaitlistSlotVO,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
+import {
+  addRecentTutor,
+  addSearchHistory,
+  clearRecentTutors,
+  clearSearchHistory,
+  loadRecentTutors,
+  loadSearchHistory,
+  removeRecentTutor,
+  type RecentTutor,
+} from '@/utils/tutorHistory';
 
 const userStore = useUserStore();
 const router = useRouter();
@@ -326,6 +360,17 @@ const query = reactive({
   keyword: '',
   city: (userStore.isStudent && userStore.user?.region) ? userStore.user.region : '',
 });
+
+/** 本地偏好归属：学生/老师按 userId 隔离，未登录与管理员不记录 */
+const historyUid = computed(() => {
+  if (!userStore.isLoggedIn || !userStore.user?.userId) return 0;
+  if (userStore.isAdmin) return 0;
+  return userStore.user.userId;
+});
+/** 最近浏览仅学生记录与展示 */
+const studentUid = computed(() => (userStore.isStudent && userStore.user?.userId ? userStore.user.userId : 0));
+const searchHistory = ref<string[]>([]);
+const recentTutors = ref<RecentTutor[]>([]);
 
 const rankingVisible = ref(false);
 const rankingLoading = ref(false);
@@ -501,6 +546,57 @@ function openDetail(t: TutorVO) {
   detailVisible.value = true;
   evaluationTotal.value = t.evaluateCount ?? 0;
   loadEvaluations(t.userId);
+  // 学生成功打开老师详情时记录“最近浏览”（重复浏览去重并移到最前）
+  if (studentUid.value) {
+    recentTutors.value = addRecentTutor(studentUid.value, t);
+  }
+}
+
+function refreshLocalPrefs() {
+  const hid = historyUid.value;
+  searchHistory.value = hid ? loadSearchHistory(hid) : [];
+  const sid = studentUid.value;
+  recentTutors.value = sid ? loadRecentTutors(sid) : [];
+}
+
+/** 显式提交搜索（回车/点查询/点历史 chip）时才记录搜索历史 */
+function submitSearch() {
+  const kw = query.keyword.trim();
+  query.keyword = kw;
+  const uid = historyUid.value;
+  if (uid && kw) {
+    searchHistory.value = addSearchHistory(uid, kw);
+  }
+  load(1);
+}
+
+function applyHistory(kw: string) {
+  query.keyword = kw;
+  submitSearch();
+}
+
+function clearHistoryClick() {
+  const uid = historyUid.value;
+  if (uid) clearSearchHistory(uid);
+  searchHistory.value = [];
+}
+
+function clearRecentClick() {
+  const uid = studentUid.value;
+  if (uid) clearRecentTutors(uid);
+  recentTutors.value = [];
+}
+
+/** 从最近浏览进入：重新拉最新数据再打开详情；老师已下架/不存在则移除并提示 */
+async function openRecentTutor(r: RecentTutor) {
+  try {
+    const t = await getTutor(r.id);
+    openDetail(t);
+  } catch {
+    const uid = studentUid.value;
+    if (uid) recentTutors.value = removeRecentTutor(uid, r.id);
+    ElMessage.warning('老师暂不可查看');
+  }
 }
 
 async function loadEvaluations(tutorUserId: number) {
@@ -539,6 +635,7 @@ function disableOutOfRange(date: Date): boolean {
 }
 
 onMounted(async () => {
+  refreshLocalPrefs();
   try {
     subjects.value = await listSubjects();
   } catch {
@@ -703,6 +800,73 @@ async function submitOrder() {
 .filter-card {
   margin-bottom: 20px;
   border-radius: var(--radius);
+}
+.recent-card {
+  margin-bottom: 16px;
+  border-radius: var(--radius);
+}
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.recent-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+.recent-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.recent-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: #f5f7fa;
+  border: 1px solid #e4e7ed;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.recent-chip:hover {
+  border-color: #4f6ef7;
+  background: #eef2ff;
+}
+.recent-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+}
+.recent-sub {
+  font-size: 12px;
+  color: #4f6ef7;
+}
+.recent-price {
+  font-size: 12px;
+  color: #f56c6c;
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #ebeef5;
+}
+.history-label {
+  font-size: 12px;
+  color: #909399;
+}
+.history-chip {
+  cursor: pointer;
 }
 .tutor-col {
   margin-bottom: 20px;

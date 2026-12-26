@@ -1,0 +1,138 @@
+/**
+ * 找家教本地偏好：搜索历史 + 最近浏览老师（按用户 id 隔离，存 uni storage 的 JSON 字符串）
+ * 未登录 / 管理员（uid <= 0）不记录、不展示。
+ */
+export const MAX_SEARCH_HISTORY = 10
+export const MAX_RECENT_TUTORS = 8
+
+function searchKey(uid: number): string {
+  return 'tutor_search_history:' + uid
+}
+
+function recentKey(uid: number): string {
+  return 'recent_tutors:' + uid
+}
+
+function readRaw(key: string): string {
+  const raw = uni.getStorageSync(key)
+  if (raw == null || raw == '') return ''
+  return '' + raw
+}
+
+/** 读取搜索历史（最新在前，最多 10 条；JSON 解析失败降级为空） */
+export function loadSearchHistory(uid: number): string[] {
+  if (uid <= 0) return [] as string[]
+  const raw = readRaw(searchKey(uid))
+  if (raw == '') return [] as string[]
+  try {
+    const arr = JSON.parse(raw) as string[]
+    const out: string[] = []
+    for (let i = 0; i < arr.length; i++) {
+      const s = arr[i]
+      if (s == null) continue
+      const kw = ('' + s).trim()
+      if (kw == '') continue
+      if (!out.includes(kw)) out.push(kw)
+      if (out.length >= MAX_SEARCH_HISTORY) break
+    }
+    return out
+  } catch (e) {
+    return [] as string[]
+  }
+}
+
+/** 记录一次搜索：去首尾空格、非空才记、忽略大小写去重后移到最前、最多 10 条 */
+export function addSearchHistory(uid: number, keyword: string): string[] {
+  const cur = loadSearchHistory(uid)
+  const kw = keyword.trim()
+  if (uid <= 0 || kw == '') return cur
+  const lower = kw.toLowerCase()
+  const next: string[] = [kw]
+  for (let i = 0; i < cur.length; i++) {
+    if (cur[i].toLowerCase() != lower) {
+      next.push(cur[i])
+      if (next.length >= MAX_SEARCH_HISTORY) break
+    }
+  }
+  uni.setStorageSync(searchKey(uid), JSON.stringify(next))
+  return next
+}
+
+export function clearSearchHistory(uid: number): void {
+  if (uid <= 0) return
+  uni.removeStorageSync(searchKey(uid))
+}
+
+/** 读取最近浏览老师（最新在前，最多 8 位；脏数据自动丢弃） */
+export function loadRecentTutors(uid: number): UTSJSONObject[] {
+  if (uid <= 0) return [] as UTSJSONObject[]
+  const raw = readRaw(recentKey(uid))
+  if (raw == '') return [] as UTSJSONObject[]
+  try {
+    const arr = JSON.parse(raw) as UTSJSONObject[]
+    const out: UTSJSONObject[] = []
+    for (let i = 0; i < arr.length; i++) {
+      const it = arr[i]
+      if (it == null) continue
+      const idv = it['id']
+      if (idv == null) continue
+      const idn = idv as number
+      if (idn <= 0) continue
+      let dup = false
+      for (let j = 0; j < out.length; j++) {
+        const oid = out[j]['id']
+        if (oid != null && (oid as number) == idn) {
+          dup = true
+          break
+        }
+      }
+      if (dup) continue
+      out.push(it)
+      if (out.length >= MAX_RECENT_TUTORS) break
+    }
+    return out
+  } catch (e) {
+    return [] as UTSJSONObject[]
+  }
+}
+
+/** 记录浏览老师：重复浏览去重并移到最前，最多 8 位 */
+export function addRecentTutor(uid: number, id: number, tutorName: string, subjectName: string, price: number, city: string): UTSJSONObject[] {
+  const cur = loadRecentTutors(uid)
+  if (uid <= 0 || id <= 0) return cur
+  const first = new UTSJSONObject()
+  first.set('id', id)
+  first.set('tutorName', tutorName.trim() != '' ? tutorName.trim() : '老师')
+  first.set('subjectName', subjectName)
+  first.set('price', price)
+  first.set('city', city)
+  const next: UTSJSONObject[] = [first]
+  for (let i = 0; i < cur.length; i++) {
+    const it = cur[i]
+    const tid = it['id']
+    if (tid != null && (tid as number) == id) continue
+    next.push(it)
+    if (next.length >= MAX_RECENT_TUTORS) break
+  }
+  uni.setStorageSync(recentKey(uid), JSON.stringify(next))
+  return next
+}
+
+/** 移除某条失效记录（老师下架/不存在时） */
+export function removeRecentTutor(uid: number, id: number): UTSJSONObject[] {
+  const cur = loadRecentTutors(uid)
+  const next: UTSJSONObject[] = []
+  for (let i = 0; i < cur.length; i++) {
+    const it = cur[i]
+    const tid = it['id']
+    if (tid != null && (tid as number) == id) continue
+    next.push(it)
+  }
+  if (uid > 0) uni.setStorageSync(recentKey(uid), JSON.stringify(next))
+  return next
+}
+
+export function clearRecentTutors(uid: number): void {
+  if (uid <= 0) return
+  uni.removeStorageSync(recentKey(uid))
+}

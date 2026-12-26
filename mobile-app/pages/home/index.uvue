@@ -65,6 +65,20 @@
     </view>
 
     <template v-if="role != 2">
+    <view v-if="recentTutors.length > 0" class="recent-panel">
+      <view class="recent-head">
+        <text class="recent-title">最近浏览的老师</text>
+        <text class="recent-clear" @click="clearRecent">清空</text>
+      </view>
+      <scroll-view class="recent-scroll" scroll-x="true">
+        <view class="recent-row">
+          <view v-for="(r: UTSJSONObject, ri: number) in recentTutors" :key="ri" class="recent-chip" @click="openRecentTutor(r)">
+            <text class="recent-name">{{ r['tutorName'] }}</text>
+            <text class="recent-sub">{{ r['subjectName'] }} · ¥{{ r['price'] }}/小时</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
     <view class="quick-grid student-quick">
       <view class="quick-item" @click="goStudentCalendar">
         <text class="quick-icon">📅</text>
@@ -120,8 +134,19 @@
       </view>
     </scroll-view>
     <view class="city-row keyword-row">
-      <input class="city-input" v-model="keyword" placeholder="老师姓名/科目/简介/城市" />
-      <text class="city-btn" @click="load()">搜索</text>
+      <input class="city-input" v-model="keyword" placeholder="老师姓名/科目/简介/城市" confirm-type="search" @confirm="submitSearch" />
+      <text class="city-btn" @click="submitSearch">搜索</text>
+    </view>
+    <view v-if="searchHistory.length > 0" class="history-wrap">
+      <view class="history-head">
+        <text class="history-label">最近搜索</text>
+        <text class="history-clear" @click="clearHistory">清空历史</text>
+      </view>
+      <scroll-view class="history-scroll" scroll-x="true">
+        <view class="history-row">
+          <text v-for="(kw: string, hi: number) in searchHistory" :key="hi" class="history-chip" @click="applyHistory(kw)">{{ kw }}</text>
+        </view>
+      </scroll-view>
     </view>
 
     <view class="fav-toggle" @click="toggleFav">
@@ -187,7 +212,7 @@
 </template>
 
 <script lang="uts">
-import { pageTutors, recommendRanked, rankingTutors, tutorCitySuggestions } from '../../api/tutor'
+import { pageTutors, recommendRanked, rankingTutors, tutorCitySuggestions, getTutor } from '../../api/tutor'
 import { pageAnnouncements } from '../../api/waitlist'
 import { updateMessageBadge } from '../../utils/badge'
 import { listSubjects } from '../../api/subject'
@@ -196,6 +221,7 @@ import { pageOrders } from '../../api/order'
 import { getProfile } from '../../api/user'
 import { getToken, getUser, setUser } from '../../utils/storage'
 import { avatarSrc } from '../../utils/request'
+import { addSearchHistory, clearRecentTutors, clearSearchHistory, loadRecentTutors, loadSearchHistory, removeRecentTutor } from '../../utils/tutorHistory'
 
 export default {
   data() {
@@ -216,7 +242,10 @@ export default {
       keyword: '',
       citySuggestions: [] as string[],
       regionInited: false,
-      lastRegion: ''
+      lastRegion: '',
+      studentUid: 0,
+      searchHistory: [] as string[],
+      recentTutors: [] as UTSJSONObject[]
     }
   },
   computed: {
@@ -257,6 +286,10 @@ export default {
     }
     const u = getUser()
     this.role = u != null ? (u['role'] as number) : 0
+    const meUid = u != null && u['userId'] != null ? (u['userId'] as number) : 0
+    // 仅学生记录/展示本地偏好；未登录与管理员不记录
+    this.studentUid = this.role == 1 ? meUid : 0
+    this.refreshLocalPrefs()
     updateMessageBadge()
     if (this.role == 2) {
       uni.setNavigationBarTitle({ title: '老师工作台' })
@@ -297,6 +330,51 @@ export default {
     restrictTag(t: UTSJSONObject): string {
       const r = t['restricted']
       return r != null && (r as boolean) ? '限制接单中' : ''
+    },
+    refreshLocalPrefs() {
+      if (this.studentUid <= 0) {
+        this.searchHistory = [] as string[]
+        this.recentTutors = [] as UTSJSONObject[]
+        return
+      }
+      this.searchHistory = loadSearchHistory(this.studentUid)
+      this.recentTutors = loadRecentTutors(this.studentUid)
+    },
+    /** 显式提交搜索（键盘搜索/点搜索/点历史 chip）才记录搜索历史 */
+    submitSearch() {
+      const kw = this.keyword.trim()
+      this.keyword = kw
+      if (this.studentUid > 0 && kw != '') {
+        this.searchHistory = addSearchHistory(this.studentUid, kw)
+      }
+      this.load()
+    },
+    applyHistory(kw: string) {
+      this.keyword = kw
+      this.submitSearch()
+    },
+    clearHistory() {
+      if (this.studentUid > 0) clearSearchHistory(this.studentUid)
+      this.searchHistory = [] as string[]
+    },
+    clearRecent() {
+      if (this.studentUid > 0) clearRecentTutors(this.studentUid)
+      this.recentTutors = [] as UTSJSONObject[]
+    },
+    /** 从最近浏览进入：先确认老师仍可查看，已下架/不存在则移除并提示 */
+    async openRecentTutor(r: UTSJSONObject) {
+      const idv = r['id']
+      if (idv == null) return
+      const id = idv as number
+      try {
+        await getTutor(id)
+        uni.navigateTo({ url: '/pages/tutor/detail?id=' + id })
+      } catch (e) {
+        if (this.studentUid > 0) {
+          this.recentTutors = removeRecentTutor(this.studentUid, id)
+        }
+        uni.showToast({ title: '老师暂不可查看', icon: 'none', duration: 4000 })
+      }
     },
     async initStudentHome() {
       const u = getUser()
@@ -533,6 +611,94 @@ export default {
 }
 .student-quick {
   padding: 20rpx 20rpx 0;
+}
+.recent-panel {
+  margin: 20rpx 20rpx 0;
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 18rpx 20rpx 14rpx;
+}
+.recent-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+.recent-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.recent-clear {
+  font-size: 22rpx;
+  color: #909399;
+  padding: 4rpx 8rpx;
+}
+.recent-scroll {
+  width: 100%;
+}
+.recent-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.recent-chip {
+  flex-shrink: 0;
+  background: #f5f7fa;
+  border-radius: 14rpx;
+  padding: 12rpx 18rpx;
+  margin-right: 14rpx;
+  display: flex;
+  flex-direction: column;
+}
+.recent-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #303133;
+}
+.recent-sub {
+  font-size: 20rpx;
+  color: #4f6ef7;
+  margin-top: 4rpx;
+}
+.history-wrap {
+  padding: 8rpx 20rpx 4rpx;
+  background: #ffffff;
+}
+.history-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.history-label {
+  font-size: 22rpx;
+  color: #909399;
+}
+.history-clear {
+  font-size: 22rpx;
+  color: #909399;
+  padding: 4rpx 8rpx;
+}
+.history-scroll {
+  width: 100%;
+  margin-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+.history-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.history-chip {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: #4f6ef7;
+  background: #eef2ff;
+  border-radius: 24rpx;
+  padding: 8rpx 18rpx;
+  margin-right: 12rpx;
 }
 .welcome {
   padding: 30rpx;

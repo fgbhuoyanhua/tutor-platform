@@ -109,6 +109,7 @@ import { addFavorite, removeFavorite, listFavorites } from '../../api/favorite'
 import { joinWaitlist, availableWaitlistSlots } from '../../api/waitlist'
 import { getToken, getUser } from '../../utils/storage'
 import { avatarSrc } from '../../utils/request'
+import { addRecentTutor } from '../../utils/tutorHistory'
 
 export default {
   data() {
@@ -256,6 +257,16 @@ export default {
       try {
         const t = await getTutor(this.tutorId)
         this.tutor = t
+        // 学生成功打开老师详情时记录“最近浏览”（重复浏览去重并移到最前）
+        const me = getUser()
+        if (me != null && me['role'] != null && (me['role'] as number) == 1 && me['userId'] != null) {
+          const meUid = me['userId'] as number
+          const nm = t['tutorName']
+          const subj = t['subjectName']
+          const pr = t['price']
+          const ct = t['city']
+          addRecentTutor(meUid, this.tutorId, nm == null ? '' : (nm as string), subj == null ? '' : (subj as string), pr == null ? 0 : (pr as number), ct == null ? '' : (ct as string))
+        }
         const uid = t['userId'] as number
         const evRes = await tutorEvaluations(uid, 1, 20)
         this.evaluations = evRes['records'] as UTSJSONObject[]
