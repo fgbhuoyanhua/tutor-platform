@@ -1,10 +1,10 @@
 ﻿<template>
   <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
     <view class="hero">
-      <view class="hero-circle hero-circle-1"></view>
-      <view class="hero-circle hero-circle-2"></view>
       <view class="brand-pill">
-        <text class="brand-pill-text">青蓝 | 家教平台</text>
+        <text class="brand-name">青蓝</text>
+        <view class="brand-divider"></view>
+        <text class="brand-pill-sub">家教平台</text>
       </view>
       <text class="brand-title">家教预约平台</text>
       <text class="brand-slogan">连接每一份求知，点亮每一次成长</text>
@@ -99,35 +99,33 @@ export default {
   flex-direction: column;
   align-items: center;
 }
-.hero-circle {
-  position: absolute;
-  border-radius: 50%;
-}
-.hero-circle-1 {
-  width: 380rpx;
-  height: 380rpx;
-  right: -130rpx;
-  top: -120rpx;
-  background: rgba(34, 211, 238, 0.16);
-}
-.hero-circle-2 {
-  width: 240rpx;
-  height: 240rpx;
-  left: -90rpx;
-  bottom: -80rpx;
-  background: rgba(59, 130, 246, 0.18);
-}
 .brand-pill {
   position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   padding-top: 10rpx;
   padding-bottom: 10rpx;
   padding-left: 26rpx;
   padding-right: 26rpx;
   border-radius: 999rpx;
-  background: rgba(34, 211, 238, 0.10);
-  border: 2rpx solid rgba(34, 211, 238, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  border: 2rpx solid rgba(255, 255, 255, 0.16);
 }
-.brand-pill-text {
+.brand-name {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  letter-spacing: 2rpx;
+}
+.brand-divider {
+  width: 2rpx;
+  height: 22rpx;
+  margin-left: 14rpx;
+  margin-right: 14rpx;
+  background: rgba(255, 255, 255, 0.25);
+}
+.brand-pill-sub {
   font-size: 24rpx;
   color: #22D3EE;
   letter-spacing: 2rpx;
