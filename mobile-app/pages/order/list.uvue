@@ -42,6 +42,7 @@
         <text class="subject">{{ o['subjectName'] }}</text>
         <view class="status-tags">
           <text v-if="rsPending(o)" class="status-pending-tag">调课待处理</text>
+          <text v-if="finishSourceTag(o) != ''" class="finish-source-tag">{{ finishSourceTag(o) }}</text>
           <text class="status">{{ statusText(o) }}</text>
         </view>
       </view>
@@ -312,6 +313,24 @@ export default {
         return '已取消 · ' + (label as string)
       }
       return '已取消'
+    },
+    finishSourceTag(o: UTSJSONObject): string {
+      const s = o['status'] as number
+      if (s != 3) {
+        return ''
+      }
+      const fs = o['finishSource']
+      if (fs == null) {
+        return ''
+      }
+      const src = fs as string
+      if (src == 'timeout') {
+        return '系统超时自动确认完成'
+      }
+      if (src == 'admin') {
+        return '管理员代确认完成'
+      }
+      return ''
     },
     rsNum(o: UTSJSONObject): number {
       const v = o['rescheduleStatus']
@@ -732,6 +751,14 @@ export default {
   color: #ffffff;
   background: #e6a23c;
   padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  margin-right: 10rpx;
+}
+.finish-source-tag {
+  font-size: 20rpx;
+  color: #4f6ef7;
+  background: #eef4ff;
+  padding: 4rpx 10rpx;
   border-radius: 8rpx;
   margin-right: 10rpx;
 }

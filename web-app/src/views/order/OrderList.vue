@@ -85,6 +85,9 @@
               {{ row.statusName || orderStatusLabel(row.status) }}
             </el-tag>
             <div v-if="row.rescheduleStatus === 0" class="rs-status-pending">调课待处理</div>
+            <div v-if="row.status === 3 && finishSourceTagText(row.finishSource)" class="finish-source-text">
+              {{ finishSourceTagText(row.finishSource) }}
+            </div>
             <div v-if="row.status === 4 && row.cancelReasonLabel" class="cancel-reason">
               {{ row.cancelReasonLabel }}
             </div>
@@ -276,6 +279,12 @@ const ACTIONS: Record<string, { title: string; text: string; fn: (id: number) =>
   rsAccept: { title: '同意调课', text: '同意后订单时间将改为学生申请的新时间，确认？', fn: rescheduleAccept },
   rsReject: { title: '拒绝调课', text: '拒绝后仍按原时间上课，确认拒绝？', fn: rescheduleReject },
 };
+
+function finishSourceTagText(source?: string | null): string {
+  if (source === 'timeout') return '系统超时自动确认完成';
+  if (source === 'admin') return '管理员代确认完成';
+  return '';
+}
 
 function tagType(status: number): 'success' | 'warning' | 'info' | 'danger' | 'primary' {
   if (status === 3) return 'success';
@@ -586,6 +595,7 @@ async function doAction(row: OrderVO, action: string) {
   border-radius: 10px;
 }
 .cancel-reason { margin-top: 4px; font-size: 12px; color: #f56c6c; }
+.finish-source-text { margin-top: 4px; font-size: 12px; color: #4f6ef7; }
 .cancel-note {
   margin-top: 2px;
   font-size: 11px;
