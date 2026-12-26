@@ -169,3 +169,14 @@ export function updateSubject(
 export function deleteSubject(id: number): Promise<void> {
   return del<void>(`/admin/subjects/${id}`);
 }
+
+/** 授课超时待确认列表：status=2 且开始授课已满 intervention-after（默认 7 天） */
+export function teachingPendingOrders(limit = 200): Promise<OrderVO[]> {
+  return get<OrderVO[]>('/admin/orders/teaching-pending', { limit });
+}
+
+/** 管理员代确认完成授课：CAS 2→3、finish_source=admin、计收入与信用并通知双方 */
+export function finishTeachingOrderByAdmin(id: number): Promise<void> {
+  return put<void>(`/admin/orders/${id}/teaching-finish`);
+}
+

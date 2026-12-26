@@ -208,6 +208,18 @@ export interface OrderVO {
   /** 超时提醒次数（0未提醒 1T1 2T2 3T3，管理员再催继续累加） */
   remindCount?: number;
   lastRemindTime?: string | null;
+  /** 老师实际开始授课时间 */
+  startTime?: string | null;
+  /** 确认完成/自动完成时间（历史已完成单可能为空） */
+  finishTime?: string | null;
+  /** 完成来源：student 学生确认 / timeout 系统超时自动确认 / admin 管理员代确认 */
+  finishSource?: string | null;
+  /** 完成来源中文标签（后端给出） */
+  finishSourceLabel?: string | null;
+  /** 授课超时提醒阶段计数：0未提醒 1已提醒学生 2已转管理员 3系统自动完成 */
+  finishRemindCount?: number;
+  /** 最近一次授课超时提醒时间 */
+  finishLastRemindTime?: string | null;
   /** 取消来源：student / timeout / admin */
   cancelReason?: string | null;
   /** 取消来源中文：学生取消 / 系统超时自动关闭 / 管理员代取消 */
