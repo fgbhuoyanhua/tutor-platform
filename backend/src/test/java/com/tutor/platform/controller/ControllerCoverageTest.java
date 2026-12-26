@@ -578,7 +578,7 @@ class ControllerCoverageTest {
     @Test
     @DisplayName("StudyReportController.submit：成功新增/成功更新/空内容/超长/订单不存在/非本人/非完成态")
     void studyReportSubmitBranches() {
-        StudyReportController c = new StudyReportController(studyReportMapper, appointmentMapper);
+        StudyReportController c = new StudyReportController(studyReportMapper, appointmentMapper, mock(StudyReportService.class));
         UserContext.set(2L, UserContext.ROLE_TUTOR);
         Map<String, String> body = new HashMap<>();
         body.put("orderId", "10");
@@ -629,7 +629,7 @@ class ControllerCoverageTest {
     @Test
     @DisplayName("StudyReportController.getReport：未完成订单（含状态 null）返回 400")
     void studyReportGetRejectsUnfinishedOrders() {
-        StudyReportController c = new StudyReportController(studyReportMapper, appointmentMapper);
+        StudyReportController c = new StudyReportController(studyReportMapper, appointmentMapper, mock(StudyReportService.class));
         UserContext.set(4L, UserContext.ROLE_STUDENT);
         AppointmentEntity pending = order(10L, 4L, 1);
         when(appointmentMapper.selectById(10L)).thenReturn(pending);

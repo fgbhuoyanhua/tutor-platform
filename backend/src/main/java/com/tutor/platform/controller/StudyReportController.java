@@ -3,12 +3,15 @@ package com.tutor.platform.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tutor.platform.common.ApiResponse;
 import com.tutor.platform.common.BizException;
+import com.tutor.platform.common.PageResult;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.StudyReportEntity;
 import com.tutor.platform.mapper.AppointmentMapper;
 import com.tutor.platform.mapper.StudyReportMapper;
 import com.tutor.platform.security.RequireRole;
+import com.tutor.platform.service.StudyReportService;
+import com.tutor.platform.vo.StudyReportSummaryVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 课后学习报告：老师提交，学生查看
+ * 课后学习报告：老师提交，学生查看（单订单报告 + 我的学习报告汇总）
  */
 @Tag(name = "学习报告")
 @RestController
@@ -29,6 +32,7 @@ public class StudyReportController {
 
     private final StudyReportMapper reportMapper;
     private final AppointmentMapper appointmentMapper;
+    private final StudyReportService studyReportService;
 
     @Operation(summary = "老师提交课后学习报告（仅已完成订单）")
     @PostMapping
@@ -80,6 +84,15 @@ public class StudyReportController {
             reportMapper.insert(report);
         }
         return ApiResponse.ok();
+    }
+
+    @Operation(summary = "我的学习报告汇总（仅学生本人，分页，按更新时间倒序）")
+    @GetMapping("/mine")
+    @RequireRole({UserContext.ROLE_STUDENT})
+    public ApiResponse<PageResult<StudyReportSummaryVO>> mine(
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "10") long size) {
+        return ApiResponse.ok(studyReportService.mine(UserContext.getUid(), page, size));
     }
 
     @Operation(summary = "查看订单的学习报告（订单学生本人/老师本人/管理员可看）")

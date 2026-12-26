@@ -1,0 +1,273 @@
+<template>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;" @scrolltolower="loadMore" lower-threshold="80">
+    <view class="header">
+      <text class="title">我的学习报告</text>
+      <text v-if="total > 0" class="summary">共 {{ total }} 份</text>
+    </view>
+    <text v-if="loading" class="empty">加载中...</text>
+    <text v-else-if="list.length == 0" class="empty">还没有学习报告，完成课程后老师会填写学习报告</text>
+    <view v-for="(r: UTSJSONObject, i: number) in list" :key="i" class="card">
+      <view class="report-head">
+        <view class="report-main">
+          <text class="tutor-name">{{ tutorName(r) }}</text>
+          <text class="subject-tag">{{ subjectName(r) }}</text>
+        </view>
+        <text class="time">{{ timeText(r) }}</text>
+      </view>
+      <view class="meta-row">
+        <text class="meta-text">授课时间：{{ lessonTime(r) }}</text>
+        <text class="meta-text">订单号：{{ orderNo(r) }}</text>
+      </view>
+      <text class="content">{{ displayContent(r) }}</text>
+      <text v-if="isLong(r)" class="toggle" @click="toggleExpand(r)">{{ isExpanded(r) ? '收起' : '展开全文' }}</text>
+    </view>
+    <text v-if="loadingMore" class="load-tip">加载中...</text>
+    <text v-if="!loading && !loadingMore && !hasMore && list.length > 0" class="load-tip">没有更多了</text>
+    <text class="bottom-spacer"> </text>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import { myReports } from '../../api/report'
+
+const COLLAPSE_LIMIT = 120
+
+export default {
+  data() {
+    return {
+      loading: true,
+      loadingMore: false,
+      list: [] as UTSJSONObject[],
+      page: 1,
+      size: 10,
+      total: 0,
+      hasMore: true,
+      expandedIds: [] as number[]
+    }
+  },
+  onShow() {
+    this.resetAndLoad()
+  },
+  methods: {
+    resetAndLoad() {
+      this.page = 1
+      this.hasMore = true
+      this.list = [] as UTSJSONObject[]
+      this.expandedIds = [] as number[]
+      this.load(false)
+    },
+    async load(append: boolean) {
+      if (append) {
+        if (this.loading || this.loadingMore || !this.hasMore) return
+        this.loadingMore = true
+      } else {
+        this.loading = true
+      }
+      try {
+        const res = await myReports(this.page, this.size)
+        const records = res['records'] != null ? (res['records'] as UTSJSONObject[]) : ([] as UTSJSONObject[])
+        const totalVal = res['total']
+        this.total = totalVal != null ? (totalVal as number) : 0
+        if (append) {
+          const merged: UTSJSONObject[] = this.list
+          for (let i = 0; i < records.length; i++) {
+            const item = records[i]
+            const itemId = item['id']
+            let exists = false
+            for (let j = 0; j < merged.length; j++) {
+              if (merged[j]['id'] == itemId) {
+                exists = true
+                break
+              }
+            }
+            if (!exists) merged.push(item)
+          }
+          this.list = merged
+        } else {
+          this.list = records
+        }
+        this.hasMore = records.length >= this.size && this.list.length < this.total
+        if (this.hasMore) this.page = this.page + 1
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.loading = false
+        this.loadingMore = false
+      }
+    },
+    loadMore() {
+      if (this.hasMore && !this.loading && !this.loadingMore) {
+        this.load(true)
+      }
+    },
+    tutorName(r: UTSJSONObject): string {
+      const v = r['tutorName']
+      if (v == null || ('' + v) == '') return '老师'
+      return '' + v
+    },
+    subjectName(r: UTSJSONObject): string {
+      const v = r['subjectName']
+      if (v == null || ('' + v) == '') return '未知科目'
+      return '' + v
+    },
+    orderNo(r: UTSJSONObject): string {
+      const v = r['orderNo']
+      if (v == null || ('' + v) == '') return '—'
+      return '' + v
+    },
+    lessonTime(r: UTSJSONObject): string {
+      const d = r['appointDate']
+      const s = r['timeSlot']
+      if (d == null && s == null) return '—'
+      const ds = d == null ? '' : ('' + d)
+      const ss = s == null ? '' : ('' + s)
+      return ds + ' ' + ss
+    },
+    fmtTime(raw: string): string {
+      const idx = raw.indexOf('T')
+      if (idx < 0) {
+        return raw.length > 16 ? raw.substring(0, 16) : raw
+      }
+      const datePart = raw.substring(0, idx)
+      const rest = raw.substring(idx + 1)
+      const timePart = rest.length > 5 ? rest.substring(0, 5) : rest
+      return datePart + ' ' + timePart
+    },
+    timeText(r: UTSJSONObject): string {
+      const u = r['updateTime']
+      if (u != null && ('' + u) != '') return '更新于 ' + this.fmtTime('' + u)
+      const c = r['createTime']
+      if (c != null && ('' + c) != '') return '创建于 ' + this.fmtTime('' + c)
+      return ''
+    },
+    contentText(r: UTSJSONObject): string {
+      const c = r['content']
+      if (c == null) return ''
+      return '' + c
+    },
+    isLong(r: UTSJSONObject): boolean {
+      return this.contentText(r).length > COLLAPSE_LIMIT
+    },
+    isExpanded(r: UTSJSONObject): boolean {
+      const idv = r['id']
+      if (idv == null) return false
+      return this.expandedIds.includes(idv as number)
+    },
+    toggleExpand(r: UTSJSONObject) {
+      const idv = r['id']
+      if (idv == null) return
+      const id = idv as number
+      if (this.expandedIds.includes(id)) {
+        const next: number[] = []
+        for (let i = 0; i < this.expandedIds.length; i++) {
+          if (this.expandedIds[i] != id) next.push(this.expandedIds[i])
+        }
+        this.expandedIds = next
+      } else {
+        this.expandedIds.push(id)
+      }
+    },
+    displayContent(r: UTSJSONObject): string {
+      const c = this.contentText(r)
+      if (c == '') return '（报告内容为空）'
+      if (this.isLong(r) && !this.isExpanded(r)) {
+        return c.substring(0, COLLAPSE_LIMIT) + '…'
+      }
+      return c
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  background: #f5f7fa;
+  padding-top: 20rpx; padding-right: 20rpx; padding-left: 20rpx; padding-bottom: 0;
+}
+.header {
+  margin-bottom: 20rpx;
+}
+.title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.summary {
+  font-size: 24rpx;
+  color: #909399;
+  margin-left: 16rpx;
+}
+.empty {
+  text-align: center;
+  color: #909399;
+  padding: 120rpx 0;
+  font-size: 26rpx;
+}
+.card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+.report-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.report-main {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.tutor-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+  margin-right: 12rpx;
+}
+.subject-tag {
+  font-size: 22rpx;
+  color: #4f6ef7;
+  background: #eef2ff;
+  padding-top: 4rpx; padding-bottom: 4rpx;
+  padding-left: 12rpx; padding-right: 12rpx;
+  border-radius: 8rpx;
+}
+.time {
+  font-size: 22rpx;
+  color: #909399;
+}
+.meta-row {
+  margin-top: 12rpx;
+}
+.meta-text {
+  font-size: 23rpx;
+  color: #6b7280;
+  line-height: 36rpx;
+}
+.content {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  color: #303133;
+  line-height: 42rpx;
+  white-space: pre-wrap;
+}
+.toggle {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #4f6ef7;
+}
+.load-tip {
+  text-align: center;
+  color: #909399;
+  padding: 20rpx 0;
+  font-size: 24rpx;
+}
+.bottom-spacer {
+  height: 60rpx;
+  font-size: 1px;
+  line-height: 60rpx;
+}
+</style>

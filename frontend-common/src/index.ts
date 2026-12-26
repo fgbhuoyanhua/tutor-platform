@@ -9,6 +9,7 @@ export * from './api/admin';
 export * from './api/subject';
 export * from './api/message';
 export * from './api/evaluation';
+export * from './api/report';
 export * from './api/favorite';
 export * from './api/waitlist';
 export * from './api/announcement';

@@ -112,6 +112,12 @@ const router = createRouter({
           meta: { title: '我的评价', roles: [1] },
         },
         {
+          path: 'student/reports',
+          name: 'studentReports',
+          component: () => import('@/views/student/MyReports.vue'),
+          meta: { title: '学习报告', roles: [1] },
+        },
+        {
           path: 'orders',
           name: 'orders',
           component: () => import('@/views/order/OrderList.vue'),

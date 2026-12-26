@@ -326,6 +326,23 @@ export interface StatsVO {
   }[];
 }
 
+/** 学生学习报告汇总（我的学习报告列表项） */
+export interface StudyReportSummaryVO {
+  id: number;
+  orderId: number | null;
+  orderNo: string | null;
+  tutorId: number | null;
+  tutorName: string;
+  subjectId: number | null;
+  subjectName: string;
+  appointDate: string | null;
+  timeSlot: string | null;
+  status: number | null;
+  content: string;
+  createTime: string | null;
+  updateTime: string | null;
+}
+
 /** 老师月度收入 */
 export interface IncomeVO {
   month: string;

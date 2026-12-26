@@ -65,6 +65,10 @@
         <text class="menu-text">我的评价</text>
         <text class="menu-arrow">›</text>
       </view>
+      <view v-if="role == 1" class="menu-item menu-item-gap" @click="goMyReports">
+        <text class="menu-text">学习报告</text>
+        <text class="menu-arrow">›</text>
+      </view>
       <view class="menu-item menu-item-gap" @click="goAnnouncements">
         <text class="menu-text">系统公告</text>
         <text class="menu-arrow">›</text>
@@ -201,6 +205,9 @@ export default {
     },
     goMyEvaluations() {
       uni.navigateTo({ url: '/pages/student/evaluations' })
+    },
+    goMyReports() {
+      uni.navigateTo({ url: '/pages/student/reports' })
     },
     goWaitlist() {
       uni.navigateTo({ url: '/pages/waitlist/list' })
