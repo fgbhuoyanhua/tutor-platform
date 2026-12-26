@@ -115,3 +115,12 @@ order:
     t2: 2h    # 二次提醒
     t3: 6h    # 进入管理员待介入队列 + 提醒学生
     t4: 24h   # 系统自动关闭，释放时段
+  # 授课中(status=2)超时未确认兜底：与上方待确认 T1-T4 完全独立，不复用 remind_count
+  # 时间均从 start_time 起算（缺失回退 create_time）；联调可用 --order.teach-timeout.remind-after=15s 等命令行覆盖为秒级
+  teach-timeout:
+    enabled: true
+    scan-interval-ms: 300000  # 5 分钟
+    batch-size: 200
+    remind-after: 3d          # T1：开始授课满 3 天提醒学生
+    intervention-after: 7d    # T2：满 7 天通知学生已转管理员，并进入管理端「授课超时待确认」
+    auto-finish-after: 14d    # T3：满 14 天系统自动确认完成（2→3，finish_source=timeout）

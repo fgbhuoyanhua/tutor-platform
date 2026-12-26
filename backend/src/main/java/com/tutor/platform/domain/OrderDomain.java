@@ -24,6 +24,11 @@ public final class OrderDomain {
     public static final String CANCEL_TIMEOUT = "timeout";
     public static final String CANCEL_ADMIN = "admin";
 
+    /** 完成来源：学生确认 / 系统超时自动确认 / 管理员代确认 */
+    public static final String FINISH_SOURCE_STUDENT = "student";
+    public static final String FINISH_SOURCE_TIMEOUT = "timeout";
+    public static final String FINISH_SOURCE_ADMIN = "admin";
+
     /** 订单双方角色：学生 / 老师 */
     public static final int OP_STUDENT = 1;
     public static final int OP_TUTOR = 2;
@@ -91,6 +96,19 @@ public final class OrderDomain {
             case CANCEL_TIMEOUT -> "系统超时自动关闭";
             case CANCEL_ADMIN -> "管理员代取消";
             default -> "其他原因";
+        };
+    }
+
+    /** 完成来源中文（学生确认 / 系统超时自动确认 / 管理员代确认）；null 或未知返回 null，不报错 */
+    public static String finishSourceText(String source) {
+        if (source == null) {
+            return null;
+        }
+        return switch (source) {
+            case FINISH_SOURCE_STUDENT -> "学生确认";
+            case FINISH_SOURCE_TIMEOUT -> "系统超时自动确认";
+            case FINISH_SOURCE_ADMIN -> "管理员代确认";
+            default -> null;
         };
     }
 }

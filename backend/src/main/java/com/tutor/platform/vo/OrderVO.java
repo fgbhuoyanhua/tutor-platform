@@ -57,6 +57,24 @@ public class OrderVO {
     /** 最近一次提醒时间 */
     private LocalDateTime lastRemindTime;
 
+    /** 老师实际开始授课时间（start_time） */
+    private LocalDateTime startTime;
+
+    /** 确认完成/自动完成时间（finish_time，历史已完成单可能为 null） */
+    private LocalDateTime finishTime;
+
+    /** 完成来源：student / timeout / admin */
+    private String finishSource;
+
+    /** 完成来源中文（学生确认 / 系统超时自动确认 / 管理员代确认），null 或未知为 null */
+    private String finishSourceLabel;
+
+    /** 授课超时确认提醒阶段计数：0未提醒 1已提醒学生 2已转管理员 3系统自动完成 */
+    private Integer finishRemindCount;
+
+    /** 最近一次授课超时提醒时间 */
+    private LocalDateTime finishLastRemindTime;
+
     /** 取消来源：student / timeout / admin（仅 status=4 有值） */
     private String cancelReason;
 

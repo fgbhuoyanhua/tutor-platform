@@ -54,4 +54,19 @@ public class AppointmentEntity {
 
     /** 取消说明（管理员代取消的理由 / 系统固定文案） */
     private String cancelNote;
+
+    /** 老师实际开始授课时间（1→2 写入；历史 status=2 迁移用 create_time 兜底回填） */
+    private LocalDateTime startTime;
+
+    /** 确认完成/自动完成/代确认完成时间 */
+    private LocalDateTime finishTime;
+
+    /** 完成来源：student 学生确认 / timeout 系统超时自动确认 / admin 管理员代确认 */
+    private String finishSource;
+
+    /** 授课超时提醒阶段计数：0未提醒 1已提醒学生 2已转管理员 3系统自动完成（独立于 remindCount） */
+    private Integer finishRemindCount;
+
+    /** 最近一次授课超时提醒时间 */
+    private LocalDateTime finishLastRemindTime;
 }

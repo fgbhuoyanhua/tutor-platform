@@ -40,6 +40,7 @@ import static org.mockito.Mockito.mock;
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
                 "order.timeout.enabled=false",
+                "order.teach-timeout.enabled=false",
                 "order.timeout.batch-size=1",
                 "spring.task.scheduling.enabled=false"
         })

@@ -17,15 +17,51 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
 
     /**
      * 状态条件更新：仅当订单处于 fromStatus 时才更新为 toStatus，防止并发重复接单。
+     * <p>在<strong>同一条 SQL 内原子写入</strong>开始/完成时间，不会出现 status 已变但时间缺失：
+     * 1→2 首次写入 start_time；2→3（学生确认完成）写入 finish_time 与 finish_source='student'，
+     * 不动 finish_remind_count。
      * @return 影响行数，0 表示状态已变化或无权操作
      */
-    @Update("UPDATE appointment SET status = #{toStatus} " +
+    @Update("UPDATE appointment SET status = #{toStatus}, " +
+            "start_time = CASE WHEN #{toStatus} = 2 AND start_time IS NULL THEN NOW() ELSE start_time END, " +
+            "finish_time = CASE WHEN #{toStatus} = 3 AND finish_time IS NULL THEN NOW() ELSE finish_time END, " +
+            "finish_source = CASE WHEN #{toStatus} = 3 THEN 'student' ELSE finish_source END " +
             "WHERE id = #{id} AND status = #{fromStatus} " +
             "AND (tutor_id = #{operatorId} OR student_id = #{operatorId})")
     int updateStatusIf(@Param("id") Long id,
                        @Param("fromStatus") Integer fromStatus,
                        @Param("toStatus") Integer toStatus,
                        @Param("operatorId") Long operatorId);
+
+    // ==================== 授课中(status=2)超时兜底 ====================
+
+    /**
+     * 查询授课中超时候选订单：按 COALESCE(start_time, create_time) 起点 ≤ deadline 过滤，
+     * 按起点升序、id 升序稳定排序并限制批量大小。
+     */
+    @Select("SELECT * FROM appointment WHERE status = 2 " +
+            "AND COALESCE(start_time, create_time) <= #{deadline} " +
+            "ORDER BY COALESCE(start_time, create_time) ASC, id ASC LIMIT #{limit}")
+    List<AppointmentEntity> selectTeachingTimeoutBefore(@Param("deadline") LocalDateTime deadline,
+                                                         @Param("limit") int limit);
+
+    /**
+     * 授课中超时提醒计数条件推进（独立于待确认 remind_count），同时写 finish_last_remind_time。
+     * 只有 finish_remind_count 小于目标阶段（含 NULL 兼容）且仍是 status=2 时才更新成功。
+     */
+    @Update("UPDATE appointment SET finish_remind_count = #{stage}, finish_last_remind_time = #{now} " +
+            "WHERE id = #{id} AND status = 2 AND (finish_remind_count IS NULL OR finish_remind_count < #{stage})")
+    int markFinishRemindIfLower(@Param("id") Long id, @Param("stage") int stage, @Param("now") LocalDateTime now);
+
+    /** T3 系统自动确认完成 CAS：仅 status=2 生效，写 finish_time、finish_source='timeout'、finish_remind_count=3 */
+    @Update("UPDATE appointment SET status = 3, finish_time = #{now}, finish_source = 'timeout', finish_remind_count = 3 " +
+            "WHERE id = #{id} AND status = 2")
+    int finishTeachingIfTimeout(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /** 管理员代确认完成 CAS：仅 status=2 生效，写 finish_time、finish_source='admin'（保留原提醒计数） */
+    @Update("UPDATE appointment SET status = 3, finish_time = #{now}, finish_source = 'admin' " +
+            "WHERE id = #{id} AND status = 2")
+    int finishTeachingIfAdmin(@Param("id") Long id, @Param("now") LocalDateTime now);
 
     /**
      * 查询老师当前进行中的订单数：0待确认 / 1已预约 / 2授课中。
