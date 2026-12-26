@@ -1,12 +1,7 @@
 import { get, post, put } from './request';
 import type { AdminContactVO, LoginVO, RegisterDTO } from '../models';
 
-/** 发送短信验证码（Redis 可用时有效） */
-export function sendCode(phone: string): Promise<void> {
-  return get<void>('/auth/code', { phone });
-}
-
-/** 注册（手机号+验证码） */
+/** 注册（账号密码 + 密保 + 按身份填写的资料，无需手机号/验证码） */
 export function register(data: RegisterDTO): Promise<void> {
   return post<void>('/auth/register', data);
 }

@@ -8,7 +8,10 @@ import com.tutor.platform.dto.ForgotQuestionDTO;
 import com.tutor.platform.dto.ForgotResetDTO;
 import com.tutor.platform.dto.LoginDTO;
 import com.tutor.platform.dto.RegisterDTO;
+import com.tutor.platform.entity.TutorEntity;
 import com.tutor.platform.entity.UserEntity;
+import com.tutor.platform.mapper.SubjectMapper;
+import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.security.JwtUtil;
 import com.tutor.platform.service.AuthService;
@@ -19,14 +22,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 认证服务实现：验证码（Redis）→ 注册（BCrypt）→ 登录（JWT + 角色）
- * app.sms-mock=true 时（开发/演示环境），验证码固定为 123456 且不依赖 Redis。
+ * 认证服务实现：账号密码注册（无手机号/短信验证码）→ 按角色写入资料 → 登录（JWT + 角色）
+ * 老师注册时同步创建待审核的家教资料；找回密码走密保校验。
  */
 @Slf4j
 @Service
@@ -36,10 +42,14 @@ public class AuthServiceImpl implements AuthService {
     private static final BCryptPasswordEncoder ENCODER = new BCryptPasswordEncoder();
     private static final String CODE_KEY = "sms:code:";
     private static final long CODE_EXPIRE_MINUTES = 5;
-    /** 演示模式固定验证码 */
-    private static final String MOCK_CODE = "123456";
+    /** 老师注册可选的当前年级（与资格认证页保持一致） */
+    private static final Set<String> GRADE_LEVELS = Set.of("大一", "大二", "大三", "大四", "研一", "研二", "研三");
+    /** 老师注册可选的可教学段 */
+    private static final Set<String> TEACH_GRADES = Set.of("小学", "初中", "高中", "全学段");
 
     private final UserMapper userMapper;
+    private final TutorMapper tutorMapper;
+    private final SubjectMapper subjectMapper;
     private final StringRedisTemplate redisTemplate;
     private final JwtUtil jwtUtil;
     private final FailLimiter failLimiter;
@@ -52,12 +62,6 @@ public class AuthServiceImpl implements AuthService {
 
     @Value("${app.login.lock-minutes:15}")
     private long lockMinutes;
-
-    @Value("${app.sms.max-fail:5}")
-    private int smsMaxFail;
-
-    @Value("${app.sms.lock-minutes:15}")
-    private long smsLockMinutes;
 
     @Override
     public void sendCode(String phone) {
@@ -75,18 +79,26 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void register(RegisterDTO dto) {
-        // 输入验证：手机号格式
-        if (dto.getPhone() == null || !dto.getPhone().matches("^1[3-9]\\d{9}$")) {
-            throw new BizException(400, "手机号格式不正确");
+        // 输入验证：用户名
+        String username = dto.getUsername() == null ? "" : dto.getUsername().trim();
+        if (username.length() < 3 || username.length() > 20) {
+            throw new BizException(400, "用户名长度必须为3-20位");
         }
         // 输入验证：密码强度
         if (dto.getPassword() == null || dto.getPassword().length() < 6 || dto.getPassword().length() > 20) {
             throw new BizException(400, "密码长度必须为6-20位");
         }
-        // 输入验证：用户名长度
-        if (dto.getRealName() == null || dto.getRealName().length() < 2 || dto.getRealName().length() > 20) {
+        // 输入验证：姓名
+        String realName = dto.getRealName() == null ? "" : dto.getRealName().trim();
+        if (realName.length() < 2 || realName.length() > 20) {
             throw new BizException(400, "姓名长度必须为2-20位");
+        }
+        // 输入验证：所在城市
+        String region = dto.getRegion() == null ? "" : dto.getRegion().trim();
+        if (region.length() < 2 || region.length() > 64) {
+            throw new BizException(400, "所在城市长度必须为2-64位");
         }
         // 输入验证：密保问题与答案（去掉首尾空格后判断长度，答案后面 BCrypt 加密存储）
         String question = dto.getSecurityQuestion() == null ? "" : dto.getSecurityQuestion().trim();
@@ -101,67 +113,111 @@ public class AuthServiceImpl implements AuthService {
         if (dto.getRole() == null || (dto.getRole() != 1 && dto.getRole() != 2)) {
             throw new BizException(400, "注册角色仅支持学生(1)或老师(2)");
         }
-        String failKey = "sms:fail:" + dto.getPhone();
-        // 验证码错误次数限制：连续错误达到上限后需重新获取验证码
-        if (failLimiter.isLocked(failKey, smsMaxFail)) {
-            throw new BizException(429, "验证码错误次数过多，请重新获取验证码");
-        }
-        if (smsMock) {
-            if (!MOCK_CODE.equals(dto.getCode())) {
-                failLimiter.recordFail(failKey, smsMaxFail, smsLockMinutes);
-                throw new BizException(400, "演示模式验证码固定为 " + MOCK_CODE);
+
+        // 按身份校验注册资料
+        String gradeStage = null;
+        String learningSubject = null;
+        String learningGoal = null;
+        String school = null;
+        String major = null;
+        String gradeLevel = null;
+        String teachGrade = null;
+        Long subjectId = null;
+        BigDecimal price = null;
+        String introduce = null;
+        if (dto.getRole() == 1) {
+            gradeStage = dto.getGradeStage() == null ? "" : dto.getGradeStage().trim();
+            if (gradeStage.isEmpty() || gradeStage.length() > 20) {
+                throw new BizException(400, "请选择当前年级");
+            }
+            learningSubject = dto.getLearningSubject() == null ? "" : dto.getLearningSubject().trim();
+            if (learningSubject.isEmpty() || learningSubject.length() > 50) {
+                throw new BizException(400, "请选择辅导科目");
+            }
+            learningGoal = dto.getLearningGoal() == null ? "" : dto.getLearningGoal().trim();
+            if (learningGoal.length() > 200) {
+                throw new BizException(400, "学习需求不能超过200字");
             }
         } else {
-            String cached = redisTemplate.opsForValue().get(CODE_KEY + dto.getPhone());
-            if (cached == null || !cached.equals(dto.getCode())) {
-                failLimiter.recordFail(failKey, smsMaxFail, smsLockMinutes);
-                throw new BizException("验证码错误或已过期");
+            school = dto.getSchool() == null ? "" : dto.getSchool().trim();
+            if (school.length() < 2 || school.length() > 100) {
+                throw new BizException(400, "院校名称长度必须为2-100位");
+            }
+            major = dto.getMajor() == null ? "" : dto.getMajor().trim();
+            if (major.length() < 2 || major.length() > 100) {
+                throw new BizException(400, "专业名称长度必须为2-100位");
+            }
+            gradeLevel = dto.getGradeLevel() == null ? "" : dto.getGradeLevel().trim();
+            if (!GRADE_LEVELS.contains(gradeLevel)) {
+                throw new BizException(400, "请选择当前年级");
+            }
+            teachGrade = dto.getTeachGrade() == null ? "" : dto.getTeachGrade().trim();
+            if (!TEACH_GRADES.contains(teachGrade)) {
+                throw new BizException(400, "请选择可教学段");
+            }
+            subjectId = dto.getSubjectId();
+            if (subjectId == null || subjectMapper.selectById(subjectId) == null) {
+                throw new BizException(400, "请选择有效的可教学科");
+            }
+            price = dto.getPrice();
+            if (price == null || price.compareTo(BigDecimal.ONE) < 0 || price.compareTo(new BigDecimal("2000")) > 0) {
+                throw new BizException(400, "期望时薪需在1-2000元之间");
+            }
+            introduce = dto.getIntroduce() == null ? "" : dto.getIntroduce().trim();
+            if (introduce.length() < 10 || introduce.length() > 300) {
+                throw new BizException(400, "教学经验/个人简介长度必须为10-300位");
             }
         }
-        Long exists = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>()
-                .eq(UserEntity::getPhone, dto.getPhone()));
-        if (exists != null && exists > 0) {
-            throw new BizException("该手机号已注册");
-        }
+
         Long nameExists = userMapper.selectCount(new LambdaQueryWrapper<UserEntity>()
-                .eq(UserEntity::getUsername, dto.getUsername()));
+                .eq(UserEntity::getUsername, username));
         if (nameExists != null && nameExists > 0) {
             throw new BizException("用户名已存在");
         }
+        LocalDateTime now = LocalDateTime.now();
         UserEntity user = new UserEntity();
-        user.setUsername(dto.getUsername());
-        user.setPhone(dto.getPhone());
+        user.setUsername(username);
         user.setPassword(ENCODER.encode(dto.getPassword()));
         user.setSecurityQuestion(question);
         user.setSecurityAnswer(SecurityAnswerUtil.encode(rawAnswer));
         user.setRole(dto.getRole());
-        user.setRealName(dto.getRealName());
-        if (dto.getRegion() != null && !dto.getRegion().trim().isEmpty()) {
-            user.setRegion(dto.getRegion().trim().substring(0, Math.min(dto.getRegion().trim().length(), 64)));
-        }
+        user.setRealName(realName);
+        user.setRegion(region);
+        user.setGradeStage(gradeStage);
+        user.setLearningSubject(learningSubject);
+        user.setLearningGoal(learningGoal == null || learningGoal.isEmpty() ? null : learningGoal);
         user.setStatus(1);
-        user.setCreateTime(LocalDateTime.now());
+        user.setCreateTime(now);
         try {
             userMapper.insert(user);
         } catch (org.springframework.dao.DuplicateKeyException ex) {
-            // 并发注册兜底：唯一索引冲突时给出精确提示（uk_phone / uk_username）
+            // 并发注册兜底：唯一索引冲突时给出精确提示（uk_username）
             String msg = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase();
-            if (msg.contains("uk_phone")) {
-                throw new BizException(400, "该手机号已注册");
-            }
             if (msg.contains("uk_username")) {
                 throw new BizException(400, "用户名已存在");
             }
             throw new BizException(400, "注册信息冲突，请重试");
         }
-        // 注册成功清除验证码失败记录
-        failLimiter.clear(failKey);
-        if (!smsMock) {
-            try {
-                redisTemplate.delete(CODE_KEY + dto.getPhone());
-            } catch (Exception ignored) {
-                // mock 模式或 Redis 抖动时忽略清理失败
-            }
+
+        // 老师注册时直接生成待审核的家教资料，登录后在「我的家教信息」可继续修改并做资格认证
+        if (dto.getRole() == 2) {
+            TutorEntity tutor = new TutorEntity();
+            tutor.setUserId(user.getId());
+            tutor.setSubjectId(subjectId);
+            tutor.setGrade(teachGrade);
+            tutor.setPrice(price);
+            tutor.setIntroduce(introduce);
+            tutor.setRating(new BigDecimal("5.00"));
+            tutor.setStatus(0);
+            tutor.setSchool(school);
+            tutor.setMajor(major);
+            tutor.setGradeLevel(gradeLevel);
+            tutor.setCertStatus(0);
+            tutor.setCreditScore(100);
+            tutor.setViolationCount(0);
+            tutor.setCity(region);
+            tutor.setCreateTime(now);
+            tutorMapper.insert(tutor);
         }
     }
 

@@ -36,6 +36,15 @@ public class UserEntity {
     /** 所在地区/城市 */
     private String region;
 
+    /** 学生资料：当前年级 */
+    private String gradeStage;
+
+    /** 学生资料：辅导科目 */
+    private String learningSubject;
+
+    /** 学生资料：学习需求/目标 */
+    private String learningGoal;
+
     /** 密保问题（忘记密码时展示） */
     private String securityQuestion;
 

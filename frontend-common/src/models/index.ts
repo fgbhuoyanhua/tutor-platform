@@ -28,19 +28,38 @@ export interface LoginVO {
   region?: string | null;
 }
 
-/** 注册参数 */
+/** 注册参数（账号密码 + 密保 + 角色资料，无手机号/验证码） */
 export interface RegisterDTO {
   username: string;
   password: string;
-  phone: string;
-  code: string;
   realName: string;
-  region?: string;
+  /** 所在城市（必填） */
+  region: string;
   role: number;
   /** 密保问题（忘记密码时用于找回） */
   securityQuestion: string;
   /** 密保答案（服务端加密存储） */
   securityAnswer: string;
+  /** 学生资料：当前年级 */
+  gradeStage?: string;
+  /** 学生资料：辅导科目 */
+  learningSubject?: string;
+  /** 学生资料：学习需求/目标（选填） */
+  learningGoal?: string;
+  /** 老师资料：就读/毕业院校 */
+  school?: string;
+  /** 老师资料：专业 */
+  major?: string;
+  /** 老师资料：当前年级（大一~研三） */
+  gradeLevel?: string;
+  /** 老师资料：可教学段 */
+  teachGrade?: string;
+  /** 老师资料：可教学科 subject.id */
+  subjectId?: number;
+  /** 老师资料：期望时薪（元/小时） */
+  price?: number;
+  /** 老师资料：教学经验/个人简介 */
+  introduce?: string;
 }
 
 /** 家教信息（展示用） */
@@ -325,7 +344,7 @@ export interface UserEntity {
   id: number;
   username: string;
   realName: string;
-  phone: string;
+  phone?: string | null;
   role: number;
   status: number;
   createTime: string;
@@ -344,6 +363,12 @@ export interface UserEntity {
   tutorStatus?: number | null;
   /** 密保问题（未设置时为空；密保答案不返回） */
   securityQuestion?: string | null;
+  /** 学生注册资料：当前年级 */
+  gradeStage?: string | null;
+  /** 学生注册资料：辅导科目 */
+  learningSubject?: string | null;
+  /** 学生注册资料：学习需求/目标 */
+  learningGoal?: string | null;
 }
 
 /** 课时账单逐笔明细（订单快照） */

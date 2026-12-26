@@ -34,7 +34,7 @@ public class AuthController {
         return ApiResponse.ok();
     }
 
-    @Operation(summary = "注册（手机号+验证码，可指定学生/老师角色）")
+    @Operation(summary = "注册（账号密码+密保+角色资料，无手机号）")
     @PostMapping("/register")
     public ApiResponse<Void> register(@Valid @RequestBody RegisterDTO dto) {
         authService.register(dto);

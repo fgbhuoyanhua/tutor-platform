@@ -7,26 +7,8 @@ export function login(username: string, password: string): Promise<UTSJSONObject
   return post('/auth/login', body)
 }
 
-export function register(
-  username: string,
-  password: string,
-  role: number,
-  realName: string,
-  phone: string,
-  region: string,
-  securityQuestion: string,
-  securityAnswer: string
-): Promise<UTSJSONObject> {
-  const body = new Map<string, any>()
-  body.set('username', username)
-  body.set('password', password)
-  body.set('role', role)
-  body.set('realName', realName)
-  body.set('phone', phone)
-  body.set('region', region)
-  body.set('securityQuestion', securityQuestion)
-  body.set('securityAnswer', securityAnswer)
-  body.set('code', '123456')
+/** 注册：账号密码 + 密保 + 按身份填写的资料（无手机号/验证码） */
+export function register(body: Map<string, any>): Promise<UTSJSONObject> {
   return post('/auth/register', body)
 }
 

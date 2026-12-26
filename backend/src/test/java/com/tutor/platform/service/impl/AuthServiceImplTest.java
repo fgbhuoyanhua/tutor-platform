@@ -7,7 +7,11 @@ import com.tutor.platform.dto.ForgotQuestionDTO;
 import com.tutor.platform.dto.ForgotResetDTO;
 import com.tutor.platform.dto.LoginDTO;
 import com.tutor.platform.dto.RegisterDTO;
+import com.tutor.platform.entity.SubjectEntity;
+import com.tutor.platform.entity.TutorEntity;
 import com.tutor.platform.entity.UserEntity;
+import com.tutor.platform.mapper.SubjectMapper;
+import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.security.JwtUtil;
 import com.tutor.platform.vo.LoginVO;
@@ -21,6 +25,7 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.math.BigDecimal;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,6 +52,8 @@ import static org.mockito.Mockito.when;
 class AuthServiceImplTest {
 
     private UserMapper userMapper;
+    private TutorMapper tutorMapper;
+    private SubjectMapper subjectMapper;
     private StringRedisTemplate redisTemplate;
     private ValueOperations<String, String> ops;
     private JwtUtil jwtUtil;
@@ -58,6 +65,8 @@ class AuthServiceImplTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         userMapper = mock(UserMapper.class);
+        tutorMapper = mock(TutorMapper.class);
+        subjectMapper = mock(SubjectMapper.class);
         redisTemplate = mock(StringRedisTemplate.class);
         ops = mock(ValueOperations.class);
         jwtUtil = mock(JwtUtil.class);
@@ -65,26 +74,45 @@ class AuthServiceImplTest {
         when(redisTemplate.opsForValue()).thenReturn(ops);
         when(failLimiter.isLocked(anyString(), anyInt())).thenReturn(false);
         when(failLimiter.recordFail(anyString(), anyInt(), anyLong())).thenReturn(1);
+        when(subjectMapper.selectById(anyLong())).thenReturn(new SubjectEntity());
 
-        service = new AuthServiceImpl(userMapper, redisTemplate, jwtUtil, failLimiter);
+        service = new AuthServiceImpl(userMapper, tutorMapper, subjectMapper, redisTemplate, jwtUtil, failLimiter);
         ReflectionTestUtils.setField(service, "smsMock", true);
         ReflectionTestUtils.setField(service, "maxFail", 5);
         ReflectionTestUtils.setField(service, "lockMinutes", 15L);
-        ReflectionTestUtils.setField(service, "smsMaxFail", 5);
-        ReflectionTestUtils.setField(service, "smsLockMinutes", 15L);
     }
 
     private RegisterDTO registerDto() {
         RegisterDTO d = new RegisterDTO();
         d.setUsername("newstudent");
-        d.setPhone("13900001111");
-        d.setCode("123456");
         d.setPassword("abc123");
         d.setSecurityQuestion("我的小学校名是什么？");
         d.setSecurityAnswer("实验小学");
         d.setRealName("测试学生");
         d.setRegion("江苏苏州");
         d.setRole(1);
+        d.setGradeStage("高一");
+        d.setLearningSubject("数学");
+        d.setLearningGoal("函数部分比较薄弱，想同步提高");
+        return d;
+    }
+
+    private RegisterDTO teacherDto() {
+        RegisterDTO d = new RegisterDTO();
+        d.setUsername("newteacher");
+        d.setPassword("abc123");
+        d.setSecurityQuestion("我的小学校名是什么？");
+        d.setSecurityAnswer("实验小学");
+        d.setRealName("测试老师");
+        d.setRegion("江苏苏州");
+        d.setRole(2);
+        d.setSchool("苏州大学");
+        d.setMajor("计算机科学与技术");
+        d.setGradeLevel("大三");
+        d.setTeachGrade("高中");
+        d.setSubjectId(2L);
+        d.setPrice(new BigDecimal("120"));
+        d.setIntroduce("有两年高中数学家教经验，擅长函数与几何专题。");
         return d;
     }
 
@@ -109,16 +137,6 @@ class AuthServiceImplTest {
     // ==================== 注册 ====================
 
     @Test
-    @DisplayName("注册：手机号格式错误 → 400")
-    void registerRejectsBadPhone() {
-        RegisterDTO d = registerDto();
-        d.setPhone("12345");
-        BizException e = assertThrows(BizException.class, () -> service.register(d));
-        assertEquals(400, e.getCode());
-        assertEquals("手机号格式不正确", e.getMessage());
-    }
-
-    @Test
     @DisplayName("注册：密码长度不在 6-20 位 → 400")
     void registerRejectsBadPassword() {
         RegisterDTO d = registerDto();
@@ -139,6 +157,16 @@ class AuthServiceImplTest {
     }
 
     @Test
+    @DisplayName("注册：所在城市为空 → 400")
+    void registerRejectsBadRegion() {
+        RegisterDTO d = registerDto();
+        d.setRegion(" ");
+        BizException e = assertThrows(BizException.class, () -> service.register(d));
+        assertEquals(400, e.getCode());
+        assertEquals("所在城市长度必须为2-64位", e.getMessage());
+    }
+
+    @Test
     @DisplayName("注册：越权注册管理员 → 400")
     void registerRejectsAdminRole() {
         RegisterDTO d = registerDto();
@@ -149,50 +177,82 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("注册：验证码错误次数已锁 → 429")
-    void registerRejectsLockedSmsCode() {
-        when(failLimiter.isLocked("sms:fail:13900001111", 5)).thenReturn(true);
-        BizException e = assertThrows(BizException.class, () -> service.register(registerDto()));
-        assertEquals(429, e.getCode());
-        assertEquals("验证码错误次数过多，请重新获取验证码", e.getMessage());
-    }
+    @DisplayName("注册：学生缺少年级/科目或学习需求超长 → 400")
+    void registerRejectsStudentProfile() {
+        RegisterDTO d1 = registerDto();
+        d1.setGradeStage("");
+        BizException e1 = assertThrows(BizException.class, () -> service.register(d1));
+        assertEquals("请选择当前年级", e1.getMessage());
 
-    @Test
-    @DisplayName("注册：mock 模式验证码错误 → 400 并记录失败次数")
-    void registerRejectsWrongMockCode() {
-        RegisterDTO d = registerDto();
-        d.setCode("000000");
-        BizException e = assertThrows(BizException.class, () -> service.register(d));
-        assertEquals(400, e.getCode());
-        assertTrue(e.getMessage().contains("123456"));
-        verify(failLimiter).recordFail("sms:fail:13900001111", 5, 15L);
+        RegisterDTO d2 = registerDto();
+        d2.setLearningSubject(" ");
+        BizException e2 = assertThrows(BizException.class, () -> service.register(d2));
+        assertEquals("请选择辅导科目", e2.getMessage());
+
+        RegisterDTO d3 = registerDto();
+        d3.setLearningGoal("需".repeat(201));
+        BizException e3 = assertThrows(BizException.class, () -> service.register(d3));
+        assertEquals("学习需求不能超过200字", e3.getMessage());
         verify(userMapper, never()).insert(any(UserEntity.class));
     }
 
     @Test
-    @DisplayName("注册：手机号已存在 → 400")
-    void registerRejectsExistingPhone() {
-        when(userMapper.selectCount(any())).thenReturn(1L);
-        BizException e = assertThrows(BizException.class, () -> service.register(registerDto()));
-        assertEquals("该手机号已注册", e.getMessage());
+    @DisplayName("注册：老师缺少院校/专业/年级/学段/时薪/简介 → 400")
+    void registerRejectsTeacherProfile() {
+        RegisterDTO d1 = teacherDto();
+        d1.setSchool("苏");
+        BizException e1 = assertThrows(BizException.class, () -> service.register(d1));
+        assertEquals("院校名称长度必须为2-100位", e1.getMessage());
+
+        RegisterDTO d2 = teacherDto();
+        d2.setMajor(" ");
+        BizException e2 = assertThrows(BizException.class, () -> service.register(d2));
+        assertEquals("专业名称长度必须为2-100位", e2.getMessage());
+
+        RegisterDTO d3 = teacherDto();
+        d3.setGradeLevel("大五");
+        BizException e3 = assertThrows(BizException.class, () -> service.register(d3));
+        assertEquals("请选择当前年级", e3.getMessage());
+
+        RegisterDTO d4 = teacherDto();
+        d4.setTeachGrade("幼儿园");
+        BizException e4 = assertThrows(BizException.class, () -> service.register(d4));
+        assertEquals("请选择可教学段", e4.getMessage());
+
+        RegisterDTO d5 = teacherDto();
+        d5.setSubjectId(999L);
+        when(subjectMapper.selectById(999L)).thenReturn(null);
+        BizException e5 = assertThrows(BizException.class, () -> service.register(d5));
+        assertEquals("请选择有效的可教学科", e5.getMessage());
+
+        RegisterDTO d6 = teacherDto();
+        d6.setPrice(new BigDecimal("0.5"));
+        BizException e6 = assertThrows(BizException.class, () -> service.register(d6));
+        assertEquals("期望时薪需在1-2000元之间", e6.getMessage());
+
+        RegisterDTO d7 = teacherDto();
+        d7.setIntroduce("太短");
+        BizException e7 = assertThrows(BizException.class, () -> service.register(d7));
+        assertEquals("教学经验/个人简介长度必须为10-300位", e7.getMessage());
         verify(userMapper, never()).insert(any(UserEntity.class));
+        verify(tutorMapper, never()).insert(any(TutorEntity.class));
     }
 
     @Test
     @DisplayName("注册：用户名已存在 → 400")
     void registerRejectsExistingUsername() {
-        when(userMapper.selectCount(any())).thenReturn(0L, 1L);
+        when(userMapper.selectCount(any())).thenReturn(1L);
         BizException e = assertThrows(BizException.class, () -> service.register(registerDto()));
         assertEquals("用户名已存在", e.getMessage());
         verify(userMapper, never()).insert(any(UserEntity.class));
     }
 
     @Test
-    @DisplayName("注册：成功写入 BCrypt 密码、角色、状态，超长地区截断到 64 位并清失败记录")
-    void registerSuccess() {
+    @DisplayName("注册：学生成功写入 BCrypt 密码、密保与学生资料，无手机号且不创建家教记录")
+    void registerStudentSuccess() {
         when(userMapper.selectCount(any())).thenReturn(0L);
         RegisterDTO d = registerDto();
-        d.setRegion("A".repeat(100));
+        d.setUsername(" newstudent ");
 
         service.register(d);
 
@@ -200,10 +260,13 @@ class AuthServiceImplTest {
         verify(userMapper, times(1)).insert(captor.capture());
         UserEntity saved = captor.getValue();
         assertEquals("newstudent", saved.getUsername());
-        assertEquals("13900001111", saved.getPhone());
+        assertNull(saved.getPhone(), "注册不再要求手机号");
         assertEquals(1, saved.getRole());
         assertEquals(1, saved.getStatus());
-        assertEquals(64, saved.getRegion().length());
+        assertEquals("江苏苏州", saved.getRegion());
+        assertEquals("高一", saved.getGradeStage());
+        assertEquals("数学", saved.getLearningSubject());
+        assertEquals("函数部分比较薄弱，想同步提高", saved.getLearningGoal());
         assertNotNull(saved.getCreateTime());
         assertTrue(encoder.matches("abc123", saved.getPassword()));
         assertEquals("我的小学校名是什么？", saved.getSecurityQuestion());
@@ -211,7 +274,47 @@ class AuthServiceImplTest {
         assertEquals(60, saved.getSecurityAnswer().length(), "密保答案必须是 BCrypt 哈希而非明文");
         assertTrue(SecurityAnswerUtil.matches(" 实验小学 ", saved.getSecurityAnswer()), "首尾空格应被忽略");
         assertTrue(SecurityAnswerUtil.matches("实验小学", saved.getSecurityAnswer()));
-        verify(failLimiter).clear("sms:fail:13900001111");
+        verify(tutorMapper, never()).insert(any(TutorEntity.class));
+    }
+
+    @Test
+    @DisplayName("注册：老师成功时同步创建待审核家教资料并写入院校/专业/科目/时薪/简介")
+    void registerTeacherCreatesPendingTutor() {
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        when(subjectMapper.selectById(2L)).thenReturn(new SubjectEntity());
+        when(userMapper.insert(any(UserEntity.class))).thenAnswer(inv -> {
+            UserEntity u = inv.getArgument(0);
+            u.setId(99L);
+            return 1;
+        });
+
+        service.register(teacherDto());
+
+        ArgumentCaptor<UserEntity> userCaptor = ArgumentCaptor.forClass(UserEntity.class);
+        verify(userMapper).insert(userCaptor.capture());
+        UserEntity savedUser = userCaptor.getValue();
+        assertEquals(2, savedUser.getRole());
+        assertNull(savedUser.getPhone());
+        assertNull(savedUser.getGradeStage());
+        assertEquals("江苏苏州", savedUser.getRegion());
+
+        ArgumentCaptor<TutorEntity> tutorCaptor = ArgumentCaptor.forClass(TutorEntity.class);
+        verify(tutorMapper, times(1)).insert(tutorCaptor.capture());
+        TutorEntity tutor = tutorCaptor.getValue();
+        assertEquals(99L, tutor.getUserId());
+        assertEquals(2L, tutor.getSubjectId());
+        assertEquals("高中", tutor.getGrade());
+        assertEquals(0, new BigDecimal("120").compareTo(tutor.getPrice()));
+        assertEquals("有两年高中数学家教经验，擅长函数与几何专题。", tutor.getIntroduce());
+        assertEquals(0, tutor.getStatus());
+        assertEquals("苏州大学", tutor.getSchool());
+        assertEquals("计算机科学与技术", tutor.getMajor());
+        assertEquals("大三", tutor.getGradeLevel());
+        assertEquals(0, tutor.getCertStatus());
+        assertEquals(100, tutor.getCreditScore());
+        assertEquals(0, tutor.getViolationCount());
+        assertEquals("江苏苏州", tutor.getCity());
+        assertNotNull(tutor.getCreateTime());
     }
 
     @Test
@@ -229,17 +332,6 @@ class AuthServiceImplTest {
         assertEquals(400, e2.getCode());
         assertEquals("密保答案长度必须为2-30位", e2.getMessage());
         verify(userMapper, never()).insert(any(UserEntity.class));
-    }
-
-    @Test
-    @DisplayName("注册：并发唯一索引 uk_phone 冲突 → 精确提示手机号已注册")
-    void registerMapsDuplicatePhone() {
-        when(userMapper.selectCount(any())).thenReturn(0L);
-        doThrow(new DuplicateKeyException("Duplicate entry '13900001111' for key 'uk_phone'"))
-                .when(userMapper).insert(any(UserEntity.class));
-        BizException e = assertThrows(BizException.class, () -> service.register(registerDto()));
-        assertEquals(400, e.getCode());
-        assertEquals("该手机号已注册", e.getMessage());
     }
 
     @Test

@@ -5,6 +5,8 @@ import com.tutor.platform.common.FailLimiter;
 import com.tutor.platform.common.RateLimitService;
 import com.tutor.platform.config.RateLimitProperties;
 import com.tutor.platform.dto.LoginDTO;
+import com.tutor.platform.mapper.SubjectMapper;
+import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.security.JwtUtil;
 import com.tutor.platform.service.impl.AuthServiceImpl;
@@ -73,7 +75,7 @@ class AuthLoginRateLimitOrderTest {
         when(userMapper.selectOne(any())).thenReturn(null);
 
         FailLimiter failLimiter = new FailLimiter(redisTemplate);
-        AuthServiceImpl authService = new AuthServiceImpl(userMapper, redisTemplate, mock(JwtUtil.class), failLimiter);
+        AuthServiceImpl authService = new AuthServiceImpl(userMapper, mock(TutorMapper.class), mock(SubjectMapper.class), redisTemplate, mock(JwtUtil.class), failLimiter);
         ReflectionTestUtils.setField(authService, "maxFail", 5);
         ReflectionTestUtils.setField(authService, "lockMinutes", 15L);
 
