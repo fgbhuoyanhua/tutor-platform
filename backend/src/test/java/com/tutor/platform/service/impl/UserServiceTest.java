@@ -7,6 +7,7 @@ import com.tutor.platform.dto.ProfileUpdateDTO;
 import com.tutor.platform.dto.SecurityQuestionUpdateDTO;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.UserMapper;
+import com.tutor.platform.security.UserStatusCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.when;
 class UserServiceTest {
 
     private UserMapper userMapper;
+    private UserStatusCache userStatusCache;
     private UserServiceImpl service;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
@@ -45,7 +47,8 @@ class UserServiceTest {
     @BeforeEach
     void setUp() {
         userMapper = mock(UserMapper.class);
-        service = new UserServiceImpl(userMapper);
+        userStatusCache = mock(UserStatusCache.class);
+        service = new UserServiceImpl(userMapper, userStatusCache);
         user = new UserEntity();
         user.setId(USER_ID);
         user.setUsername("student01");
@@ -109,6 +112,8 @@ class UserServiceTest {
         assertNotEquals(NEW_RAW, update.getPassword(), "不能明文落库");
         assertTrue(encoder.matches(NEW_RAW, update.getPassword()), "写入值必须是新密码的 BCrypt 密文");
         assertFalse(encoder.matches(OLD_RAW, update.getPassword()), "旧密码不应再匹配");
+        verify(userMapper).incrementTokenVersion(USER_ID);
+        verify(userStatusCache).evict(USER_ID);
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.tutor.platform.service.impl;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.UserMapper;
+import com.tutor.platform.security.UserStatusCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ class AdminResetPasswordTest {
     private static final String OLD_PASSWORD = "123456";
 
     private UserMapper userMapper;
+    private UserStatusCache userStatusCache;
     private UserServiceImpl service;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private UserEntity target;
@@ -37,7 +39,8 @@ class AdminResetPasswordTest {
     @BeforeEach
     void setUp() {
         userMapper = mock(UserMapper.class);
-        service = new UserServiceImpl(userMapper);
+        userStatusCache = mock(UserStatusCache.class);
+        service = new UserServiceImpl(userMapper, userStatusCache);
         target = new UserEntity();
         target.setId(TARGET_ID);
         target.setUsername("student01");
@@ -62,6 +65,8 @@ class AdminResetPasswordTest {
         assertEquals(TARGET_ID, update.getId());
         assertTrue(encoder.matches(temp, update.getPassword()), "更新值必须是临时密码的 BCrypt 密文");
         assertFalse(encoder.matches(OLD_PASSWORD, update.getPassword()), "旧密码不应再匹配");
+        verify(userMapper).incrementTokenVersion(TARGET_ID);
+        verify(userStatusCache).evict(TARGET_ID);
     }
 
     @Test

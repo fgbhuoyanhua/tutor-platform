@@ -3,6 +3,7 @@ package com.tutor.platform.service.impl;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.UserMapper;
+import com.tutor.platform.security.UserStatusCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class UserAvatarTest {
     @BeforeEach
     void setUp() {
         userMapper = mock(UserMapper.class);
-        service = new UserServiceImpl(userMapper);
+        service = new UserServiceImpl(userMapper, mock(UserStatusCache.class));
         ReflectionTestUtils.setField(service, "uploadDir", tempDir.toString());
         user = new UserEntity();
         user.setId(UID);

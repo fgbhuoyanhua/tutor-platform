@@ -1,6 +1,8 @@
 package com.tutor.platform.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -51,6 +53,15 @@ public class UserEntity {
     /** BCrypt 加密的密保答案，序列化时忽略，永不明文返回 */
     @JsonIgnore
     private String securityAnswer;
+
+    /**
+     * JWT 令牌版本：改密/密保找回/管理员重置密码后原子自增，旧 token 版本不一致立即失效。
+     * 默认 0 兼容旧数据；禁止通过 updateById 写回旧值，更新统一走 UserMapper.incrementTokenVersion。
+     * 属于服务端鉴权内部状态，不随资料接口返回给客户端。
+     */
+    @JsonIgnore
+    @TableField(updateStrategy = FieldStrategy.NEVER)
+    private Integer tokenVersion = 0;
 
     /** 0禁用 1正常 */
     private Integer status;

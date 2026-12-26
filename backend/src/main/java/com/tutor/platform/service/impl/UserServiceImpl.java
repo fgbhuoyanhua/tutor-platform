@@ -7,6 +7,7 @@ import com.tutor.platform.dto.ProfileUpdateDTO;
 import com.tutor.platform.dto.SecurityQuestionUpdateDTO;
 import com.tutor.platform.entity.UserEntity;
 import com.tutor.platform.mapper.UserMapper;
+import com.tutor.platform.security.UserStatusCache;
 import com.tutor.platform.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +16,7 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -50,6 +52,7 @@ public class UserServiceImpl implements UserService {
     private static final String AVATAR_FILE_PATTERN = "^[a-f0-9]{32}\\.(jpg|jpeg|png)$";
 
     private final UserMapper userMapper;
+    private final UserStatusCache userStatusCache;
 
     @Value("${app.upload.dir}")
     private String uploadDir;
@@ -170,6 +173,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updatePassword(Long uid, PasswordUpdateDTO dto) {
         UserEntity user = userMapper.selectById(uid);
         if (user == null) {
@@ -185,6 +189,9 @@ public class UserServiceImpl implements UserService {
         upd.setId(uid);
         upd.setPassword(ENCODER.encode(dto.getNewPassword()));
         userMapper.updateById(upd);
+        // 旧 JWT 立即失效：原子自增版本并清理缓存，再让客户端用新密码重新登录
+        userMapper.incrementTokenVersion(uid);
+        userStatusCache.evict(uid);
     }
 
     @Override
@@ -212,6 +219,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public String resetPasswordByAdmin(Long userId, Long adminId) {
         UserEntity user = userMapper.selectById(userId);
         if (user == null) {
@@ -225,6 +233,9 @@ public class UserServiceImpl implements UserService {
         upd.setId(userId);
         upd.setPassword(ENCODER.encode(tempPassword));
         userMapper.updateById(upd);
+        // 管理员重置后同样让该用户已签发的旧 JWT 立即失效
+        userMapper.incrementTokenVersion(userId);
+        userStatusCache.evict(userId);
         return tempPassword;
     }
 

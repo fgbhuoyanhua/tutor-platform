@@ -15,6 +15,7 @@ import com.tutor.platform.mapper.SubjectMapper;
 import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.security.JwtUtil;
+import com.tutor.platform.security.UserStatusCache;
 import com.tutor.platform.service.AuthService;
 import com.tutor.platform.vo.LoginVO;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,7 @@ public class AuthServiceImpl implements AuthService {
     private final StringRedisTemplate redisTemplate;
     private final JwtUtil jwtUtil;
     private final FailLimiter failLimiter;
+    private final UserStatusCache userStatusCache;
 
     @Value("${app.sms-mock:false}")
     private boolean smsMock;
@@ -255,7 +257,8 @@ public class AuthServiceImpl implements AuthService {
         }
         // 登录成功清除失败记录
         failLimiter.clear(lockKey);
-        String token = jwtUtil.createToken(user.getId(), user.getRole());
+        int tokenVersion = user.getTokenVersion() == null ? 0 : user.getTokenVersion();
+        String token = jwtUtil.createToken(user.getId(), user.getRole(), tokenVersion);
         // 登录响应带角色，客户端据此按角色分发页面（学生/老师/管理员双端登录）
         return LoginVO.builder()
                 .token(token)
@@ -287,6 +290,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void resetPasswordBySecurity(ForgotResetDTO dto) {
         String username = dto.getUsername() == null ? "" : dto.getUsername().trim();
         if (username.isEmpty()) {
@@ -327,6 +331,9 @@ public class AuthServiceImpl implements AuthService {
         upd.setId(user.getId());
         upd.setPassword(ENCODER.encode(dto.getNewPassword()));
         userMapper.updateById(upd);
+        // 密保找回成功后让旧 JWT 立即失效：原子自增版本并清理缓存
+        userMapper.incrementTokenVersion(user.getId());
+        userStatusCache.evict(user.getId());
         // 重置成功：清除密保失败记录与登录失败锁定，用户可立即用新密码登录
         failLimiter.clear(failKey);
         failLimiter.clear("login:fail:" + username);

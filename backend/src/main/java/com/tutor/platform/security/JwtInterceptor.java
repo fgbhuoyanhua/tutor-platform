@@ -73,13 +73,17 @@ public class JwtInterceptor implements HandlerInterceptor {
         Long uid = claims.get("uid", Long.class);
         // JWT 签发后本身不可撤销：必须每次确认账号当前仍然可用，
         // 否则管理员禁用 / 违规冻结 / 永久封禁后，旧 token 还能继续用满 7 天。
-        // 状态走 60 秒 Redis 缓存，状态变更处会主动清缓存（见 UserStatusCache 注释）。
-        Integer status = userStatusCache.getStatus(uid);
-        if (status == null) {
+        // 状态与令牌版本走 60 秒 Redis 缓存，状态/改密变更处会主动清缓存（见 UserStatusCache 注释）。
+        UserStatusCache.AuthSnapshot snapshot = userStatusCache.getSnapshot(uid);
+        if (snapshot == null) {
             throw new BizException(401, "账号不存在或登录状态无效，请重新登录");
         }
-        if (status != 1) {
+        if (snapshot.status() != 1) {
             throw new BizException(403, "账号已被禁用或冻结，请联系管理员");
+        }
+        // 改密/密保找回/管理员重置密码会让 token_version 自增，旧 token 版本不一致立即 401
+        if (snapshot.tokenVersion() != jwtUtil.getTokenVersion(claims)) {
+            throw new BizException(401, "登录状态已失效，请重新登录");
         }
         UserContext.set(uid, claims.get("role", Integer.class));
         return true;
@@ -93,8 +97,12 @@ public class JwtInterceptor implements HandlerInterceptor {
         try {
             Claims claims = jwtUtil.parseToken(auth.substring(7));
             Long uid = claims.get("uid", Long.class);
-            Integer status = uid == null ? null : userStatusCache.getStatus(uid);
-            if (status != null && status == 1) {
+            if (uid == null) {
+                return;
+            }
+            UserStatusCache.AuthSnapshot snapshot = userStatusCache.getSnapshot(uid);
+            if (snapshot != null && snapshot.status() == 1
+                    && snapshot.tokenVersion() == jwtUtil.getTokenVersion(claims)) {
                 UserContext.set(uid, claims.get("role", Integer.class));
             }
         } catch (Exception ignored) {

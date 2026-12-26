@@ -27,6 +27,10 @@ public interface UserMapper extends BaseMapper<UserEntity> {
     @Update("UPDATE `user` SET status = #{status} WHERE id = #{id}")
     int updateStatusOnly(@Param("id") Long id, @Param("status") Integer status);
 
+    /** 改密/找回/管理员重置后原子自增令牌版本，使改密前签发的旧 JWT 立即失效 */
+    @Update("UPDATE `user` SET token_version = token_version + 1 WHERE id = #{id}")
+    int incrementTokenVersion(@Param("id") Long id);
+
     /** 自动解冻候选：status=0 且 freeze_until 非空且已到期（手动禁用 freeze_until 为 NULL，不会被选中） */
     @Select("SELECT * FROM `user` WHERE status = 0 AND freeze_until IS NOT NULL AND freeze_until <= #{now}")
     List<UserEntity> selectExpiredFrozen(@Param("now") LocalDateTime now);

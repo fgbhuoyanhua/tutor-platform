@@ -14,6 +14,7 @@ import com.tutor.platform.mapper.SubjectMapper;
 import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.security.JwtUtil;
+import com.tutor.platform.security.UserStatusCache;
 import com.tutor.platform.vo.LoginVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -58,6 +59,7 @@ class AuthServiceImplTest {
     private ValueOperations<String, String> ops;
     private JwtUtil jwtUtil;
     private FailLimiter failLimiter;
+    private UserStatusCache userStatusCache;
     private AuthServiceImpl service;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
@@ -71,13 +73,14 @@ class AuthServiceImplTest {
         ops = mock(ValueOperations.class);
         jwtUtil = mock(JwtUtil.class);
         failLimiter = mock(FailLimiter.class);
+        userStatusCache = mock(UserStatusCache.class);
         when(redisTemplate.opsForValue()).thenReturn(ops);
         when(failLimiter.isLocked(anyString(), anyInt())).thenReturn(false);
         when(failLimiter.recordFail(anyString(), anyInt(), anyLong())).thenReturn(1);
         when(subjectMapper.selectById(anyLong())).thenReturn(new SubjectEntity());
         when(subjectMapper.selectCount(any())).thenReturn(1L);
 
-        service = new AuthServiceImpl(userMapper, tutorMapper, subjectMapper, redisTemplate, jwtUtil, failLimiter);
+        service = new AuthServiceImpl(userMapper, tutorMapper, subjectMapper, redisTemplate, jwtUtil, failLimiter, userStatusCache);
         ReflectionTestUtils.setField(service, "smsMock", true);
         ReflectionTestUtils.setField(service, "maxFail", 5);
         ReflectionTestUtils.setField(service, "lockMinutes", 15L);
@@ -395,7 +398,7 @@ class AuthServiceImplTest {
         assertEquals(400, e.getCode());
         assertTrue(e.getMessage().contains("还可尝试2次"));
         verify(failLimiter).recordFail("login:fail:student01", 5, 15L);
-        verify(jwtUtil, never()).createToken(anyLong(), anyInt());
+        verify(jwtUtil, never()).createToken(anyLong(), anyInt(), anyInt());
     }
 
     @Test
@@ -413,10 +416,12 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("登录：成功返回 JWT 与角色分发信息，并清除失败记录")
+    @DisplayName("登录：成功返回 JWT 与角色分发信息，并携带用户当前 tokenVersion")
     void loginSuccessReturnsTokenAndRole() {
-        when(userMapper.selectOne(any())).thenReturn(existingUser());
-        when(jwtUtil.createToken(10L, 1)).thenReturn("jwt-token-abc");
+        UserEntity user = existingUser();
+        user.setTokenVersion(3);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(jwtUtil.createToken(10L, 1, 3)).thenReturn("jwt-token-abc");
 
         LoginVO vo = service.login(loginDto("student01", "123456"));
 
@@ -425,6 +430,7 @@ class AuthServiceImplTest {
         assertEquals("student01", vo.getUsername());
         assertEquals("学生甲", vo.getRealName());
         assertEquals(1, vo.getRole());
+        verify(jwtUtil).createToken(10L, 1, 3);
         verify(failLimiter).clear("login:fail:student01");
     }
 
@@ -535,6 +541,8 @@ class AuthServiceImplTest {
         assertEquals(10L, upd.getId());
         assertTrue(encoder.matches("newpass123", upd.getPassword()));
         assertNull(upd.getSecurityAnswer());
+        verify(userMapper).incrementTokenVersion(10L);
+        verify(userStatusCache).evict(10L);
         verify(failLimiter).clear("forgot:fail:student01");
         verify(failLimiter).clear("login:fail:student01");
     }

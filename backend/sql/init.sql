@@ -286,6 +286,7 @@ CREATE TABLE `user` (
   `learning_goal` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '学生学习需求/目标',
   `security_question` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '密保问题',
   `security_answer` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '密保答案（BCrypt 哈希，答案不区分英文大小写）',
+  `token_version` int NOT NULL DEFAULT '0' COMMENT 'JWT 令牌版本，改密/找回/管理员重置后自增，使旧 token 失效',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`),
   UNIQUE KEY `uk_phone` (`phone`)
