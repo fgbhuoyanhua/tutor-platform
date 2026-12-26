@@ -136,7 +136,10 @@
     <view class="panel ranking-panel">
       <view class="panel-head">
         <text class="panel-title">🏆 热门家教榜</text>
-        <text class="panel-count" @click="loadRanking">刷新</text>
+        <view class="rank-head-ops">
+          <text class="panel-count" @click="loadRanking">刷新</text>
+          <text class="panel-count rank-all" @click="goRanking">查看全部 ›</text>
+        </view>
       </view>
       <text v-if="rankings.length == 0" class="panel-empty">暂无上榜老师</text>
       <view v-for="(r: UTSJSONObject, i: number) in rankings" :key="i" class="rank-row" @click="goRankDetail(r)">
@@ -397,6 +400,9 @@ export default {
     goRankDetail(r: UTSJSONObject) {
       uni.navigateTo({ url: '/pages/tutor/detail?id=' + (r['tutorId'] as number) })
     },
+    goRanking() {
+      uni.navigateTo({ url: '/pages/tutor/ranking' })
+    },
     async loadOrders() {
       try {
         const params = new Map<string, any>()
@@ -585,6 +591,14 @@ export default {
   font-size: 24rpx;
   color: #4f6ef7;
   font-weight: 600;
+}
+.rank-head-ops {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.rank-all {
+  margin-left: 18rpx;
 }
 .panel-empty {
   text-align: center;

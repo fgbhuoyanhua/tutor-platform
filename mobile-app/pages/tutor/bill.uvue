@@ -13,6 +13,9 @@
         </view>
       </view>
       <text class="tip">金额取自订单快照，老师后续改价不会影响历史账单</text>
+      <view class="export-row">
+        <button class="btn-export" :loading="exporting" @click="exportCsv">导出 CSV</button>
+      </view>
     </view>
 
     <!-- 汇总 -->
@@ -63,13 +66,16 @@
 
 <script lang="uts">
 import { getTutorBill } from '../../api/governance'
+import { getBaseUrl } from '../../utils/request'
+import { getToken, getUser } from '../../utils/storage'
 
 export default {
   data() {
     return {
       month: '',
       bill: null as UTSJSONObject | null,
-      items: [] as UTSJSONObject[]
+      items: [] as UTSJSONObject[],
+      exporting: false
     }
   },
   computed: {
@@ -127,6 +133,87 @@ export default {
         const msg = (e != null && e.message != null) ? (e.message as string) : '账单加载失败'
         uni.showToast({ title: msg, icon: 'none', duration: 6000 })
       }
+    },
+    fileName(): string {
+      const u = getUser()
+      const uid = u != null && u['userId'] != null ? (u['userId'] as number) : 0
+      return 'bill-' + uid + '-' + this.month + '.csv'
+    },
+    exportCsv() {
+      if (this.items.length == 0) {
+        uni.showToast({ title: '该月还没有可导出的课时记录', icon: 'none' })
+        return
+      }
+      if (this.exporting) return
+      this.exporting = true
+      uni.showLoading({ title: '正在导出...' })
+      const header = new UTSJSONObject()
+      const token = getToken()
+      if (token != '') header.set('Authorization', 'Bearer ' + token)
+      const url = getBaseUrl() + '/tutor/bill/export?month=' + this.month
+      uni.downloadFile({
+        url: url,
+        header: header,
+        timeout: 15000,
+        success: (res) => {
+          if (res.statusCode != 200 || res.tempFilePath == '') {
+            uni.hideLoading()
+            this.exporting = false
+            uni.showToast({ title: '导出失败（HTTP ' + res.statusCode + '）', icon: 'none', duration: 4000 })
+            return
+          }
+          const tempPath = res.tempFilePath
+          uni.saveFile({
+            tempFilePath: tempPath,
+            success: (saved) => {
+              uni.hideLoading()
+              this.exporting = false
+              this.afterExport(saved.savedFilePath)
+            },
+            fail: (err) => {
+              // 保存失败时退回临时文件，仍可读取内容复制
+              uni.hideLoading()
+              this.exporting = false
+              this.afterExport(tempPath)
+            }
+          })
+        },
+        fail: (err) => {
+          uni.hideLoading()
+          this.exporting = false
+          uni.showToast({ title: '导出失败，请检查网络后重试', icon: 'none', duration: 4000 })
+        }
+      })
+    },
+    afterExport(filePath: string) {
+      uni.showModal({
+        title: '导出成功',
+        content: '已生成 ' + this.fileName() + '。微信内暂不支持直接打开 CSV，可点击「复制内容」后粘贴到 Excel / WPS / 备忘录保存。',
+        confirmText: '复制内容',
+        cancelText: '完成',
+        success: (r) => {
+          if (r.confirm) this.copyCsvContent(filePath)
+        }
+      })
+    },
+    copyCsvContent(filePath: string) {
+      const fs = uni.getFileSystemManager()
+      fs.readFile({
+        filePath: filePath,
+        encoding: 'utf-8',
+        success: (res) => {
+          const txt = res.data as string
+          uni.setClipboardData({
+            data: txt,
+            success: () => {
+              uni.showToast({ title: 'CSV 内容已复制，可粘贴到 Excel/WPS', icon: 'none', duration: 4000 })
+            }
+          })
+        },
+        fail: (err) => {
+          uni.showToast({ title: '读取文件失败，请重试', icon: 'none', duration: 4000 })
+        }
+      })
     }
   }
 }
@@ -175,6 +262,17 @@ export default {
 .tip {
   font-size: 22rpx;
   color: #9ca3af;
+}
+.export-row {
+  margin-top: 20rpx;
+}
+.btn-export {
+  background: #4f6ef7;
+  color: #ffffff;
+  border-radius: 12rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  font-size: 28rpx;
 }
 .stat-row {
   display: flex;

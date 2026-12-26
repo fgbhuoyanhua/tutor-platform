@@ -5,6 +5,7 @@
     { "path": "pages/auth/forgot", "style": { "navigationBarTitleText": "找回密码", "navigationBarBackgroundColor": "#1D5FF0", "navigationBarTextStyle": "white", "backgroundColor": "#F5F8FF" } },
     { "path": "pages/home/index", "style": { "navigationBarTitleText": "找家教" } },
     { "path": "pages/tutor/detail", "style": { "navigationBarTitleText": "老师详情" } },
+    { "path": "pages/tutor/ranking", "style": { "navigationBarTitleText": "热门家教榜" } },
     { "path": "pages/tutor/income", "style": { "navigationBarTitleText": "收入统计" } },
     { "path": "pages/tutor/calendar", "style": { "navigationBarTitleText": "授课日历" } },
     { "path": "pages/tutor/students", "style": { "navigationBarTitleText": "我的学生" } },
