@@ -1,8 +1,8 @@
 <template>
-  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;" @scrolltolower="loadMore" lower-threshold="80">
     <view class="header">
       <text class="title">我的评价</text>
-      <text v-if="list.length > 0" class="summary">共 {{ list.length }} 条</text>
+      <text v-if="total > 0" class="summary">共 {{ total }} 条</text>
     </view>
     <text v-if="loading" class="empty">加载中...</text>
     <text v-else-if="list.length == 0" class="empty">还没有评价，完成课程后可在订单里评价老师</text>
@@ -19,6 +19,8 @@
       <text v-else class="no-reply">老师暂未回复</text>
       <text class="time">{{ ev['createTime'] }}</text>
     </view>
+    <text v-if="loadingMore" class="load-tip">加载中...</text>
+    <text v-if="!loading && !loadingMore && !hasMore && list.length > 0" class="load-tip">没有更多了</text>
     <text class="bottom-spacer"> </text>
   </scroll-view>
 </template>
@@ -30,24 +32,67 @@ export default {
   data() {
     return {
       loading: true,
-      list: [] as UTSJSONObject[]
+      loadingMore: false,
+      list: [] as UTSJSONObject[],
+      page: 1,
+      size: 10,
+      total: 0,
+      hasMore: true
     }
   },
   onShow() {
-    this.load()
+    this.resetAndLoad()
   },
   methods: {
-    async load() {
-      this.loading = true
+    resetAndLoad() {
+      this.page = 1
+      this.hasMore = true
+      this.list = [] as UTSJSONObject[]
+      this.load(false)
+    },
+    async load(append: boolean) {
+      if (append) {
+        if (this.loading || this.loadingMore || !this.hasMore) return
+        this.loadingMore = true
+      } else {
+        this.loading = true
+      }
       try {
-        const res = await myEvaluations(1, 100)
-        const recs = res['records']
-        this.list = recs != null ? (recs as UTSJSONObject[]) : ([] as UTSJSONObject[])
+        const res = await myEvaluations(this.page, this.size)
+        const records = res['records'] != null ? (res['records'] as UTSJSONObject[]) : ([] as UTSJSONObject[])
+        const totalVal = res['total']
+        this.total = totalVal != null ? (totalVal as number) : 0
+        if (append) {
+          const merged: UTSJSONObject[] = this.list
+          for (let i = 0; i < records.length; i++) {
+            const item = records[i]
+            const itemId = item['id']
+            let exists = false
+            for (let j = 0; j < merged.length; j++) {
+              if (merged[j]['id'] == itemId) {
+                exists = true
+                break
+              }
+            }
+            if (!exists) merged.push(item)
+          }
+          this.list = merged
+        } else {
+          this.list = records
+        }
+        this.hasMore = records.length >= this.size && this.list.length < this.total
+        if (this.hasMore) this.page = this.page + 1
       } catch (e: any) {
         const msg = (e != null && e.message != null) ? (e.message as string) : '加载失败'
         uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       } finally {
         this.loading = false
+        this.loadingMore = false
+      }
+    },
+    loadMore() {
+      if (this.hasMore && !this.loading && !this.loadingMore) {
+        this.load(true)
       }
     }
   }
@@ -132,6 +177,12 @@ export default {
   margin-top: 12rpx;
   font-size: 22rpx;
   color: #909399;
+}
+.load-tip {
+  text-align: center;
+  color: #909399;
+  padding: 20rpx 0;
+  font-size: 24rpx;
 }
 .bottom-spacer {
   height: 60rpx;
