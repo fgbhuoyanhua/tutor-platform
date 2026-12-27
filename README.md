@@ -1,99 +1,168 @@
 # 大学生家教服务预约平台
 
-基于 SpringBoot 3 + uni-app x + Vue3 的全栈项目。
+基于 Spring Boot 3 + Vue 3 + uni-app x（UTS）的全栈项目：学生找家教/预约/评价/候补，老师接单/授课/学习报告/账单，管理员审核/治理/统计；**Web 端（学生/老师/管理员共用）与微信小程序双端**。
 
 ## 项目结构
 
 ```
 project/
-├── backend/           # 后端：SpringBoot 3.2 + MyBatis-Plus + JWT + Redis + Swagger
-│   ├── sql/init.sql   # 建库建表脚本（MySQL 8.0）
+├── backend/                 # 后端：Spring Boot 3.2 + MyBatis-Plus + JWT + Redis(可选降级) + Springdoc
+│   ├── sql/                 # init.sql（最终全量建表，含 DROP TABLE）+ 增量迁移 + 扩展演示账号种子
 │   └── src/main/java/com/tutor/platform/
-│       ├── controller/  # 认证/家教/订单/管理/消息/科目
-│       ├── service/     # 业务层（订单状态机、防并发接单、时段冲突校验）
-│       ├── entity/ mapper/ dto/ vo/ security/ config/ common/
-├── frontend-common/   # 共享层：TypeScript 类型 + 常量 + API 封装 + 工具
-├── web-app/           # Web 管理端：Vue3 + Vite + Pinia + Element Plus
-│   ├── src/views/     # 登录注册 / 工作台 / 找家教 / 我的家教 / 订单 / 管理后台
-│   └── vite.config.ts # 开发代理 /api → localhost:8080
-└── mobile-app/        # 移动端：uni-app x（.uvue + UTS）
-    ├── pages/         # 登录注册 / 家教列表 / 预约下单 / 我的订单
-    ├── api/           # uni.request 封装（Token 注入、code 校验）
-    ├── components/    # 家教卡片 / 空态组件
-    └── utils/         # 存储、请求工具
+│       ├── controller/      # 认证/用户/家教/订单/评价/学习报告/消息/收藏/候补/治理/公告/管理端
+│       ├── service/         # 业务层（订单状态机、授课超时、候补、处罚、投诉、统计等）
+│       ├── entity/ mapper/ dto/ vo/ security/ config/ common/ domain/
+├── frontend-common/         # 共享层：TypeScript 模型 + 常量 + API 封装 + 工具（Web 端直接引用）
+├── web-app/                 # Web 端：Vue3 + Vite + Pinia + Element Plus + ECharts（学生/老师/管理员共用）
+│   └── src/views/           # 登录注册 / 工作台 / 找家教 / 订单 / 消息 / 学生端 / 老师端 / 管理后台
+├── mobile-app/              # 移动端：uni-app x（.uvue + UTS），交付/验证平台为微信小程序
+│   ├── pages/               # 30 个页面（登录注册 / 首页 / 家教详情 / 订单 / 消息 / 我的 / 学生端 / 老师端）
+│   ├── api/                 # uni.request 封装（Token 注入、code 校验）
+│   └── utils/               # 请求（BASE_URL 支持环境变量覆盖）、存储、本地偏好、角标等
+└── scripts/                 # 工具脚本
+    ├── demo_reset.py        # 答辩演示数据安全重置脚本（本地演示库专用）
+    └── demo_snapshot/       # 演示基线快照 baseline.sql + manifest.json + 整理说明 CURATION.md
 ```
 
 ## 快速启动
 
-### 1. 后端（IDEA 打开 backend 目录）
+### 1. 后端（JDK 17 / Maven 3.9 / MySQL 8.0 / Redis 可选）
 
-1. 准备 MySQL 8.0，执行建库脚本：`mysql -uroot -proot < backend/sql/init.sql`
-   - `init.sql` 已是 2026-12-20 的最终表结构（新机器一次性建成，含所有迁移列与索引；脚本内含 DROP TABLE，**不要对已有业务数据的库执行**）
-   - 存量库升级请按顺序执行 `backend/sql/` 下的增量迁移：`migrate-2026-10-26.sql` → `migration_20261125_tutor_cert.sql` → `migration_20261201_feature_pack.sql` → `migration_20261125_complaint_unique_fix.sql` → `migration_20261205_order_timeout.sql` → `migration_20261218_waitlist_announcement_city_penalty.sql` → `migration_20261218_penalty_idempotent.sql` → `migration_20261220_acceptance_followup.sql`（20261220 可重复执行）
-   - 连接信息在 `backend/src/main/resources/application-dev.yml`（默认 root/root，可用环境变量覆盖）
-2. 启动 Redis（可选）：仅短信验证码功能需要；未安装时演示模式自动兜底
-3. 运行 `TutorPlatformApplication`，端口 8080
-4. 接口文档：http://localhost:8080/swagger-ui.html
+1. 准备 MySQL 8.0（默认 `localhost:3306`，库名 `tutor_platform`）：
+   - **全新空库**：执行 `mysql -uroot -p < backend/sql/init.sql`。`init.sql` 已同步当前最终表结构（16 张业务表，含生成列、唯一索引与 2026-12-26 新增的 `start_time`/`finish_time`/`finish_source`/`finish_remind_count`/`finish_last_remind_time`/`token_version` 等列），脚本内含 `DROP TABLE`，**严禁对已有业务数据的库执行**。
+   - **存量库升级**：按顺序执行 `backend/sql/` 下的增量迁移（均为幂等脚本，末尾带校验 SELECT）：`migrate-2026-10-26.sql` → `migration_20261125_tutor_cert.sql` → `migration_20261201_feature_pack.sql` → `migration_20261125_complaint_unique_fix.sql` → `migration_20261205_order_timeout.sql` → `migration_20261218_waitlist_announcement_city_penalty.sql` → `migration_20261218_penalty_idempotent.sql` → `migration_20261220_acceptance_followup.sql` → `migration_20261220_cleanup_old_slots.sql` → `migration_20261226_register_profile.sql` → `migration_20261226_security_question.sql` → `migration_20261226_token_version.sql` → `migration_20261226_teaching_timeout.sql`。
+2. 连接配置在 `backend/src/main/resources/application-dev.yml`（默认 `root/root`，可用环境变量 `MYSQL_HOST`/`MYSQL_PORT`/`MYSQL_USER`/`MYSQL_PASSWORD` 覆盖）；Redis 配置支持 `REDIS_HOST`/`REDIS_PORT`/`REDIS_PASSWORD`。
+3. Redis 启动为可选：用于缓存、登录/接口限流、密保找回失败计数、用户状态缓存等，**Redis 不可用时自动降级**（读缓存降级查库、限流降级为进程内/放行），不影响主流程。
+4. 启动方式（任选其一）：
+   - IDEA 运行 `TutorPlatformApplication`（默认端口 8080）；
+   - 或命令行：
+     ```bash
+     set JAVA_HOME=D:\JavaWeb\jdk-17.0.18
+     .tools\apache-maven-3.9.16\bin\mvn.cmd -o -f backend\pom.xml -DskipTests package
+     "D:\JavaWeb\jdk-17.0.18\bin\java.exe" -jar backend\target\tutor-platform-backend-1.0.0.jar --spring.profiles.active=dev
+     ```
+5. 接口文档（仅 dev 开启）：http://localhost:8080/swagger-ui.html ，OpenAPI JSON：http://localhost:8080/v3/api-docs （当前实测 **107 paths / 118 operations**）。
 
-首次启动会自动创建演示账号（密码均 123456）：学生 student01 / 老师 tutor01、tutor02 / 管理员 admin。
+首次启动时 `DataInitializer` 会自动补齐演示账号（密码均 `123456`）：`student01` / `tutor01` / `tutor02` / `admin` 及示例家教信息；已存在则跳过。
 
-### 2. Web 管理端
+### 2. Web 端（学生 / 老师 / 管理员共用）
 
 ```bash
 cd web-app
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173，/api 代理到 http://localhost:8080
+npm run build      # vue-tsc --noEmit && vite build
 ```
 
-学生/老师/管理员共用一套 Web，登录后按角色展示不同功能；管理员可审核家教、管理用户、查看统计。
+登录后按角色展示不同菜单与页面，路由 `meta.roles` 做角色守卫（未授权重定向 `/home`）。当前共 **3 个公开页（登录/注册/找回密码）+ 29 个业务页面**：工作台、找家教、我的收藏、我的候补、我的课程表、我的评价、学习报告、投诉举报、我的订单、我的消息、系统公告、我的家教信息、授课日历、我的学生、学生评价、收入统计、课时账单、候补队列、管理后台（订单管理、数据统计、家教审核、科目管理、用户管理、投诉处理、待介入订单、违规记录、公告管理、操作日志）等。
 
 ### 3. 移动端（uni-app x）
 
-用 **HBuilderX（4.x 及以上，实测 5.24 可用）** 打开 `mobile-app` 目录（标准 HBuilderX 工程结构，manifest.json/pages.json 在根目录）：
-1. 菜单「运行 → 运行到浏览器」可先看 H5 效果（H5 入口为根目录 `index.html`，脚本指向 `/main`）；「运行到手机或模拟器」跑 App
-2. **跑微信小程序**：「运行 → 运行到小程序模拟器 → 微信开发者工具」，HBuilderX 自动编译并在微信开发者工具中打开（需本机已装微信开发者工具并开启服务端口）
-3. 真机调试时把 `utils/request.uts` 中 `BASE_URL` 改为电脑局域网 IP（如 `http://192.168.x.x:8080/api`）
+- **交付/验证路线为微信小程序（mp-weixin）**：用 HBuilderX（实测 5.34）打开 `mobile-app` 目录，菜单「运行 → 运行到小程序模拟器 → 微信开发者工具」；或命令行编译：`HBuilderX\cli.exe launch mp-weixin --project mobile-app --compile true`。当前 **30 个页面**全部编译通过。
+- H5 / 手机 App 模拟器不是本项目已验证路线，不保证运行效果。
+- 请求地址：`mobile-app/utils/request.uts` 中 `DEFAULT_BASE_URL` 默认是局域网地址（会随 DHCP 变化，仅微信开发者工具本机调试通常走 `127.0.0.1`）。**推荐编译时通过环境变量 `VITE_API_BASE_URL` 覆盖**（如 `VITE_API_BASE_URL=http://127.0.0.1:8080/api` 或电脑局域网 IP），无需改源码；真机预览需填电脑局域网 IP。
+- 注册与找回密码**均不需要短信验证码**；`/api/auth/code` 只是历史兼容保留接口、前端不调用；`app.sms-mock` 仅与遗留短信接口兼容有关。
 
-> 提示：短信验证码在演示模式（`app.sms-mock: true`）下固定为 `123456`，无需安装 Redis。
+## 演示账号与注册/找回密码
 
-## 演示账号与验证码
+| 账号 | 密码 | 角色 | 说明 |
+|------|------|------|------|
+| student01 | 123456 | 学生 | 核心演示账号（订单/报告/消息/候补数据齐全） |
+| tutor01 | 123456 | 老师 | 王老师，已认证/已上架，含待确认/已预约/授课中/已完成订单 |
+| tutor02 | 123456 | 老师 | 李老师，家教信息待审核（管理端「家教审核」演示） |
+| admin | 123456 | 管理员 | 管理后台全部功能 |
 
-| 账号 | 密码 | 角色 |
-|------|------|------|
-| student01 | 123456 | 学生 |
-| tutor01 / tutor02 | 123456 | 老师 |
-| admin | 123456 | 管理员 |
+扩展演示账号（当前演示库/演示基线中）：`student02`、`tutor_t01`~`tutor_t10`、`student_t01`~`student_t05`、`admin_t01`，密码同为 `123456`（用于老师列表分页/排行榜/用户管理/权限扫描等演示）。
 
-注册时验证码固定为 **123456**（演示模式 `app.sms-mock: true`，不依赖 Redis；接入真实短信后置为 false）。
+- **注册**：账号密码 + 密保问题/答案 + 学生/老师资料两步向导，无手机号/验证码；学生年级与辅导科目有白名单校验；老师注册会生成待审核的家教信息；禁止注册管理员。
+- **找回密码**：支持密保问题两步自助重置（先查问题再校验答案，答案不区分英文大小写；连续答错 5 次锁定 15 分钟）；管理员重置密码为兜底手段。
+- 演示基线核心账号（`admin`/`tutor01`/`student01`）额外配置了统一虚构密保：问题「你就读的小学名称」、答案「实验小学」（仅演示数据，详见 `scripts/demo_snapshot/CURATION.md`）。
 
-## 核心业务规则
+## 核心业务与安全规则
 
-- 订单状态机：0待确认 →(老师接单) 1已预约 →(老师开课) 2授课中 →(学生确认完成) 3已完成；4已取消（学生）、5已拒绝（老师）
-- 防并发接单：SQL 条件更新 `updateStatusIf`，仅当状态仍为 0 才可接单
-- 时段冲突校验：同一老师同一日期同一时间段仅允许一个有效预约（状态 0/1/2）；极端并发下由唯一索引 `uk_slot_active` + 显式异常兜底转为友好提示（同一学生同一时段也不可重复预约，由学生行锁 + 业务校验保证）
-- 订单号防碰撞：时间戳 + 6 位随机，插入唯一键冲突时自动换号重试
-- 角色权限：JWT 拦截器统一鉴权，`@RequireRole` 标注方法级角色控制；Web 端路由另加角色守卫（meta.roles），未授权访问重定向工作台
-- 登录安全：登录失败连续 5 次锁定 15 分钟（`app.login.max-fail` / `app.login.lock-minutes` 可调）；注册验证码错误连续 5 次需重新获取（`app.sms.max-fail`）；Redis 不可用时自动降级为进程内限流
-- 生产自检：启动时校验 prod 环境禁止 `app.sms-mock=true`、JWT 密钥必须 ≥32 位且非默认值，否则拒绝启动
-- 评价闭环：学生仅可对已完成订单评价（1-5 分），提交后自动重算老师评分与评价数
+- **订单状态机**：`0待确认 →(老师接单) 1已预约 →(老师开始授课) 2授课中 →(学生确认完成) 3已完成`；`4已取消`（学生/系统超时/管理员代取消）、`5已拒绝`（老师）。完成来源 `finish_source` 区分 `student`（学生确认）/`timeout`（系统超时自动确认）/`admin`（管理员代确认），前端展示对应标签。
+- **超时兜底**：待确认订单按 T1/T2/T3/T4（默认 30m/2h/6h/24h）分级提醒老师/学生、进入管理员待介入列表、超时自动关闭释放时段；授课中订单按 3/7/14 天三阶段提醒学生 → 转管理员「授课超时待确认」→ 超时自动确认完成；管理端可代取消/再催/记违规/代确认完成（写管理员日志并通知双方）。
+- **并发与冲突**：同一老师同一日期同一时段仅允许一个有效订单（状态 0/1/2），由条件更新 + 生成列唯一索引 `uk_slot_active` 兜底；同一学生同一时段也不可重复预约（学生行锁 + 业务校验）；订单号时间戳+6 位随机，唯一键冲突自动换号重试。
+- **评价/信用/处罚**：仅已完成订单可评价（1-5 分），提交后重算老师评分；投诉成立扣信用分并记录违规，按自然月累计违规次数执行限制接单/冻结/封禁（可配置），老师信用分低于阈值不可接新单。
+- **学习报告**：老师为已完成订单填写/更新报告（≤2000 字），学生可按订单查看并在「学习报告」汇总页分页浏览（含展开全文）；课程表支持按月导出标准 iCalendar（`.ics`，学生专用接口）。
+- **消息**：通知（预约/订单/系统）与私信（type=4）分离；支持未读数、会话列表、撤回、删除已读通知、通知详情关联订单直达订单列表；小程序私信页提供按角色区分的快捷回复。
+- **候补队列**：时段被占用时可加入候补；有位置释放时按队列通知并限时确认，过期顺延下一位。
+- **认证与安全**：
+  - JWT 拦截器统一鉴权 + `@RequireRole` 方法级角色控制；`token_version` 机制保证改密/找回/管理员重置后旧 JWT 立即失效；
+  - 登录失败连续 5 次锁定 15 分钟（Redis + 进程内降级）；下单/发消息接口限流；管理端敏感操作写 `admin_log` 审计日志；
+  - 头像（≤5MB）与认证材料/投诉证据（jpg/png/pdf，≤5MB）上传校验，文件存放在 `app.upload.dir`（默认 `E:/毕业设计/project/uploads`，可用 `UPLOAD_DIR` 覆盖），读取需登录/token；
+  - 生产自检：`prod` 环境禁止 `app.sms-mock=true`、要求 `JWT_SECRET` 至少 32 位且非默认值，否则拒绝启动；
+  - 所有用户可控文本在 ICS 导出中按 RFC 5545 转义；列表/看板缓存与批量回填避免 N+1。
 
-## 主要接口一览
+## 主要接口一览（代表）
 
-| 模块 | 接口 | 说明 |
-|------|------|------|
-| 认证 | POST /api/auth/register、/login、GET /code | 注册（手机号+验证码）、登录（JWT）、验证码 |
-| 用户 | PUT /api/users/profile、/password | 修改个人资料、修改密码（需原密码） |
-| 家教 | GET /api/tutors、GET /api/tutors/{id}、POST/PUT /api/tutors | 检索、详情、发布/编辑（发布后待审核） |
-| 家教 | GET /api/tutors/income?month=yyyy-MM | 老师按月收入统计 |
-| 订单 | POST /api/appointments、PUT /{id}/confirm\|reject\|start\|cancel\|finish | 预约下单与状态流转 |
-| 评价 | POST /api/evaluations、GET /api/evaluations/tutor/{userId} | 学生评价、老师评价列表（公开） |
-| 管理 | GET /api/admin/orders?status=、/users、/stats、/logs、/tutors/pending | 订单监管、用户管理、统计、日志、家教审核 |
-| 管理 | POST/PUT/DELETE /api/admin/subjects | 科目分类管理（被引用/有子类禁止删除） |
-| 消息 | GET/POST/PUT/DELETE /api/messages | 站内消息（部分） |
+统一返回 `{code, message, data}`；参数错误 400、未登录/登录过期 401、无权限 403、不存在 404、系统异常 500。完整清单以 `/v3/api-docs` 与 Swagger 页面为准（**107 paths / 118 operations**）。
 
-统一返回 `{code, message, data}`；参数错误 400、未登录/登录过期 401、无权限 403、系统异常 500。
+| 模块 | 代表接口 | 说明 |
+|------|----------|------|
+| 认证 | `POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/forgot/question`、`POST /api/auth/forgot/reset` | 注册（账号密码+密保+角色资料）、登录（JWT）、密保找回两步 |
+| 用户 | `GET/PUT /api/users/profile`、`PUT /api/users/password`、`PUT /api/users/security-question`、`POST /api/users/avatar` | 个人资料、改密（旧 token 失效）、设置密保、上传头像 |
+| 家教 | `GET /api/tutors`、`GET /api/tutors/{id}`、`POST/PUT /api/tutors`、`GET /api/tutors/ranking`、`GET /api/tutors/recommend-ranked`、`GET /api/tutors/income`、`GET /api/tutors/dashboard` | 检索/详情/发布编辑、热门榜、智能推荐、老师收入与看板 |
+| 订单 | `GET/POST /api/appointments`、`PUT /api/appointments/{id}/confirm\|reject\|start\|cancel\|finish`、`POST /api/appointments/{id}/reschedule`、`GET /api/appointments/calendar/export?month=YYYY-MM` | 下单与状态流转、调课、学生课程表导出 .ics |
+| 评价 | `POST /api/evaluations`、`GET /api/evaluations/mine`、`GET /api/evaluations/tutor/{userId}` | 学生评价、我的评价（含老师回复）、老师评价列表（公开） |
+| 学习报告 | `POST /api/reports`、`GET /api/reports/{orderId}`、`GET /api/reports/mine` | 老师提交/更新报告、订单报告查看、学生学习报告汇总 |
+| 消息 | `GET/POST /api/messages`、`GET /api/messages/conversations`、`PUT /api/messages/read`、`POST /api/messages/{id}/recall` | 通知与私信、会话、已读、撤回 |
+| 候补 | `POST /api/waitlist`、`GET /api/waitlist/my`、`GET /api/waitlist/available-slots`、`GET /api/waitlist/tutor-list` | 加入候补、我的候补、可候补时段、老师候补队列 |
+| 收藏/治理 | `POST/DELETE /api/favorites/{tutorId}`、`GET /api/favorites`、`POST /api/complaints`、`GET /api/complaints/my`、`GET /api/tutor/bill`、`GET /api/tutor/bill/export` | 收藏、投诉举报、老师课时账单与 CSV 导出 |
+| 管理端 | `GET /api/admin/stats`、`GET /api/admin/orders`、`GET /api/admin/orders/pending-intervention`、`GET /api/admin/orders/teaching-pending`、`PUT /api/admin/orders/{id}/teaching-finish`、`GET /api/admin/users`、`GET /api/admin/tutors/pending`、`GET/POST/PUT/DELETE /api/admin/subjects`、`GET /api/admin/complaints`、`GET /api/admin/violations`、`GET /api/admin/logs` | 数据统计（含学科分布、老师完课排行 Top5、30 天趋势）、订单监管、待介入两类页签（待确认/授课超时）、用户/审核/科目/投诉/违规/公告/日志 |
 
-## 测试
+## 测试与验证
 
-- 后端单元测试：`mvn test`（当前 286 个用例 / 39 个测试类，覆盖订单状态机、权限、处罚、推荐参数校验、真实并发与列宽边界等）
-- 接口链路验证脚本：`project/.tools/test_*.ps1`（评价/收入/订单监管/科目管理/状态机/用户/限流/异常/生产自检等，均含硬断言）
+- **后端单测（当前最终口径）**：`673 用例 / 86 测试类，0 失败 0 错误 0 跳过`；JaCoCo 全口径 **行 4346/4353 = 99.84%、分支 2697/2780 = 97.01%**。以 Mockito 纯单元测试为主（Service/Controller/工具类），另有少量 `@SpringBootTest` 并发/约束/超时/消息集成测试（事务回滚或隔离数据，不碰真实库）。
+  ```bash
+  set JAVA_HOME=D:\JavaWeb\jdk-17.0.18
+  .tools\apache-maven-3.9.16\bin\mvn.cmd -o -f backend\pom.xml verify
+  ```
+  报告：`backend/target/site/jacoco/index.html`（`verify` 阶段自动执行 JaCoCo）。
+- **Web**：`npm run build`（`vue-tsc --noEmit` + `vite build`）通过。
+- **小程序**：HBuilderX CLI 编译 mp-weixin **30 个页面全部成功**。
+- **真实闭环/隔离链路**：演示重置脚本、订单状态机、授课超时、候补、消息、课程表导出、学习报告等均有隔离库/隔离端口/无头浏览器端到端验证记录；证据与逐轮记录见 `docs/测试证据-*/`、`docs/交接单-2026-12-06-收尾版.md`、`新对话速览/01-交接单-当前状态.md` 及 `docs/任务报告-*.md`（`docs/` 按项目惯例不提交 git）。
+- 历史脚本 `.tools/test_*.ps1` 为早期手工验证脚本，部分接口/口径已过时，以当前自动化测试与 `scripts/` 脚本为准。
+
+## 答辩演示数据重置（重要：仅本地演示库）
+
+答辩现场演示数据被弄乱、演示账号被锁/订单都完成后，可用 `scripts/demo_reset.py` 一键恢复到经过核验的干净演示基线。
+
+- **适用场景与前提**：仅限本地演示库（`127.0.0.1`/`localhost`，库名 `tutor_platform`、`tutor_platform_demo`、`tutor_platform_*_demo`/`tutor_platform_*_test`）；**不是生产备份恢复工具**，拒绝非本地主机与白名单外的库名。脚本依赖 Python 3.8+ 与 `pymysql`（本机用 `E:\Users\33846\AppData\Local\Programs\Python\Python38\python.exe`）；本机存在 MySQL 官方 `mysqldump`/`mysql` 时优先使用（自动探测 `D:\Program Files\MySQL\MySQL Server 8.0\bin`），找不到时自动退回纯 pymysql 导出/导入。
+- **基线内容**：`scripts/demo_snapshot/baseline.sql`（16 张表完整结构+脱敏虚构演示数据，SHA-256 记录在 `manifest.json`，每次执行前校验，缺失/篡改拒绝执行）。基线含 21 个虚构用户（`admin`/`tutor01`/`tutor02`/`student01` + 扩展账号）、6 个科目、12 条家教（11 上架 + 1 待审核）、26 条订单（状态 0:2、1:5、2:1、3:7、4:10、5:1，含 1 条授课中订单与 `student`/`timeout`/`admin` 三种完成来源样例）、6 份学习报告、6 条评价、3 条投诉、4 条候补、35 条消息等；整理明细与理由见 `scripts/demo_snapshot/CURATION.md`。
+- **日期重基准**：每次 `reset --yes` 恢复后，脚本把基线所有非生成列 DATE/DATETIME 字段按 `now - 2026-12-27 09:00:00` 平移（DATE 按日历天数、DATETIME 按秒），保证待确认单永远是「刚下单 8/16 分钟前」、已预约/授课中/调课/候补日期始终在未来、历史订单仍在过去，定时任务不会刚恢复就把演示单关闭/提醒/完成。消息/公告/报告正文里的日期文字是静态文本，不随重基准改写（订单号、状态、时间字段均正确）。
+- **标准命令**（在 `project` 目录下）：
+  ```bash
+  # 1) 只读检查（推荐每次先看）：目标库、基线摘要、当前行数对比、后端端口/Redis 状态
+  E:\Users\33846\AppData\Local\Programs\Python\Python38\python.exe scripts\demo_reset.py status
+
+  # 2) 演练（默认只打印计划，不写任何数据）
+  ... scripts\demo_reset.py reset
+
+  # 3) 正式重置：先停掉 8080 后端，再执行
+  ... scripts\demo_reset.py reset --yes
+
+  # 只备份当前库（不覆盖）
+  ... scripts\demo_reset.py reset --backup-only
+
+  # 用备份回滚（会先自动备份当前库，再导入指定备份，不做日期重基准）
+  ... scripts\demo_reset.py restore-backup --file docs\demo-backups\before-reset-YYYYMMDD-HHMMSS.sql --yes
+  ```
+  隔离库演练示例：`... scripts\demo_reset.py reset --database tutor_platform_reset_test --redis-db 15 --backend-port 18081 --yes`。
+- **安全保护**：`reset` 必须显式 `--yes`（不会单次回车确认）；只允许本地主机与白名单演示库；执行前自动把当前库完整 dump 到 `docs/demo-backups/before-reset-YYYYMMDD-HHMMSS.sql`（不自动删除历史备份，备份失败立即中止）；检测到后端端口（默认 8080）正在监听会中止；恢复后校验表数/行数/订单状态分布/核心账号/时间健康，不一致返回非 0 并保留备份路径；日志不打印密码。
+- **Redis 清理**：恢复成功后仅对指定 DB 执行 `FLUSHDB`（默认 db0，绝不 `FLUSHALL`）；Redis 不可用只告警，不阻断数据库恢复（之后建议手动清理或重启后端）。
+- **标准流程**：停 8080 后端 → `demo_reset.py reset --yes` → 启动后端（`java -jar backend/target/tutor-platform-backend-1.0.0.jar --spring.profiles.active=dev`）→ 用 `student01`/`tutor01`/`tutor02`/`admin`（密码 `123456`）登录冒烟。
+- **会覆盖目标库全部数据并清理 Redis 当前 DB**；若当前库有需要保留的数据，请先确认 `before-reset-*.sql` 备份或用 `--backup-only` 额外备份。回滚到重置前状态用上面的 `restore-backup` 命令（或 `mysql` 导入备份 SQL）；回滚旧备份后日期可能过期，可再 `reset --yes` 回到演示基线。
+
+## 环境变量速查
+
+| 变量 | 作用 | 默认值（dev） |
+|------|------|---------------|
+| `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` | 后端 MySQL 连接 | `localhost` / `3306` / `root` / `root` |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | Redis 连接（不可用自动降级） | `localhost` / `6379` / 空 |
+| `JWT_SECRET` | JWT 签名密钥（prod 必须覆盖且 ≥32 位非默认值） | 仅 dev 默认值，不在此列出 |
+| `UPLOAD_DIR` | 头像/认证材料/投诉证据存储目录 | `E:/毕业设计/project/uploads` |
+| `LOG_LEVEL` | 后端日志级别 | `INFO` |
+| `VITE_API_BASE_URL` | 小程序/移动端构建时覆盖请求基地址 | `utils/request.uts` 默认 LAN 地址（会随 DHCP 变化） |
+
+> `docs/`、`.tools/`、`target/`、`node_modules/`、`unpackage/` 已按项目惯例不提交 git；论文/报告类文档位于项目外 `E:\毕业设计\`，不在本仓库内。
