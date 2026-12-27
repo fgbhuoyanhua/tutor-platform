@@ -113,7 +113,7 @@ npm run build      # vue-tsc --noEmit && vite build
 
 ## 测试与验证
 
-- **后端单测（当前最终口径）**：`673 用例 / 86 测试类，0 失败 0 错误 0 跳过`；JaCoCo 全口径 **行 4346/4353 = 99.84%、分支 2697/2780 = 97.01%**。以 Mockito 纯单元测试为主（Service/Controller/工具类），另有少量 `@SpringBootTest` 并发/约束/超时/消息集成测试（事务回滚或隔离数据，不碰真实库）。
+- **后端单测（当前最终口径）**：`673 用例 / 86 测试类，0 失败 0 错误 0 跳过`；JaCoCo 全口径 **行 4346/4353 = 99.84%、分支 2697/2780 = 97.01%**。以 Mockito 纯单元测试为主（Service/Controller/工具类），另有少量 `@SpringBootTest` 并发/约束/超时/消息集成测试：默认连接本机开发库 `tutor_platform`，依靠 `@Transactional` 回滚，测后无残留（建议使用独立测试库运行；测试不会修改演示账号或保留业务数据）。
   ```bash
   set JAVA_HOME=D:\JavaWeb\jdk-17.0.18
   .tools\apache-maven-3.9.16\bin\mvn.cmd -o -f backend\pom.xml verify
