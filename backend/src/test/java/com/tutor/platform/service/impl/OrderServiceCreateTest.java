@@ -78,7 +78,7 @@ class OrderServiceCreateTest {
         return u;
     }
 
-    private TutorEntity tutor(long userId, int status) {
+    private TutorEntity tutor(long userId, Integer status) {
         TutorEntity t = new TutorEntity();
         t.setId(1L);
         t.setUserId(userId);
@@ -109,6 +109,15 @@ class OrderServiceCreateTest {
     void rejectWhenTutorNotApproved() {
         when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, 0));
         assertThrows(BizException.class, () -> orderService.create(10L, dto()));
+    }
+
+    @Test
+    @DisplayName("家教状态为 null（脏数据）：拒绝下单并提示未上架，不抛 NPE")
+    void rejectWhenTutorStatusNull() {
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, null));
+        BizException e = assertThrows(BizException.class, () -> orderService.create(10L, dto()));
+        assertEquals("家教信息不存在或未上架", e.getMessage());
+        verify(appointmentMapper, never()).insert(any(AppointmentEntity.class));
     }
 
     @Test

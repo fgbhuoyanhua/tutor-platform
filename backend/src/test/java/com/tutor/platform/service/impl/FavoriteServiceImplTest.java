@@ -57,7 +57,7 @@ class FavoriteServiceImplTest {
         service = new FavoriteServiceImpl(favoriteMapper, tutorMapper, tutorService);
     }
 
-    private TutorEntity tutor(Long id, int status) {
+    private TutorEntity tutor(Long id, Integer status) {
         TutorEntity t = new TutorEntity();
         t.setId(id);
         t.setStatus(status);
@@ -78,6 +78,16 @@ class FavoriteServiceImplTest {
     @DisplayName("收藏：老师未上架 → 400")
     void addRejectsOfflineTutor() {
         when(tutorMapper.selectById(2L)).thenReturn(tutor(2L, 0));
+        BizException e = assertThrows(BizException.class, () -> service.add(10L, 2L));
+        assertEquals(400, e.getCode());
+        assertEquals("老师不存在或未上架", e.getMessage());
+        verify(favoriteMapper, never()).insert(any(FavoriteEntity.class));
+    }
+
+    @Test
+    @DisplayName("收藏：老师状态为 null（脏数据）→ 按未上架返回 400，不抛 NPE")
+    void addRejectsTutorWithNullStatus() {
+        when(tutorMapper.selectById(2L)).thenReturn(tutor(2L, null));
         BizException e = assertThrows(BizException.class, () -> service.add(10L, 2L));
         assertEquals(400, e.getCode());
         assertEquals("老师不存在或未上架", e.getMessage());

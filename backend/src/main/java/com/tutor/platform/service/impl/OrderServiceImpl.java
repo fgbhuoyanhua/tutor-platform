@@ -95,7 +95,7 @@ public class OrderServiceImpl implements OrderService {
             tutorMapper.lockById(dto.getTutorId());
         }
         TutorEntity tutor = tutorMapper.selectById(dto.getTutorId());
-        if (tutor == null || tutor.getStatus() != 1) {
+        if (tutor == null || tutor.getStatus() == null || tutor.getStatus() != 1) {
             throw new BizException("家教信息不存在或未上架");
         }
         if (tutor.getUserId().equals(studentId)) {

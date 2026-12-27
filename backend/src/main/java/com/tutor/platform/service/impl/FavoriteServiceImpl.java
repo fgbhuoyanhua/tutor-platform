@@ -28,7 +28,7 @@ public class FavoriteServiceImpl implements FavoriteService {
     @Override
     public void add(Long studentId, Long tutorId) {
         TutorEntity tutor = tutorMapper.selectById(tutorId);
-        if (tutor == null || tutor.getStatus() != 1) {
+        if (tutor == null || tutor.getStatus() == null || tutor.getStatus() != 1) {
             throw new BizException(400, "老师不存在或未上架");
         }
         FavoriteEntity f = new FavoriteEntity();
