@@ -2,6 +2,7 @@ package com.tutor.platform.controller;
 
 import com.tutor.platform.common.ApiResponse;
 import com.tutor.platform.common.UserContext;
+import com.tutor.platform.dto.TutorAvailabilityBatchExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilityExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilitySaveDTO;
 import com.tutor.platform.security.RequireRole;
@@ -55,12 +56,26 @@ public class TutorAvailabilityController {
         return ApiResponse.ok(tutorAvailabilityService.saveException(UserContext.getUid(), dto));
     }
 
+    @Operation(summary = "老师批量设置日期例外（批量节假日/连续停课，区间×指定时段或四档全部）")
+    @PutMapping("/availability/exceptions/batch")
+    @RequireRole({UserContext.ROLE_TUTOR})
+    public ApiResponse<TutorAvailabilityVO> saveExceptionBatch(@RequestBody TutorAvailabilityBatchExceptionDTO dto) {
+        return ApiResponse.ok(tutorAvailabilityService.saveExceptionBatch(UserContext.getUid(), dto));
+    }
+
     @Operation(summary = "老师删除日期例外（不存在返回404）")
     @DeleteMapping("/availability/exceptions")
     @RequireRole({UserContext.ROLE_TUTOR})
     public ApiResponse<TutorAvailabilityVO> deleteException(@RequestParam("date") String date,
                                                            @RequestParam("timeSlot") String timeSlot) {
         return ApiResponse.ok(tutorAvailabilityService.deleteException(UserContext.getUid(), date, timeSlot));
+    }
+
+    @Operation(summary = "老师清理自己的过期日期例外（仅删除今天之前的例外）")
+    @DeleteMapping("/availability/exceptions/expired")
+    @RequireRole({UserContext.ROLE_TUTOR})
+    public ApiResponse<Integer> cleanupExpiredExceptions() {
+        return ApiResponse.ok(tutorAvailabilityService.cleanupExpiredExceptions(UserContext.getUid()));
     }
 
     @Operation(summary = "公开查询老师指定日期区间每日可约时段（只读，不返回备注/模板细节）")

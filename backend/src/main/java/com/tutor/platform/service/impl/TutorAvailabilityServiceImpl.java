@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.BookingRules;
 import com.tutor.platform.common.UserContext;
+import com.tutor.platform.dto.TutorAvailabilityBatchExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilityExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilitySaveDTO;
 import com.tutor.platform.entity.AppointmentEntity;
@@ -26,6 +27,7 @@ import com.tutor.platform.vo.TutorUpcomingActiveOrderVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -40,6 +42,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -149,6 +152,116 @@ public class TutorAvailabilityServiceImpl implements TutorAvailabilityService {
         Map<String, Boolean> newEffective = computeEffective(today, max, ruleMap, configured, newExMap);
         dispatchScheduleChange(tutorUserId, diffNewlyUnavailable(oldEffective, newEffective));
         return buildVO(tutorUserId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TutorAvailabilityVO saveExceptionBatch(Long tutorUserId, TutorAvailabilityBatchExceptionDTO dto) {
+        if (dto == null) {
+            throw new BizException(400, "请求参数不能为空");
+        }
+        LocalDate start = requireExceptionDate(parseDate(dto.getStartDate(), "开始日期不能为空"));
+        LocalDate end = requireExceptionDate(parseDate(dto.getEndDate(), "结束日期不能为空"));
+        if (start.isAfter(end)) {
+            throw new BizException(400, "开始日期不能晚于结束日期");
+        }
+        if (dto.getAvailable() == null) {
+            throw new BizException(400, "available不能为空");
+        }
+        String note = normalizeNote(dto.getNote());
+        List<String> slots = resolveBatchSlots(dto.getTimeSlots());
+        LocalDate today = BookingRules.today();
+        LocalDate max = today.plusDays(MAX_RANGE_DAYS);
+        List<TutorAvailabilityRuleEntity> ruleRows = safeList(ruleMapper.selectList(new LambdaQueryWrapper<TutorAvailabilityRuleEntity>()
+                .eq(TutorAvailabilityRuleEntity::getTutorId, tutorUserId)));
+        List<TutorScheduleExceptionEntity> exRows = safeList(exceptionMapper.selectList(new LambdaQueryWrapper<TutorScheduleExceptionEntity>()
+                .eq(TutorScheduleExceptionEntity::getTutorId, tutorUserId)
+                .between(TutorScheduleExceptionEntity::getExceptionDate, today, max)));
+        Map<String, Boolean> ruleMap = indexRules(ruleRows);
+        boolean configured = !ruleRows.isEmpty();
+        Map<String, Boolean> oldExMap = indexExceptions(exRows);
+        Map<String, Boolean> oldEffective = computeEffective(today, max, ruleMap, configured, oldExMap);
+        Map<String, TutorScheduleExceptionEntity> existingMap = new HashMap<>();
+        for (TutorScheduleExceptionEntity row : exRows) {
+            if (row != null && row.getExceptionDate() != null && row.getTimeSlot() != null) {
+                existingMap.put(row.getExceptionDate() + "|" + row.getTimeSlot(), row);
+            }
+        }
+        Map<String, Boolean> newExMap = new HashMap<>(oldExMap);
+        for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+            for (String slot : slots) {
+                String key = d + "|" + slot;
+                TutorScheduleExceptionEntity existing = existingMap.get(key);
+                if (existing != null) {
+                    existing.setAvailable(dto.getAvailable());
+                    existing.setNote(note);
+                    exceptionMapper.updateById(existing);
+                } else {
+                    TutorScheduleExceptionEntity entity = new TutorScheduleExceptionEntity();
+                    entity.setTutorId(tutorUserId);
+                    entity.setExceptionDate(d);
+                    entity.setTimeSlot(slot);
+                    entity.setAvailable(dto.getAvailable());
+                    entity.setNote(note);
+                    try {
+                        exceptionMapper.insert(entity);
+                    } catch (DuplicateKeyException e) {
+                        // 并发下同 (tutor,date,slot) 唯一键冲突：转为更新，保证批量 upsert 幂等
+                        TutorScheduleExceptionEntity concurrent = findException(tutorUserId, d, slot);
+                        if (concurrent == null) {
+                            throw new BizException(500, "批量保存例外失败，请重试");
+                        }
+                        concurrent.setAvailable(dto.getAvailable());
+                        concurrent.setNote(note);
+                        exceptionMapper.updateById(concurrent);
+                    }
+                    existingMap.put(key, entity);
+                }
+                newExMap.put(key, dto.getAvailable());
+            }
+        }
+        Map<String, Boolean> newEffective = computeEffective(today, max, ruleMap, configured, newExMap);
+        dispatchScheduleChange(tutorUserId, diffNewlyUnavailable(oldEffective, newEffective));
+        return buildVO(tutorUserId);
+    }
+
+    private List<String> resolveBatchSlots(List<String> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return new ArrayList<>(BookingRules.TIME_SLOTS);
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        for (String s : raw) {
+            String slot = BookingRules.requireValidSlot(s);
+            if (!seen.add(slot)) {
+                throw new BizException(400, "时段存在重复");
+            }
+        }
+        return new ArrayList<>(seen);
+    }
+
+    @Override
+    public int cleanupExpiredExceptions(Long tutorUserId) {
+        LocalDate today = BookingRules.today();
+        LambdaQueryWrapper<TutorScheduleExceptionEntity> qw = new LambdaQueryWrapper<>();
+        qw.lt(TutorScheduleExceptionEntity::getExceptionDate, today);
+        if (tutorUserId != null) {
+            qw.eq(TutorScheduleExceptionEntity::getTutorId, tutorUserId);
+        }
+        int deleted = exceptionMapper.delete(qw);
+        if (deleted > 0) {
+            log.info("[教师排班] 已清理过期日期例外 {} 条 tutorUserId={}", deleted, tutorUserId);
+        }
+        return deleted;
+    }
+
+    /** 定时清理历史过期例外（默认每天 03:30，可通过 app.availability.cleanup-cron 覆盖）；异常不外抛避免调度线程终止 */
+    @Scheduled(cron = "${app.availability.cleanup-cron:0 30 3 * * ?}")
+    public void scheduledCleanupExpiredExceptions() {
+        try {
+            cleanupExpiredExceptions(null);
+        } catch (Exception e) {
+            log.warn("[教师排班] 定时清理过期日期例外失败: {}", e.getMessage());
+        }
     }
 
     @Override

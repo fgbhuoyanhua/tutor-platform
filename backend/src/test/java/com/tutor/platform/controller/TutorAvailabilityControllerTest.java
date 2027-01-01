@@ -3,6 +3,7 @@ package com.tutor.platform.controller;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.GlobalExceptionHandler;
 import com.tutor.platform.common.UserContext;
+import com.tutor.platform.dto.TutorAvailabilityBatchExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilityExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilitySaveDTO;
 import com.tutor.platform.security.JwtInterceptor;
@@ -116,6 +117,12 @@ class TutorAvailabilityControllerTest {
         mockMvc.perform(delete("/api/tutors/availability/exceptions").param("date", "2027-01-05").param("timeSlot", "09:00-11:00"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
+        mockMvc.perform(put("/api/tutors/availability/exceptions/batch").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+        mockMvc.perform(delete("/api/tutors/availability/exceptions/expired"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
         verifyNoInteractions(service);
     }
 
@@ -138,6 +145,11 @@ class TutorAvailabilityControllerTest {
             mockMvc.perform(delete("/api/tutors/availability/exceptions").header("Authorization", "Bearer " + token)
                             .param("date", "2027-01-05").param("timeSlot", "09:00-11:00"))
                     .andExpect(status().isForbidden());
+            mockMvc.perform(put("/api/tutors/availability/exceptions/batch").header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(delete("/api/tutors/availability/exceptions/expired").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
         }
         verifyNoInteractions(service);
     }
@@ -150,7 +162,9 @@ class TutorAvailabilityControllerTest {
         when(service.getMyAvailability(2L)).thenReturn(vo);
         when(service.saveMyAvailability(eq(2L), any(TutorAvailabilitySaveDTO.class))).thenReturn(vo);
         when(service.saveException(eq(2L), any(TutorAvailabilityExceptionDTO.class))).thenReturn(vo);
+        when(service.saveExceptionBatch(eq(2L), any(TutorAvailabilityBatchExceptionDTO.class))).thenReturn(vo);
         when(service.deleteException(2L, "2027-01-05", "09:00-11:00")).thenReturn(vo);
+        when(service.cleanupExpiredExceptions(2L)).thenReturn(4);
 
         mockMvc.perform(get("/api/tutors/availability").header("Authorization", "Bearer tutor-tok"))
                 .andExpect(status().isOk())
@@ -169,11 +183,22 @@ class TutorAvailabilityControllerTest {
                         .param("date", "2027-01-05").param("timeSlot", "09:00-11:00"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
+        mockMvc.perform(put("/api/tutors/availability/exceptions/batch").header("Authorization", "Bearer tutor-tok")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startDate\":\"2027-01-05\",\"endDate\":\"2027-01-06\",\"available\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+        mockMvc.perform(delete("/api/tutors/availability/exceptions/expired").header("Authorization", "Bearer tutor-tok"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data").value(4));
 
         verify(service).getMyAvailability(2L);
         verify(service).saveMyAvailability(eq(2L), any(TutorAvailabilitySaveDTO.class));
         verify(service).saveException(eq(2L), any(TutorAvailabilityExceptionDTO.class));
+        verify(service).saveExceptionBatch(eq(2L), any(TutorAvailabilityBatchExceptionDTO.class));
         verify(service).deleteException(2L, "2027-01-05", "09:00-11:00");
+        verify(service).cleanupExpiredExceptions(2L);
         assertNull(UserContext.getUid());
     }
 
@@ -228,6 +253,10 @@ class TutorAvailabilityControllerTest {
                 PutMapping.class, "/availability/exceptions");
         assertPrivate(TutorAvailabilityController.class.getMethod("deleteException", String.class, String.class),
                 DeleteMapping.class, "/availability/exceptions");
+        assertPrivate(TutorAvailabilityController.class.getMethod("saveExceptionBatch", TutorAvailabilityBatchExceptionDTO.class),
+                PutMapping.class, "/availability/exceptions/batch");
+        assertPrivate(TutorAvailabilityController.class.getMethod("cleanupExpiredExceptions"),
+                DeleteMapping.class, "/availability/exceptions/expired");
 
         Method slots = TutorAvailabilityController.class.getMethod("getAvailableSlots", Long.class, String.class, String.class);
         assertNotNull(slots.getAnnotation(GetMapping.class));

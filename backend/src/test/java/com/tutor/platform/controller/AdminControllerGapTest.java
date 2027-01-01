@@ -65,6 +65,7 @@ class AdminControllerGapTest {
     @Mock OrderTimeoutProperties orderTimeoutProperties;
     @Mock UserStatusCache userStatusCache;
     @Mock CacheEvictor cacheEvictor;
+    @Mock com.tutor.platform.service.TutorAvailabilityService tutorAvailabilityService;
     @InjectMocks AdminController controller;
 
     @Test

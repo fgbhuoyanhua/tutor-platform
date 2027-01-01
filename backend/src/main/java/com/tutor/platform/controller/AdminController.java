@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tutor.platform.common.ApiResponse;
+import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.CacheEvictor;
 import com.tutor.platform.config.PenaltyProperties;
 import com.tutor.platform.config.OrderTimeoutProperties;
@@ -11,6 +12,9 @@ import com.tutor.platform.common.MaskUtil;
 import com.tutor.platform.common.PageParam;
 import com.tutor.platform.common.PageResult;
 import com.tutor.platform.common.UserContext;
+import com.tutor.platform.dto.TutorAvailabilityBatchExceptionDTO;
+import com.tutor.platform.dto.TutorAvailabilityExceptionDTO;
+import com.tutor.platform.dto.TutorAvailabilitySaveDTO;
 import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.AdminLogEntity;
 import com.tutor.platform.entity.SubjectEntity;
@@ -31,11 +35,13 @@ import com.tutor.platform.security.AdminLog;
 import com.tutor.platform.security.RequireRole;
 import com.tutor.platform.security.UserStatusCache;
 import com.tutor.platform.service.OrderService;
+import com.tutor.platform.service.TutorAvailabilityService;
 import com.tutor.platform.service.TutorService;
 import com.tutor.platform.service.UserService;
 import com.tutor.platform.vo.AdminTutorAuditVO;
 import com.tutor.platform.vo.AdminUserVO;
 import com.tutor.platform.vo.OrderVO;
+import com.tutor.platform.vo.TutorAvailabilityVO;
 import com.tutor.platform.vo.TutorOptionVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -81,6 +87,7 @@ public class AdminController {
     private final OrderTimeoutProperties orderTimeoutProperties;
     private final UserStatusCache userStatusCache;
     private final CacheEvictor cacheEvictor;
+    private final TutorAvailabilityService tutorAvailabilityService;
 
     @Operation(summary = "全量订单监管（按状态/关键词/授课日期筛选）")
     @GetMapping("/orders")
@@ -250,6 +257,74 @@ public class AdminController {
                     .build());
         }
         return ApiResponse.ok(result);
+    }
+
+    @Operation(summary = "管理员查看指定老师可授课排班（周模板+日期例外+未来30天未完成订单计数）")
+    @GetMapping("/tutors/{tutorUserId}/availability")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    public ApiResponse<TutorAvailabilityVO> tutorAvailability(@PathVariable Long tutorUserId) {
+        requireTutorRole(tutorUserId);
+        return ApiResponse.ok(tutorAvailabilityService.getMyAvailability(tutorUserId));
+    }
+
+    @Operation(summary = "管理员保存指定老师周可授课模板（干预）")
+    @PutMapping("/tutors/{tutorUserId}/availability")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "干预老师排班模板", targetType = "tutor", target = "#tutorUserId",
+            detail = "'管理员保存老师周模板（28条）'")
+    public ApiResponse<TutorAvailabilityVO> saveTutorAvailability(@PathVariable Long tutorUserId,
+                                                                  @RequestBody TutorAvailabilitySaveDTO dto) {
+        requireTutorRole(tutorUserId);
+        return ApiResponse.ok(tutorAvailabilityService.saveMyAvailability(tutorUserId, dto));
+    }
+
+    @Operation(summary = "管理员设置指定老师日期例外（停课/加开）")
+    @PutMapping("/tutors/{tutorUserId}/availability/exceptions")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "干预老师日期例外", targetType = "tutor", target = "#tutorUserId",
+            detail = "#dto.date + ' ' + #dto.timeSlot + (#dto.available != null && #dto.available ? ' 临时加开' : ' 停课')")
+    public ApiResponse<TutorAvailabilityVO> saveTutorAvailabilityException(@PathVariable Long tutorUserId,
+                                                                           @RequestBody TutorAvailabilityExceptionDTO dto) {
+        requireTutorRole(tutorUserId);
+        return ApiResponse.ok(tutorAvailabilityService.saveException(tutorUserId, dto));
+    }
+
+    @Operation(summary = "管理员批量设置指定老师日期例外（批量节假日/连续停课）")
+    @PutMapping("/tutors/{tutorUserId}/availability/exceptions/batch")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "批量干预老师排班", targetType = "tutor", target = "#tutorUserId",
+            detail = "#dto.startDate + '~' + #dto.endDate + (#dto.available != null && #dto.available ? ' 批量加开' : ' 批量停课')")
+    public ApiResponse<TutorAvailabilityVO> saveTutorAvailabilityExceptionBatch(@PathVariable Long tutorUserId,
+                                                                                @RequestBody TutorAvailabilityBatchExceptionDTO dto) {
+        requireTutorRole(tutorUserId);
+        return ApiResponse.ok(tutorAvailabilityService.saveExceptionBatch(tutorUserId, dto));
+    }
+
+    @Operation(summary = "管理员删除指定老师日期例外")
+    @DeleteMapping("/tutors/{tutorUserId}/availability/exceptions")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "删除老师日期例外", targetType = "tutor", target = "#tutorUserId",
+            detail = "#date + ' ' + #timeSlot")
+    public ApiResponse<TutorAvailabilityVO> deleteTutorAvailabilityException(@PathVariable Long tutorUserId,
+                                                                             @RequestParam("date") String date,
+                                                                             @RequestParam("timeSlot") String timeSlot) {
+        requireTutorRole(tutorUserId);
+        return ApiResponse.ok(tutorAvailabilityService.deleteException(tutorUserId, date, timeSlot));
+    }
+
+    @Operation(summary = "管理员清理全部老师过期日期例外（仅删除今天之前的例外）")
+    @DeleteMapping("/availability/exceptions/expired")
+    @RequireRole({UserContext.ROLE_ADMIN})
+    @AdminLog(action = "清理过期日期例外", detail = "'清理全部老师过期日期例外'")
+    public ApiResponse<Integer> cleanupExpiredAvailabilityExceptions() {
+        return ApiResponse.ok(tutorAvailabilityService.cleanupExpiredExceptions(null));
+    }
+
+    private void requireTutorRole(Long tutorUserId) {
+        UserEntity u = tutorUserId == null ? null : userMapper.selectById(tutorUserId);
+        if (u == null || u.getRole() == null || u.getRole() != UserContext.ROLE_TUTOR) {
+            throw new BizException(404, "老师不存在或不是老师账号");
+        }
     }
 
     @Operation(summary = "违规筛选下拉：全部老师账号（按 user_id 去重，含待审/下架）")

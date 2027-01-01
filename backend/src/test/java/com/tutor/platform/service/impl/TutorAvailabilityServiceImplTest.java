@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.tutor.platform.common.BizException;
 import com.tutor.platform.common.BookingRules;
 import com.tutor.platform.common.UserContext;
+import com.tutor.platform.dto.TutorAvailabilityBatchExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilityExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilitySaveDTO;
 import com.tutor.platform.entity.AppointmentEntity;
@@ -157,6 +158,17 @@ class TutorAvailabilityServiceImplTest {
         TutorAvailabilityExceptionDTO dto = new TutorAvailabilityExceptionDTO();
         dto.setDate(date);
         dto.setTimeSlot(slot);
+        dto.setAvailable(available);
+        dto.setNote(note);
+        return dto;
+    }
+
+    private TutorAvailabilityBatchExceptionDTO batchDto(String start, String end, List<String> slots,
+                                                        Boolean available, String note) {
+        TutorAvailabilityBatchExceptionDTO dto = new TutorAvailabilityBatchExceptionDTO();
+        dto.setStartDate(start);
+        dto.setEndDate(end);
+        dto.setTimeSlots(slots);
         dto.setAvailable(available);
         dto.setNote(note);
         return dto;
@@ -1011,6 +1023,159 @@ class TutorAvailabilityServiceImplTest {
         assertEquals(2, vo.getExceptions().size());
         assertEquals(S1, vo.getExceptions().get(0).getTimeSlot());
         assertEquals(S4, vo.getExceptions().get(1).getTimeSlot());
+    }
+
+    // ------------------------------------------------------------------
+    // 批量日期例外 / 历史例外清理
+    // ------------------------------------------------------------------
+    @Test
+    @DisplayName("批量停课：区间×四档插入例外，活跃订单/候补仅通知一次")
+    void saveExceptionBatchAllSlotsNotifiesOnce() {
+        LocalDate start = BookingRules.today().plusDays(2);
+        LocalDate end = start.plusDays(1);
+        when(ruleMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        AppointmentEntity activeOrder = order(8L, 80L, "T20270101000008", 1);
+        java.util.concurrent.atomic.AtomicInteger orderCalls = new java.util.concurrent.atomic.AtomicInteger();
+        when(appointmentMapper.selectList(any())).thenAnswer(inv ->
+                orderCalls.getAndIncrement() == 0 ? List.of(activeOrder) : null);
+        WaitlistEntity w = waitlistRow(800L, 81L, 0);
+        java.util.concurrent.atomic.AtomicInteger waitCalls = new java.util.concurrent.atomic.AtomicInteger();
+        when(waitlistMapper.selectActiveBySlot(anyLong(), any(), anyString())).thenAnswer(inv ->
+                waitCalls.getAndIncrement() == 0 ? List.of(w) : null);
+        when(waitlistMapper.cancelIfActive(800L)).thenReturn(1);
+
+        TutorAvailabilityVO vo = service.saveExceptionBatch(TUTOR_ID,
+                batchDto(start.toString(), end.toString(), null, false, "  国庆停课  "));
+
+        assertNotNull(vo);
+        ArgumentCaptor<TutorScheduleExceptionEntity> captor = ArgumentCaptor.forClass(TutorScheduleExceptionEntity.class);
+        verify(exceptionMapper, times(8)).insert(captor.capture());
+        assertTrue(captor.getAllValues().stream().allMatch(e -> Boolean.FALSE.equals(e.getAvailable()) && "国庆停课".equals(e.getNote())));
+        verify(appointmentMapper, times(8)).selectList(any(LambdaQueryWrapper.class));
+        verify(waitlistMapper, times(8)).selectActiveBySlot(anyLong(), any(), anyString());
+        verify(messageService, times(2)).send(anyLong(), anyLong(), anyInt(), anyString());
+        verify(messageService).send(eq(0L), eq(80L), eq(3), contains("订单号：T20270101000008"));
+        verify(messageService).send(eq(0L), eq(81L), eq(3), contains("您的候补（" + start + " " + S1 + "）已取消"));
+    }
+
+    @Test
+    @DisplayName("批量加开：已有例外覆盖更新、缺失插入，重新开放不通知")
+    void saveExceptionBatchUpdatesExistingAndReopenNoNotify() {
+        LocalDate date = BookingRules.today().plusDays(3);
+        TutorScheduleExceptionEntity existing = exceptionEntity(77L, date, S1, false, "旧停课");
+        when(ruleMapper.selectList(any())).thenReturn(ruleRows(true));
+        when(exceptionMapper.selectList(any())).thenReturn(List.of(existing));
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+
+        TutorAvailabilityVO vo = service.saveExceptionBatch(TUTOR_ID,
+                batchDto(date.toString(), date.toString(), null, true, "恢复"));
+
+        assertNotNull(vo);
+        verify(exceptionMapper).updateById(existing);
+        assertTrue(existing.getAvailable());
+        assertEquals("恢复", existing.getNote());
+        verify(exceptionMapper, times(3)).insert(any(TutorScheduleExceptionEntity.class));
+        verifyNoInteractions(appointmentMapper, waitlistMapper, messageService);
+    }
+
+    @Test
+    @DisplayName("批量例外并发唯一键冲突：捕获后重试更新；重试仍不存在返回500")
+    void saveExceptionBatchDuplicateKeyRetry() {
+        LocalDate date = BookingRules.today().plusDays(4);
+        TutorScheduleExceptionEntity concurrent = exceptionEntity(88L, date, S2, false, null);
+        when(ruleMapper.selectList(any())).thenReturn(ruleRows(true));
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectOne(any())).thenReturn(concurrent, (TutorScheduleExceptionEntity) null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        doThrow(new DuplicateKeyException("dup")).when(exceptionMapper).insert(any());
+
+        service.saveExceptionBatch(TUTOR_ID, batchDto(date.toString(), date.toString(), List.of(S2), true, "加开"));
+        verify(exceptionMapper).updateById(concurrent);
+        assertTrue(concurrent.getAvailable());
+
+        TutorAvailabilityServiceImpl svc2 = new TutorAvailabilityServiceImpl(ruleMapper, exceptionMapper, userMapper,
+                appointmentMapper, waitlistMapper, messageService);
+        assertBiz(500, "批量保存例外失败，请重试",
+                () -> svc2.saveExceptionBatch(TUTOR_ID, batchDto(date.toString(), date.toString(), List.of(S3), false, null)));
+    }
+
+    @Test
+    @DisplayName("批量例外参数校验：空参数/日期/范围/available/时段非法或重复/备注超长均400且不写库")
+    void saveExceptionBatchValidation() {
+        LocalDate today = BookingRules.today();
+        String d = today.toString();
+        assertBiz(400, "请求参数不能为空", () -> service.saveExceptionBatch(TUTOR_ID, null));
+        assertBiz(400, "开始日期不能为空", () -> service.saveExceptionBatch(TUTOR_ID, batchDto(null, d, null, false, null)));
+        assertBiz(400, "开始日期不能为空", () -> service.saveExceptionBatch(TUTOR_ID, batchDto("  ", d, null, false, null)));
+        assertBiz(400, "日期格式不正确，应为YYYY-MM-DD", () -> service.saveExceptionBatch(TUTOR_ID, batchDto("2027-1-5", d, null, false, null)));
+        assertBiz(400, "结束日期不能为空", () -> service.saveExceptionBatch(TUTOR_ID, batchDto(d, null, null, false, null)));
+        assertBiz(400, "日期格式不正确，应为YYYY-MM-DD", () -> service.saveExceptionBatch(TUTOR_ID, batchDto(d, "bad", null, false, null)));
+        assertBiz(400, "日期不能早于今天", () -> service.saveExceptionBatch(TUTOR_ID, batchDto(today.minusDays(1).toString(), d, null, false, null)));
+        assertBiz(400, "仅支持设置今天起30天内的日期（最晚 " + today.plusDays(30) + "）",
+                () -> service.saveExceptionBatch(TUTOR_ID, batchDto(d, today.plusDays(31).toString(), null, false, null)));
+        assertBiz(400, "开始日期不能晚于结束日期", () -> service.saveExceptionBatch(TUTOR_ID, batchDto(today.plusDays(2).toString(), today.plusDays(1).toString(), null, false, null)));
+        assertBiz(400, "available不能为空", () -> service.saveExceptionBatch(TUTOR_ID, batchDto(d, d, null, null, null)));
+        assertBiz(400, null, () -> service.saveExceptionBatch(TUTOR_ID, batchDto(d, d, List.of("10:00-12:00"), false, null)));
+        assertBiz(400, "时段存在重复", () -> service.saveExceptionBatch(TUTOR_ID, batchDto(d, d, List.of(S1, S1), false, null)));
+        String note101 = new String(new char[101]).replace('\0', '字');
+        assertBiz(400, "备注不能超过100字", () -> service.saveExceptionBatch(TUTOR_ID, batchDto(d, d, null, false, note101)));
+        verifyNoInteractions(ruleMapper, exceptionMapper, appointmentMapper, waitlistMapper, messageService);
+    }
+
+    @Test
+    @DisplayName("批量例外脏旧数据与 null 时段列表安全处理，单时段批量按指定时段写入")
+    void saveExceptionBatchDirtyRowsAndSingleSlot() {
+        LocalDate date = BookingRules.today().plusDays(5);
+        TutorScheduleExceptionEntity dirty = exceptionEntity(91L, null, S1, false, null);
+        when(ruleMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectList(any())).thenReturn(java.util.Arrays.asList(null, dirty));
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        when(appointmentMapper.selectList(any())).thenReturn(null);
+        when(waitlistMapper.selectActiveBySlot(TUTOR_ID, date, S3)).thenReturn(null);
+
+        service.saveExceptionBatch(TUTOR_ID, batchDto(date.toString(), date.toString(), List.of(" " + S3 + " "), false, null));
+
+        verify(exceptionMapper, times(1)).insert(any(TutorScheduleExceptionEntity.class));
+        verify(appointmentMapper).selectList(any(LambdaQueryWrapper.class));
+        verify(waitlistMapper).selectActiveBySlot(TUTOR_ID, date, S3);
+        verifyNoInteractions(messageService);
+    }
+
+    @Test
+    @DisplayName("批量例外：空时段列表按四档全部处理，旧例外空时段脏行安全跳过")
+    void saveExceptionBatchEmptySlotsAndDirtySlotRow() {
+        LocalDate date = BookingRules.today().plusDays(6);
+        TutorScheduleExceptionEntity dirtySlot = exceptionEntity(92L, date, null, false, null);
+        when(ruleMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectList(any())).thenReturn(java.util.Arrays.asList(null, dirtySlot));
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+
+        service.saveExceptionBatch(TUTOR_ID, batchDto(date.toString(), date.toString(), Collections.emptyList(), true, null));
+
+        verify(exceptionMapper, times(4)).insert(any(TutorScheduleExceptionEntity.class));
+        verifyNoInteractions(appointmentMapper, waitlistMapper, messageService);
+    }
+
+    @Test
+    @DisplayName("清理过期例外：按老师/全局删除并返回条数，0条安全")
+    void cleanupExpiredExceptionsBranches() {
+        when(exceptionMapper.delete(any())).thenReturn(3, 0);
+
+        assertEquals(3, service.cleanupExpiredExceptions(TUTOR_ID));
+        assertEquals(0, service.cleanupExpiredExceptions(null));
+        verify(exceptionMapper, times(2)).delete(any());
+    }
+
+    @Test
+    @DisplayName("定时清理过期例外：正常调用并吞掉异常不外抛")
+    void scheduledCleanupExpiredExceptionsBranches() {
+        when(exceptionMapper.delete(any())).thenReturn(1).thenThrow(new RuntimeException("db"));
+
+        service.scheduledCleanupExpiredExceptions();
+        service.scheduledCleanupExpiredExceptions();
+        verify(exceptionMapper, times(2)).delete(any());
     }
 
     @Test

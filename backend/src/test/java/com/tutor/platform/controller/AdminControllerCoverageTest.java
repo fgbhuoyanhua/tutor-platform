@@ -85,6 +85,7 @@ class AdminControllerCoverageTest {
     @Mock OrderTimeoutProperties orderTimeoutProperties;
     @Mock UserStatusCache userStatusCache;
     @Mock CacheEvictor cacheEvictor;
+    @Mock com.tutor.platform.service.TutorAvailabilityService tutorAvailabilityService;
 
     @InjectMocks AdminController controller;
 
@@ -679,6 +680,51 @@ class AdminControllerCoverageTest {
         when(tutorMapper.selectCount(isNull())).thenReturn(11L);
         when(complaintMapper.selectCount(any())).thenReturn(2L);
         when(tutorViolationMapper.selectCount(any())).thenReturn(3L);
+    }
+
+    @Test
+    @DisplayName("AdminController：管理员排班查看/干预校验目标为老师并委托服务")
+    void tutorAvailabilityAdminDelegates() {
+        UserEntity tutorUser = new UserEntity();
+        tutorUser.setId(2L);
+        tutorUser.setRole(2);
+        when(userMapper.selectById(2L)).thenReturn(tutorUser);
+        com.tutor.platform.vo.TutorAvailabilityVO vo = com.tutor.platform.vo.TutorAvailabilityVO.builder().build();
+        when(tutorAvailabilityService.getMyAvailability(2L)).thenReturn(vo);
+        when(tutorAvailabilityService.saveMyAvailability(eq(2L), any())).thenReturn(vo);
+        when(tutorAvailabilityService.saveException(eq(2L), any())).thenReturn(vo);
+        when(tutorAvailabilityService.saveExceptionBatch(eq(2L), any())).thenReturn(vo);
+        when(tutorAvailabilityService.deleteException(2L, "2027-01-05", "09:00-11:00")).thenReturn(vo);
+        when(tutorAvailabilityService.cleanupExpiredExceptions(null)).thenReturn(3);
+
+        assertEquals(vo, controller.tutorAvailability(2L).getData());
+        assertEquals(vo, controller.saveTutorAvailability(2L, new com.tutor.platform.dto.TutorAvailabilitySaveDTO()).getData());
+        assertEquals(vo, controller.saveTutorAvailabilityException(2L, new com.tutor.platform.dto.TutorAvailabilityExceptionDTO()).getData());
+        assertEquals(vo, controller.saveTutorAvailabilityExceptionBatch(2L, new com.tutor.platform.dto.TutorAvailabilityBatchExceptionDTO()).getData());
+        assertEquals(vo, controller.deleteTutorAvailabilityException(2L, "2027-01-05", "09:00-11:00").getData());
+        assertEquals(3, controller.cleanupExpiredAvailabilityExceptions().getData());
+        verify(tutorAvailabilityService).cleanupExpiredExceptions(null);
+    }
+
+    @Test
+    @DisplayName("AdminController：管理员排班接口目标不存在/非老师账号返回404且不调用服务")
+    void tutorAvailabilityAdminRejectsNonTutor() {
+        when(userMapper.selectById(99L)).thenReturn(null);
+        BizException e = assertThrows(BizException.class, () -> controller.tutorAvailability(99L));
+        assertEquals(404, e.getCode());
+        assertEquals("老师不存在或不是老师账号", e.getMessage());
+
+        UserEntity student = new UserEntity();
+        student.setId(4L);
+        student.setRole(1);
+        when(userMapper.selectById(4L)).thenReturn(student);
+        assertEquals(404, assertThrows(BizException.class, () -> controller.saveTutorAvailability(4L, null)).getCode());
+        UserEntity noRole = new UserEntity();
+        noRole.setId(5L);
+        when(userMapper.selectById(5L)).thenReturn(noRole);
+        assertEquals(404, assertThrows(BizException.class, () -> controller.tutorAvailability(5L)).getCode());
+        assertEquals(404, assertThrows(BizException.class, () -> controller.tutorAvailability(null)).getCode());
+        verify(tutorAvailabilityService, never()).getMyAvailability(anyLong());
     }
 
     private SubjectEntity subject(Long id, String name) {
