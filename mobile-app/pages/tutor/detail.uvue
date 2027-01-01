@@ -42,17 +42,18 @@
         <button class="btn btn-outline" @click="goMessage">发消息</button>
         <button class="btn btn-primary" @click="goBook">立即预约</button>
       </view>
+      <text class="book-tip">预约、调课与候补均按老师可授课时间校验；老师停课时已有订单不会自动取消，会通知学生协商。</text>
 
       <!-- 候补入口：仅学生可见，直接列出已约满可候补时段 -->
       <view v-if="role == 1" class="card">
         <text class="section-title">时段约满了？加入候补</text>
-        <text class="wait-tip">点击下方可候补时段选择并提交；候补仅对已被约满的时段开放，加入后系统自动排队，释放时按顺序通知，30 分钟内下单有效。</text>
+        <text class="wait-tip">点击下方可候补时段选择并提交；仅展示老师可授课且已被约满的时段，加入后系统自动排队，释放时按顺序通知，30 分钟内下单有效；老师调整排班停课的时段候补会自动取消并通知。</text>
         <text v-if="waitLoading" class="empty-small">正在查询可候补时段...</text>
         <template v-else-if="!waitLoaded">
           <button class="btn btn-wait wait-load-btn" @click="loadWaitSlots">查看可候补时段</button>
         </template>
         <template v-else-if="waitSlots.length == 0">
-          <text class="empty-small">该老师当前没有可候补的已满时段，可直接预约</text>
+          <text class="empty-small">该老师当前没有可候补的已满时段（或时段老师暂不可授课），可直接预约</text>
           <button class="btn btn-primary" @click="goBook">立即预约</button>
         </template>
         <template v-else>
@@ -466,6 +467,13 @@ background: #f5f7fa;
   display: flex;
     flex-direction: row;
   margin: 20rpx;
+}
+.book-tip {
+  display: block;
+  margin: 0 20rpx 16rpx 20rpx;
+  font-size: 22rpx;
+  color: #909399;
+  line-height: 32rpx;
 }
 .btn {
   flex: 1;

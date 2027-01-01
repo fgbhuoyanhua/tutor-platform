@@ -118,6 +118,18 @@ export function submitCert(body: Map<string, any>): Promise<UTSJSONObject> {
   return post('/tutor-cert', body)
 }
 
+/** 教师可授课时间（二期）：公开查询老师指定区间每日可约时段（tutorUserId 为老师用户ID，不是 tutor 表主键） */
+export function getTutorAvailableSlots(
+  tutorUserId: number,
+  startDate: string,
+  endDate: string
+): Promise<UTSJSONObject> {
+  const params = new Map<string, any>()
+  params.set('startDate', startDate)
+  params.set('endDate', endDate)
+  return get('/tutors/' + tutorUserId + '/available-slots', params)
+}
+
 /** 教师可授课时间（一期）：获取自己的周模板 + 日期例外 + 未来30天未完成订单计数 */
 export function getMyAvailability(): Promise<UTSJSONObject> {
   return get('/tutors/availability', null)

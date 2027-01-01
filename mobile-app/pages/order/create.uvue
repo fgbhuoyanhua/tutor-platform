@@ -21,29 +21,39 @@
       <picker mode="date" :start="today" :end="maxDate" :value="appointDate" @change="onDateChange">
         <view class="picker-value">{{ appointDate == '' ? '请选择日期' : appointDate }}</view>
       </picker>
-      <text class="tip">仅支持预约今天起 30 天内的课程，可选时段：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00</text>
+      <text class="tip">仅支持预约今天起 30 天内的课程；不可授课时段会置灰，可选时段：09:00-11:00、13:00-15:00、16:00-18:00、19:00-21:00</text>
     </view>
 
     <view class="card">
       <text class="section-title">选择时间段</text>
+      <text v-if="slotLoading" class="tip">正在加载老师可授课时间...</text>
+      <view v-else-if="slotLoadError" class="slot-error-row">
+        <text class="tip-error">可授课时间加载失败，请重试</text>
+        <button class="btn-retry" @click="loadAvailability">重试</button>
+      </view>
+      <text v-else-if="appointDate != '' && noAvailableOnDay()" class="tip-error">该日期老师暂无可授课时段，请选择其他日期</text>
+      <text v-else class="tip">仅可选择老师可授课的时间段，不可授课时段已置灰</text>
       <view class="slot-grid">
-        <text
+        <view
           v-for="(s: string, i: number) in slots"
           :key="i"
-          :class="['slot-item', timeSlot == s ? 'active' : '']"
-          @click="timeSlot = s"
-        >{{ s }}</text>
+          :class="['slot-item', timeSlot == s ? 'active' : '', isSlotDisabled(s) ? 'slot-disabled' : '']"
+          @click="onSlotClick(s)"
+        >
+          <text class="slot-time">{{ s }}</text>
+          <text v-if="isSlotDisabled(s) && !slotLoading && !slotLoadError" class="slot-disabled-text">老师不可授课</text>
+        </view>
       </view>
     </view>
 
     <view class="footer">
-      <button class="btn-primary" :loading="loading" @click="onSubmit">提交预约</button>
+      <button class="btn-primary" :loading="loading" :disabled="loading || slotLoading || slotLoadError" @click="onSubmit">提交预约</button>
     </view>
   </scroll-view>
 </template>
 
 <script lang="uts">
-import { getTutor } from '../../api/tutor'
+import { getTutor, getTutorAvailableSlots } from '../../api/tutor'
 import { createOrder } from '../../api/order'
 import { TIME_SLOTS } from '../../constants'
 import { avatarSrc } from '../../utils/request'
@@ -57,7 +67,10 @@ export default {
       appointDate: '',
       timeSlot: '',
       loading: false,
-      slots: TIME_SLOTS as string[]
+      slots: TIME_SLOTS as string[],
+      slotList: [] as UTSJSONObject[],
+      slotLoading: false,
+      slotLoadError: false
     }
   },
   onLoad(options: OnLoadOptions) {
@@ -104,13 +117,98 @@ export default {
     async loadTutor() {
       try {
         this.tutor = await getTutor(this.tutorId)
+        await this.loadAvailability()
       } catch (e: any) {
         const msg = (e != null && e.message != null) ? (e.message as string) : '老师信息加载失败'
         uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       }
     },
+    /** 二期：按老师用户ID（tutor.userId，不是 tutor 表主键）拉取今天..+30 可授课时段 */
+    async loadAvailability() {
+      if (this.tutor == null) return
+      const uidVal = this.tutor!['userId']
+      if (uidVal == null) {
+        this.slotLoadError = true
+        this.slotList = []
+        return
+      }
+      const uid = uidVal as number
+      if (uid <= 0) {
+        this.slotLoadError = true
+        this.slotList = []
+        return
+      }
+      this.slotLoading = true
+      this.slotLoadError = false
+      this.slotList = []
+      try {
+        const res = await getTutorAvailableSlots(uid, this.today, this.maxDate)
+        const arr = res['list'] as UTSJSONObject[] | null
+        if (arr == null) {
+          this.slotList = [] as UTSJSONObject[]
+        } else {
+          this.slotList = arr
+        }
+        this.slotLoading = false
+        this.clearInvalidSelectedSlot()
+      } catch (e: any) {
+        this.slotLoadError = true
+        this.slotLoading = false
+        this.slotList = []
+        this.timeSlot = ''
+        uni.showToast({ title: '可授课时间加载失败，请重试', icon: 'none', duration: 4000 })
+      }
+    },
+    /** 已成功加载但缺少该日期时段数据时保守按不可授课处理，避免误放行 */
+    isSlotDisabled(slot: string): boolean {
+      if (this.slotLoading || this.slotLoadError) return true
+      if (this.appointDate == '') return false
+      for (let i = 0; i < this.slotList.length; i++) {
+        const row = this.slotList[i]
+        if ((row['date'] as string) == this.appointDate && (row['timeSlot'] as string) == slot) {
+          return !(row['available'] == true)
+        }
+      }
+      return true
+    },
+    noAvailableOnDay(): boolean {
+      if (this.appointDate == '' || this.slotLoading || this.slotLoadError) return false
+      for (let i = 0; i < this.slots.length; i++) {
+        if (!this.isSlotDisabled(this.slots[i])) return false
+      }
+      return true
+    },
+    clearInvalidSelectedSlot() {
+      if (this.appointDate == '' || this.timeSlot == '') return
+      if (this.slotLoading) return
+      if (this.slotLoadError) {
+        this.timeSlot = ''
+        return
+      }
+      if (this.isSlotDisabled(this.timeSlot)) {
+        const oldSlot = this.timeSlot
+        this.timeSlot = ''
+        uni.showToast({ title: '老师 ' + this.appointDate + ' ' + oldSlot + ' 不可授课，请选择其他时间', icon: 'none', duration: 3000 })
+      }
+    },
     onDateChange(e: UniPickerChangeEvent) {
       this.appointDate = (e.detail.value as string)
+      this.clearInvalidSelectedSlot()
+    },
+    onSlotClick(s: string) {
+      if (this.slotLoading) {
+        uni.showToast({ title: '正在加载可授课时间，请稍候', icon: 'none' })
+        return
+      }
+      if (this.slotLoadError) {
+        uni.showToast({ title: '可授课时间加载失败，请重试', icon: 'none', duration: 3000 })
+        return
+      }
+      if (this.isSlotDisabled(s)) {
+        uni.showToast({ title: '老师在该时段不可授课，请选择其他时间', icon: 'none', duration: 3000 })
+        return
+      }
+      this.timeSlot = s
     },
     async onSubmit() {
       if (this.appointDate == '') {
@@ -123,6 +221,18 @@ export default {
       }
       if (this.timeSlot == '') {
         uni.showToast({ title: '请选择时间段', icon: 'none' })
+        return
+      }
+      if (this.slotLoading) {
+        uni.showToast({ title: '正在加载可授课时间，请稍候', icon: 'none' })
+        return
+      }
+      if (this.slotLoadError) {
+        uni.showToast({ title: '可授课时间加载失败，请重试', icon: 'none', duration: 3000 })
+        return
+      }
+      if (this.isSlotDisabled(this.timeSlot)) {
+        uni.showToast({ title: '老师在该时段不可授课，请选择其他时间', icon: 'none', duration: 3000 })
         return
       }
       if (this.tutor == null) {
@@ -242,6 +352,9 @@ background: #f5f7fa;
   flex-wrap: wrap;
 }
 .slot-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   padding: 12rpx 24rpx;
   border-radius: 8rpx;
   background: #f0f2f5;
@@ -250,9 +363,49 @@ background: #f5f7fa;
   margin-right: 16rpx;
   margin-bottom: 16rpx;
 }
+.slot-time {
+  font-size: 24rpx;
+  color: #606266;
+}
 .slot-item.active {
   background: #4f6ef7;
   color: #ffffff;
+}
+.slot-item.active .slot-time {
+  color: #ffffff;
+}
+.slot-disabled {
+  background: #f5f5f5;
+  opacity: 0.6;
+}
+.slot-disabled-text {
+  font-size: 18rpx;
+  color: #c0c4cc;
+  margin-top: 4rpx;
+}
+.tip-error {
+  display: block;
+  font-size: 22rpx;
+  color: #f56c6c;
+  line-height: 34rpx;
+  margin-bottom: 10rpx;
+}
+.slot-error-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+.btn-retry {
+  background: #4f6ef7;
+  color: #ffffff;
+  font-size: 22rpx;
+  height: 56rpx;
+  line-height: 56rpx;
+  padding: 0 24rpx;
+  border-radius: 8rpx;
+  margin: 0;
 }
 .footer {
   position: fixed;
