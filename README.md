@@ -16,7 +16,7 @@ project/
 ├── web-app/                 # Web 端：Vue3 + Vite + Pinia + Element Plus + ECharts（学生/老师/管理员共用）
 │   └── src/views/           # 登录注册 / 工作台 / 找家教 / 订单 / 消息 / 学生端 / 老师端 / 管理后台
 ├── mobile-app/              # 移动端：uni-app x（.uvue + UTS），交付/验证平台为微信小程序
-│   ├── pages/               # 30 个页面（登录注册 / 首页 / 家教详情 / 订单 / 消息 / 我的 / 学生端 / 老师端）
+│   ├── pages/               # 31 个页面（登录注册 / 首页 / 家教详情 / 订单 / 消息 / 我的 / 学生端 / 老师端）
 │   ├── api/                 # uni.request 封装（Token 注入、code 校验）
 │   └── utils/               # 请求（BASE_URL 支持环境变量覆盖）、存储、本地偏好、角标等
 └── scripts/                 # 工具脚本
@@ -29,8 +29,8 @@ project/
 ### 1. 后端（JDK 17 / Maven 3.9 / MySQL 8.0 / Redis 可选）
 
 1. 准备 MySQL 8.0（默认 `localhost:3306`，库名 `tutor_platform`）：
-   - **全新空库**：执行 `mysql -uroot -p < backend/sql/init.sql`。`init.sql` 已同步当前最终表结构（16 张业务表，含生成列、唯一索引与 2026-12-26 新增的 `start_time`/`finish_time`/`finish_source`/`finish_remind_count`/`finish_last_remind_time`/`token_version` 等列），脚本内含 `DROP TABLE`，**严禁对已有业务数据的库执行**。
-   - **存量库升级**：按顺序执行 `backend/sql/` 下的增量迁移（均为幂等脚本，末尾带校验 SELECT）：`migrate-2026-10-26.sql` → `migration_20261125_tutor_cert.sql` → `migration_20261201_feature_pack.sql` → `migration_20261125_complaint_unique_fix.sql` → `migration_20261205_order_timeout.sql` → `migration_20261218_waitlist_announcement_city_penalty.sql` → `migration_20261218_penalty_idempotent.sql` → `migration_20261220_acceptance_followup.sql` → `migration_20261220_cleanup_old_slots.sql` → `migration_20261226_register_profile.sql` → `migration_20261226_security_question.sql` → `migration_20261226_token_version.sql` → `migration_20261226_teaching_timeout.sql`。
+   - **全新空库**：执行 `mysql -uroot -p < backend/sql/init.sql`。`init.sql` 已同步当前最终表结构（**18 张业务表**，含生成列、唯一索引、2026-12-26 新增的 `start_time`/`finish_time`/`finish_source`/`finish_remind_count`/`finish_last_remind_time`/`token_version` 等列，以及 2027-01-01 教师可授课时间新增的 `tutor_availability_rule`、`tutor_schedule_exception`），脚本内含 `DROP TABLE`，**严禁对已有业务数据的库执行**。
+   - **存量库升级**：按顺序执行 `backend/sql/` 下的增量迁移（均为幂等脚本，末尾带校验 SELECT）：`migrate-2026-10-26.sql` → `migration_20261125_tutor_cert.sql` → `migration_20261201_feature_pack.sql` → `migration_20261125_complaint_unique_fix.sql` → `migration_20261205_order_timeout.sql` → `migration_20261218_waitlist_announcement_city_penalty.sql` → `migration_20261218_penalty_idempotent.sql` → `migration_20261220_acceptance_followup.sql` → `migration_20261220_cleanup_old_slots.sql` → `migration_20261226_register_profile.sql` → `migration_20261226_security_question.sql` → `migration_20261226_token_version.sql` → `migration_20261226_teaching_timeout.sql` → `migration_20270101_tutor_availability.sql`。
 2. 连接配置在 `backend/src/main/resources/application-dev.yml`（默认 `root/root`，可用环境变量 `MYSQL_HOST`/`MYSQL_PORT`/`MYSQL_USER`/`MYSQL_PASSWORD` 覆盖）；Redis 配置支持 `REDIS_HOST`/`REDIS_PORT`/`REDIS_PASSWORD`。
 3. Redis 启动为可选：用于缓存、登录/接口限流、密保找回失败计数、用户状态缓存等，**Redis 不可用时自动降级**（读缓存降级查库、限流降级为进程内/放行），不影响主流程。
 4. 启动方式（任选其一）：
@@ -41,7 +41,7 @@ project/
      .tools\apache-maven-3.9.16\bin\mvn.cmd -o -f backend\pom.xml -DskipTests package
      "D:\JavaWeb\jdk-17.0.18\bin\java.exe" -jar backend\target\tutor-platform-backend-1.0.0.jar --spring.profiles.active=dev
      ```
-5. 接口文档（仅 dev 开启）：http://localhost:8080/swagger-ui.html ，OpenAPI JSON：http://localhost:8080/v3/api-docs （当前实测 **107 paths / 118 operations**）。
+5. 接口文档（仅 dev 开启）：http://localhost:8080/swagger-ui.html ，OpenAPI JSON：http://localhost:8080/v3/api-docs （当前实测 **110 paths / 123 operations**）。
 
 首次启动时 `DataInitializer` 会自动补齐演示账号（密码均 `123456`）：`student01` / `tutor01` / `tutor02` / `admin` 及示例家教信息；已存在则跳过。
 
@@ -54,11 +54,11 @@ npm run dev        # http://localhost:5173，/api 代理到 http://localhost:808
 npm run build      # vue-tsc --noEmit && vite build
 ```
 
-登录后按角色展示不同菜单与页面，路由 `meta.roles` 做角色守卫（未授权重定向 `/home`）。当前共 **3 个公开页（登录/注册/找回密码）+ 29 个业务页面**：工作台、找家教、我的收藏、我的候补、我的课程表、我的评价、学习报告、投诉举报、我的订单、我的消息、系统公告、我的家教信息、授课日历、我的学生、学生评价、收入统计、课时账单、候补队列、管理后台（订单管理、数据统计、家教审核、科目管理、用户管理、投诉处理、待介入订单、违规记录、公告管理、操作日志）等。
+登录后按角色展示不同菜单与页面，路由 `meta.roles` 做角色守卫（未授权重定向 `/home`）。当前共 **3 个公开页（登录/注册/找回密码）+ 30 个业务页面**：工作台、找家教、我的收藏、我的候补、我的课程表、我的评价、学习报告、投诉举报、我的订单、我的消息、系统公告、我的家教信息、授课日历、授课时间、我的学生、学生评价、收入统计、课时账单、候补队列、管理后台（订单管理、数据统计、家教审核、科目管理、用户管理、投诉处理、待介入订单、违规记录、公告管理、操作日志）等。
 
 ### 3. 移动端（uni-app x）
 
-- **交付/验证路线为微信小程序（mp-weixin）**：用 HBuilderX（实测 5.34）打开 `mobile-app` 目录，菜单「运行 → 运行到小程序模拟器 → 微信开发者工具」；或命令行编译：`HBuilderX\cli.exe launch mp-weixin --project mobile-app --compile true`。当前 **30 个页面**全部编译通过。
+- **交付/验证路线为微信小程序（mp-weixin）**：用 HBuilderX（实测 5.34）打开 `mobile-app` 目录，菜单「运行 → 运行到小程序模拟器 → 微信开发者工具」；或命令行编译：`HBuilderX\cli.exe launch mp-weixin --project mobile-app --compile true`。当前 **31 个页面**全部编译通过（含老师端「授课时间」）。
 - H5 / 手机 App 模拟器不是本项目已验证路线，不保证运行效果。
 - 请求地址：`mobile-app/utils/request.uts` 中 `DEFAULT_BASE_URL` 默认是局域网地址（会随 DHCP 变化，仅微信开发者工具本机调试通常走 `127.0.0.1`）。**推荐编译时通过环境变量 `VITE_API_BASE_URL` 覆盖**（如 `VITE_API_BASE_URL=http://127.0.0.1:8080/api` 或电脑局域网 IP），无需改源码；真机预览需填电脑局域网 IP。
 - 注册与找回密码**均不需要短信验证码**；`/api/auth/code` 只是历史兼容保留接口、前端不调用；`app.sms-mock` 仅与遗留短信接口兼容有关。
@@ -86,7 +86,8 @@ npm run build      # vue-tsc --noEmit && vite build
 - **评价/信用/处罚**：仅已完成订单可评价（1-5 分），提交后重算老师评分；投诉成立扣信用分并记录违规，按自然月累计违规次数执行限制接单/冻结/封禁（可配置），老师信用分低于阈值不可接新单。
 - **学习报告**：老师为已完成订单填写/更新报告（≤2000 字），学生可按订单查看并在「学习报告」汇总页分页浏览（含展开全文）；课程表支持按月导出标准 iCalendar（`.ics`，学生专用接口）。
 - **消息**：通知（预约/订单/系统）与私信（type=4）分离；支持未读数、会话列表、撤回、删除已读通知、通知详情关联订单直达订单列表；小程序私信页提供按角色区分的快捷回复。
-- **候补队列**：时段被占用时可加入候补；有位置释放时按队列通知并限时确认，过期顺延下一位。
+- **候补队列**：时段被占用且老师可授课时可加入候补；可候补时段列表按老师排班过滤；有位置释放时按队列通知并限时确认，过期顺延下一位；老师调整排班关闭该时段时，等待中/已通知的候补自动取消（状态 3）并通知学生，释放通知前也会再次校验可授课时间。
+- **教师可授课时间（二期已真正生效）**：老师可配置 7 天×4 档周模板与未来 30 天日期例外（例外优先于模板，未配置默认全部可授课）；学生下单、调课申请、老师同意调课（同意前重新校验，不可授课返回 409）、候补加入与候补可选时段均按 `isAvailable` 校验。老师保存模板/停课使某时段从可授课变为不可授课时：**不会自动取消已有订单**，对每笔未完成订单（状态 0/1/2）学生发送含 `订单号：{orderNo}` 的站内通知（通知详情可关联订单），并取消该时段活动候补（0/1→3）且通知学生；通知在事务提交后逐条 best-effort 发送，失败不影响排班保存，重复保存相同排班不重复通知，重新开放不通知。Web/小程序预约弹窗按老师用户 ID 拉取可约时段并置灰「老师不可授课」时段，已选失效时段会清空并提示。
 - **认证与安全**：
   - JWT 拦截器统一鉴权 + `@RequireRole` 方法级角色控制；`token_version` 机制保证改密/找回/管理员重置后旧 JWT 立即失效；
   - 登录失败连续 5 次锁定 15 分钟（Redis + 进程内降级）；下单/发消息接口限流；管理端敏感操作写 `admin_log` 审计日志；
@@ -96,13 +97,14 @@ npm run build      # vue-tsc --noEmit && vite build
 
 ## 主要接口一览（代表）
 
-统一返回 `{code, message, data}`；参数错误 400、未登录/登录过期 401、无权限 403、不存在 404、系统异常 500。完整清单以 `/v3/api-docs` 与 Swagger 页面为准（**107 paths / 118 operations**）。
+统一返回 `{code, message, data}`；参数错误 400、未登录/登录过期 401、无权限 403、不存在 404、系统异常 500。完整清单以 `/v3/api-docs` 与 Swagger 页面为准（**110 paths / 123 operations**）。
 
 | 模块 | 代表接口 | 说明 |
 |------|----------|------|
 | 认证 | `POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/forgot/question`、`POST /api/auth/forgot/reset` | 注册（账号密码+密保+角色资料）、登录（JWT）、密保找回两步 |
 | 用户 | `GET/PUT /api/users/profile`、`PUT /api/users/password`、`PUT /api/users/security-question`、`POST /api/users/avatar` | 个人资料、改密（旧 token 失效）、设置密保、上传头像 |
 | 家教 | `GET /api/tutors`、`GET /api/tutors/{id}`、`POST/PUT /api/tutors`、`GET /api/tutors/ranking`、`GET /api/tutors/recommend-ranked`、`GET /api/tutors/income`、`GET /api/tutors/dashboard` | 检索/详情/发布编辑、热门榜、智能推荐、老师收入与看板 |
+| 授课时间 | `GET/PUT /api/tutors/availability`、`PUT/DELETE /api/tutors/availability/exceptions`、`GET /api/tutors/{tutorUserId}/available-slots` | 老师排班模板与日期例外读写、公开可约时段查询（`tutorUserId` 为老师用户 ID） |
 | 订单 | `GET/POST /api/appointments`、`PUT /api/appointments/{id}/confirm\|reject\|start\|cancel\|finish`、`POST /api/appointments/{id}/reschedule`、`GET /api/appointments/calendar/export?month=YYYY-MM` | 下单与状态流转、调课、学生课程表导出 .ics |
 | 评价 | `POST /api/evaluations`、`GET /api/evaluations/mine`、`GET /api/evaluations/tutor/{userId}` | 学生评价、我的评价（含老师回复）、老师评价列表（公开） |
 | 学习报告 | `POST /api/reports`、`GET /api/reports/{orderId}`、`GET /api/reports/mine` | 老师提交/更新报告、订单报告查看、学生学习报告汇总 |
@@ -113,23 +115,25 @@ npm run build      # vue-tsc --noEmit && vite build
 
 ## 测试与验证
 
-- **后端单测（当前最终口径）**：`673 用例 / 86 测试类，0 失败 0 错误 0 跳过`；JaCoCo 全口径 **行 4346/4353 = 99.84%、分支 2697/2780 = 97.01%**。以 Mockito 纯单元测试为主（Service/Controller/工具类），另有少量 `@SpringBootTest` 并发/约束/超时/消息集成测试：默认连接本机开发库 `tutor_platform`，依靠 `@Transactional` 回滚，测后无残留（建议使用独立测试库运行；测试不会修改演示账号或保留业务数据）。
+- **后端单测（当前最终口径）**：`722 用例 / 88 测试类，0 失败 0 错误 0 跳过`；JaCoCo 全口径 **行 4714/4721 = 99.85%、分支 2925/3008 = 97.24%、指令 24188/24550 = 98.53%**（其中 `TutorAvailabilityServiceImpl`、`WaitlistServiceImpl` 行/分支均为 100%，`OrderServiceImpl` 行 100%/分支 422/424）。以 Mockito 纯单元测试为主（Service/Controller/工具类），另有少量 `@SpringBootTest` 并发/约束/超时/消息集成测试：默认连接本机开发库 `tutor_platform`，依靠 `@Transactional` 回滚，测后无残留（建议使用独立测试库运行；测试不会修改演示账号或保留业务数据）。
   ```bash
   set JAVA_HOME=D:\JavaWeb\jdk-17.0.18
   .tools\apache-maven-3.9.16\bin\mvn.cmd -o -f backend\pom.xml verify
   ```
   报告：`backend/target/site/jacoco/index.html`（`verify` 阶段自动执行 JaCoCo）。
-- **Web**：`npm run build`（`vue-tsc --noEmit` + `vite build`）通过。
-- **小程序**：HBuilderX CLI 编译 mp-weixin **30 个页面全部成功**。
-- **真实闭环/隔离链路**：演示重置脚本、订单状态机、授课超时、候补、消息、课程表导出、学习报告等均有隔离库/隔离端口/无头浏览器端到端验证记录；证据与逐轮记录见 `docs/测试证据-*/`、`docs/交接单-2026-12-06-收尾版.md`、`新对话速览/01-交接单-当前状态.md` 及 `docs/任务报告-*.md`（`docs/` 按项目惯例不提交 git）。
+- **Web**：`npm run build`（`vue-tsc --noEmit` + `vite build`）通过；教师可授课二期无头 Edge 真实浏览器 E2E 全部通过（预约弹窗按老师用户 ID 拉取可约时段、不可授课置灰标注、日期切换清空无效已选并提示、接口失败禁用提交并可重试、未配置老师四档全可选、路由自动打开下单弹窗、老师端文案更新）。
+- **小程序**：HBuilderX CLI 编译 mp-weixin **31 个页面全部成功**（产物已核对含可授课时段拉取/禁选/失败重试/后端错误原样 toast 逻辑；**未在微信开发者工具真实点击**，仅编译+产物核对）。
+- **真实闭环/隔离链路**：演示重置脚本、订单状态机、授课超时、候补、消息、课程表导出、学习报告、教师可授课二期等均有隔离库/隔离端口/无头浏览器端到端验证记录（二期隔离 HTTP 端到端 107/107 检查通过，测后已 DROP 隔离库、清 Redis db15、停止隔离服务，真实库未写入）；证据与逐轮记录见 `docs/测试证据-*/`、`docs/交接单-2026-12-06-收尾版.md`、`新对话速览/01-交接单-当前状态.md` 及 `docs/任务报告-*.md`（`docs/` 按项目惯例不提交 git）。
 - 历史脚本 `.tools/test_*.ps1` 为早期手工验证脚本，部分接口/口径已过时，以当前自动化测试与 `scripts/` 脚本为准。
 
 ## 答辩演示数据重置（重要：仅本地演示库）
 
+> ⚠️ **危险提醒（基线未刷新前请勿重置）**：`scripts/demo_snapshot/baseline.sql` 与 `manifest.json` **仍是 16 表旧基线**，而真实演示库与 `backend/sql/init.sql` 已升级为 **18 张业务表**（新增 `tutor_availability_rule`、`tutor_schedule_exception`）。现在直接执行 `scripts/demo_reset.py reset --yes` 会把真实库退回 16 表，导致教师可授课时间等新功能报表/数据不存在。**基线刷新是紧接着的单独任务；刷新完成前请勿执行真实库 `reset --yes`**（隔离库演练也需注意）。二期验收全程使用隔离库/隔离端口，未执行真实 reset、未写入真实库。
+
 答辩现场演示数据被弄乱、演示账号被锁/订单都完成后，可用 `scripts/demo_reset.py` 一键恢复到经过核验的干净演示基线。
 
 - **适用场景与前提**：仅限本地演示库（`127.0.0.1`/`localhost`，库名 `tutor_platform`、`tutor_platform_demo`、`tutor_platform_*_demo`/`tutor_platform_*_test`）；**不是生产备份恢复工具**，拒绝非本地主机与白名单外的库名。脚本依赖 Python 3.8+ 与 `pymysql`（本机用 `E:\Users\33846\AppData\Local\Programs\Python\Python38\python.exe`）；本机存在 MySQL 官方 `mysqldump`/`mysql` 时优先使用（自动探测 `D:\Program Files\MySQL\MySQL Server 8.0\bin`），找不到时自动退回纯 pymysql 导出/导入。
-- **基线内容**：`scripts/demo_snapshot/baseline.sql`（16 张表完整结构+脱敏虚构演示数据，SHA-256 记录在 `manifest.json`，每次执行前校验，缺失/篡改拒绝执行）。基线含 21 个虚构用户（`admin`/`tutor01`/`tutor02`/`student01` + 扩展账号）、6 个科目、12 条家教（11 上架 + 1 待审核）、26 条订单（状态 0:2、1:5、2:1、3:7、4:10、5:1，含 1 条授课中订单与 `student`/`timeout`/`admin` 三种完成来源样例）、6 份学习报告、6 条评价、3 条投诉、4 条候补、35 条消息等；整理明细与理由见 `scripts/demo_snapshot/CURATION.md`。
+- **基线内容**：`scripts/demo_snapshot/baseline.sql`（**当前仍为 16 张表旧基线**，尚未包含 2027-01-01 新增的 `tutor_availability_rule`/`tutor_schedule_exception`，SHA-256 记录在 `manifest.json`，每次执行前校验，缺失/篡改拒绝执行；刷新基线前请勿对真实库执行 reset）。基线含 21 个虚构用户（`admin`/`tutor01`/`tutor02`/`student01` + 扩展账号）、6 个科目、12 条家教（11 上架 + 1 待审核）、26 条订单（状态 0:2、1:5、2:1、3:7、4:10、5:1，含 1 条授课中订单与 `student`/`timeout`/`admin` 三种完成来源样例）、6 份学习报告、6 条评价、3 条投诉、4 条候补、35 条消息等；整理明细与理由见 `scripts/demo_snapshot/CURATION.md`。
 - **日期重基准**：每次 `reset --yes` 恢复后，脚本把基线所有非生成列 DATE/DATETIME 字段按 `now - 2026-12-27 09:00:00` 平移（DATE 按日历天数、DATETIME 按秒），保证待确认单永远是「刚下单 8/16 分钟前」、已预约/授课中/调课/候补日期始终在未来、历史订单仍在过去，定时任务不会刚恢复就把演示单关闭/提醒/完成。消息/公告/报告正文里的日期文字是静态文本，不随重基准改写（订单号、状态、时间字段均正确）。
 - **标准命令**（在 `project` 目录下）：
   ```bash
