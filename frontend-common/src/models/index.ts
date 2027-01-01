@@ -645,3 +645,41 @@ export interface AdminContactVO {
   wechat: string;
   tip: string;
 }
+
+/** 教师可授课时间（一期）：周模板单格 */
+export interface TutorAvailabilityRuleVO {
+  weekday: number;
+  timeSlot: string;
+  enabled: boolean;
+}
+
+/** 教师可授课时间（一期）：日期例外（老师本人可见 note） */
+export interface TutorAvailabilityExceptionVO {
+  id: number;
+  date: string;
+  timeSlot: string;
+  available: boolean;
+  note: string | null;
+}
+
+/** 教师可授课时间（一期）：未来30天未完成订单计数 */
+export interface TutorUpcomingActiveOrderVO {
+  date: string;
+  timeSlot: string;
+  count: number;
+}
+
+/** 教师可授课时间（一期）：老师自己的排班总览 */
+export interface TutorAvailabilityVO {
+  templateConfigured: boolean;
+  rules: TutorAvailabilityRuleVO[];
+  exceptions: TutorAvailabilityExceptionVO[];
+  upcomingActiveOrders: TutorUpcomingActiveOrderVO[];
+}
+
+/** 教师可授课时间（一期）：公开可约时段（只读，不含备注/模板细节） */
+export interface TutorSlotAvailabilityVO {
+  date: string;
+  timeSlot: string;
+  available: boolean;
+}

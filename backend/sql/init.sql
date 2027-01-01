@@ -297,6 +297,33 @@ CREATE TABLE `user` (
   UNIQUE KEY `uk_phone` (`phone`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户表';
 
+CREATE TABLE `tutor_availability_rule` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `tutor_id` bigint NOT NULL COMMENT '老师用户ID（user.id，与 appointment.tutor_id 一致）',
+  `weekday` tinyint NOT NULL COMMENT '星期：1=周一 … 7=周日（ISO-8601）',
+  `time_slot` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '固定时段：09:00-11:00/13:00-15:00/16:00-18:00/19:00-21:00',
+  `enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT '1可授课 0不可授课',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tutor_weekday_slot` (`tutor_id`, `weekday`, `time_slot`),
+  KEY `idx_tutor_availability_rule_tutor` (`tutor_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='老师周可授课模板（存在任意行=已配置；保存时按老师整表28行替换）';
+
+CREATE TABLE `tutor_schedule_exception` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `tutor_id` bigint NOT NULL COMMENT '老师用户ID（user.id，与 appointment.tutor_id 一致）',
+  `exception_date` date NOT NULL COMMENT '例外日期（Asia/Shanghai）',
+  `time_slot` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '固定时段',
+  `available` tinyint(1) NOT NULL COMMENT '1临时加开 0停课/请假',
+  `note` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '备注（≤100字，可空）',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tutor_exception_slot` (`tutor_id`, `exception_date`, `time_slot`),
+  KEY `idx_tutor_exception_date` (`tutor_id`, `exception_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='老师日期例外（优先于周模板；仅设置/展示今天起30天）';
+
 -- 种子数据：科目分类（演示账号由后端 DataInitializer 首次启动自动创建，密码 123456）
 INSERT INTO `subject` (`name`, `parent_id`, `sort`) VALUES
 ('语文', 0, 1), ('数学', 0, 2), ('英语', 0, 3), ('物理', 0, 4), ('化学', 0, 5), ('编程', 0, 6);

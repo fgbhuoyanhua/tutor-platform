@@ -33,7 +33,7 @@ public class JwtInterceptor implements HandlerInterceptor {
             return true;
         }
         // 公开查询接口：家教列表/详情、老师历史评价，无需登录
-        // 注意：/api/tutors/income、/api/tutors/my-students 是老师私有接口，不能放行
+        // 注意：/api/tutors/income、/api/tutors/my-students、/api/tutors/availability 是老师私有接口，不能放行
         String uri = request.getRequestURI();
         boolean publicGet = HttpMethod.GET.matches(request.getMethod())
                 && !uri.startsWith("/api/tutors/income")
@@ -41,6 +41,8 @@ public class JwtInterceptor implements HandlerInterceptor {
                 && !uri.startsWith("/api/tutors/dashboard")
                 // /api/tutors/mine 必须带 token 才能知道"我是谁"，不能当公开详情放行
                 && !uri.startsWith("/api/tutors/mine")
+                // 教师可授课时间：GET /api/tutors/availability 为老师私有；公开查询 /api/tutors/{id}/available-slots 不受影响
+                && !uri.startsWith("/api/tutors/availability")
                 && (uri.equals("/api/tutors") || uri.startsWith("/api/tutors/")
                 || uri.equals("/api/evaluations/tutor/") || uri.startsWith("/api/evaluations/tutor/")
                 // 系统公告：公开只读（仅已发布），管理端 /api/admin/announcements 不受影响

@@ -145,6 +145,33 @@ class JwtInterceptorTest {
     }
 
     @Test
+    @DisplayName("教师可授课时间私有 GET /api/tutors/availability：未登录必须 401，不再被 publicGet 放行")
+    void tutorAvailabilityPrivateGetRequiresToken() {
+        BizException e = assertThrows(BizException.class,
+                () -> interceptor.preHandle(request("GET", "/api/tutors/availability"), null, new Object()));
+
+        assertEquals(401, e.getCode());
+        assertEquals("未登录或登录已过期", e.getMessage());
+        verifyNoInteractions(jwtUtil, userStatusCache);
+    }
+
+    @Test
+    @DisplayName("教师可授课时间私有 PUT/DELETE：未登录 401；公开 available-slots 无 token 仍放行")
+    void tutorAvailabilityPrivateWrite401AndPublicSlotsPass() {
+        BizException putErr = assertThrows(BizException.class,
+                () -> interceptor.preHandle(request("PUT", "/api/tutors/availability"), null, new Object()));
+        assertEquals(401, putErr.getCode());
+        BizException delErr = assertThrows(BizException.class,
+                () -> interceptor.preHandle(request("DELETE", "/api/tutors/availability/exceptions"), null, new Object()));
+        assertEquals(401, delErr.getCode());
+
+        boolean passed = interceptor.preHandle(
+                request("GET", "/api/tutors/2/available-slots"), null, new Object());
+        assertTrue(passed);
+        verifyNoInteractions(jwtUtil, userStatusCache);
+    }
+
+    @Test
     @DisplayName("公开公告带过期版本 token：公开访问仍放行，但静默不设置用户上下文")
     void publicAnnouncementWithStaleTokenHasNoContext() {
         when(jwtUtil.parseToken(TOKEN)).thenReturn(claims());

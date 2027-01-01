@@ -1,4 +1,4 @@
-import { get, post, postForm, put } from './request';
+import { get, post, postForm, put, del } from './request';
 import type {
   BillVO,
   ComplaintCreateDTO,
@@ -11,6 +11,9 @@ import type {
   TutorDashboardVO,
   TutorVO,
   TutorDTO,
+  TutorAvailabilityVO,
+  TutorAvailabilityRuleVO,
+  TutorSlotAvailabilityVO,
 } from '../models';
 
 export interface TutorQuery {
@@ -150,4 +153,44 @@ export function getReport(
   orderId: number
 ): Promise<{ id: number; content: string; createTime: string; updateTime?: string | null } | null> {
   return get(`/reports/${orderId}`);
+}
+
+/** 教师可授课时间（一期）：老师获取自己的周模板 + 日期例外 + 未来30天未完成订单计数 */
+export function getMyAvailability(): Promise<TutorAvailabilityVO> {
+  return get<TutorAvailabilityVO>('/tutors/availability');
+}
+
+/** 教师可授课时间（一期）：保存周模板（必须恰好28条完整矩阵） */
+export function saveMyAvailability(rules: TutorAvailabilityRuleVO[]): Promise<TutorAvailabilityVO> {
+  return put<TutorAvailabilityVO>('/tutors/availability', { rules });
+}
+
+/** 教师可授课时间（一期）：新增/更新日期例外（同日期时段覆盖更新） */
+export function saveAvailabilityException(data: {
+  date: string;
+  timeSlot: string;
+  available: boolean;
+  note?: string;
+}): Promise<TutorAvailabilityVO> {
+  return put<TutorAvailabilityVO>('/tutors/availability/exceptions', data);
+}
+
+/** 教师可授课时间（一期）：删除日期例外（不存在后端返回404） */
+export function deleteAvailabilityException(
+  date: string,
+  timeSlot: string
+): Promise<TutorAvailabilityVO> {
+  return del<TutorAvailabilityVO>('/tutors/availability/exceptions', { date, timeSlot });
+}
+
+/** 教师可授课时间（一期）：公开查询老师指定区间每日可约时段 */
+export function getTutorAvailableSlots(
+  tutorUserId: number,
+  startDate: string,
+  endDate: string
+): Promise<TutorSlotAvailabilityVO[]> {
+  return get<TutorSlotAvailabilityVO[]>(`/tutors/${tutorUserId}/available-slots`, {
+    startDate,
+    endDate,
+  });
 }
