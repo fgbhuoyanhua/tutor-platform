@@ -13,6 +13,7 @@ export * from './api/report';
 export * from './api/favorite';
 export * from './api/waitlist';
 export * from './api/announcement';
+export * from './api/realtime';
 export * from './api/user';
 export * from './utils/token';
 export * from './utils/format';

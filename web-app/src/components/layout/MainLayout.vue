@@ -337,6 +337,7 @@ import {
   type AnnouncementEntity,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
+import { realtimeClient, type RealtimeEvent, type RealtimeStatus } from '@/utils/realtime';
 
 const route = useRoute();
 const router = useRouter();
@@ -360,7 +361,13 @@ const notifyVisible = ref(false);
 const notifyTab = ref<'msg' | 'ann'>('msg');
 const avatarInput = ref<HTMLInputElement | null>(null);
 const avatarUploading = ref(false);
+const realtimeStatus = ref<RealtimeStatus>(realtimeClient.getStatus());
+const UNREAD_POLL_MS = 30000;
+const UNREAD_SAFETY_POLL_MS = 90000;
 let timer: ReturnType<typeof setInterval> | null = null;
+let realtimeRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let offRealtimeEvent: (() => void) | null = null;
+let offRealtimeStatus: (() => void) | null = null;
 
 // 个人资料
 const profileVisible = ref(false);
@@ -492,16 +499,80 @@ function onUnreadChanged() {
   refreshUnread();
 }
 
+/** WebSocket 已连接时降为 90 秒安全补偿轮询；断线/回退时恢复原 30 秒轮询 */
+function setupUnreadTimer() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  timer = setInterval(refreshUnread, realtimeStatus.value === 'connected' ? UNREAD_SAFETY_POLL_MS : UNREAD_POLL_MS);
+}
+
+/** 事件到达后短时间合并刷新，避免连续多条消息重复请求未读接口 */
+function scheduleRealtimeRefresh() {
+  if (realtimeRefreshTimer) return;
+  realtimeRefreshTimer = setTimeout(() => {
+    realtimeRefreshTimer = null;
+    if (notifyVisible.value) {
+      void openNotices();
+    } else {
+      void refreshUnread();
+    }
+  }, 120);
+}
+
+function onRealtimeEvent(ev: RealtimeEvent) {
+  if (ev.type === 'message' || ev.type === 'announcement') {
+    scheduleRealtimeRefresh();
+  }
+}
+
+function onRealtimeStatus(status: RealtimeStatus) {
+  const wasConnected = realtimeStatus.value === 'connected';
+  const isConnected = status === 'connected';
+  realtimeStatus.value = status;
+  // 只在「实时/回退」模式切换时重建轮询定时器，避免重连退避过程反复重置导致轮询迟迟不触发
+  if (wasConnected !== isConnected || !timer) {
+    setupUnreadTimer();
+  }
+  if (isConnected && !wasConnected) {
+    // 连上/重连成功：立即补拉一次未读（以 REST 为准，不在前端自行加减计数）
+    void refreshUnread();
+    if (notifyVisible.value) void openNotices();
+  }
+}
+
 onMounted(async () => {
   await refreshUnread();
   initAnnouncementPopup();
   window.addEventListener('unread-changed', onUnreadChanged);
-  timer = setInterval(refreshUnread, 30000);
+  offRealtimeEvent = realtimeClient.onEvent(onRealtimeEvent);
+  offRealtimeStatus = realtimeClient.onStatus(onRealtimeStatus);
+  realtimeClient.start();
 });
 onUnmounted(() => {
   window.removeEventListener('unread-changed', onUnreadChanged);
-  if (timer) clearInterval(timer);
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  if (realtimeRefreshTimer) {
+    clearTimeout(realtimeRefreshTimer);
+    realtimeRefreshTimer = null;
+  }
+  offRealtimeEvent?.();
+  offRealtimeEvent = null;
+  offRealtimeStatus?.();
+  offRealtimeStatus = null;
+  realtimeClient.stop();
 });
+
+watch(
+  () => userStore.token,
+  (token) => {
+    if (!token) realtimeClient.stop();
+  }
+);
 
 async function openProfile() {
   profileForm.value = {
@@ -531,6 +602,7 @@ async function saveProfile() {
 
 function onCommand(cmd: string) {
   if (cmd === 'logout') {
+    realtimeClient.stop();
     userStore.logout();
     router.push('/login');
   } else if (cmd === 'password') {

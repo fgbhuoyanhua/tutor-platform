@@ -646,6 +646,28 @@ export interface AdminContactVO {
   tip: string;
 }
 
+/** WebSocket 一次性连接票据（POST /api/realtime/ticket，需登录） */
+export interface RealtimeTicketVO {
+  /** 一次性随机票据，仅用于 WebSocket 握手 query 参数 */
+  ticket: string;
+  /** 有效期（秒），默认 60 */
+  expiresIn: number;
+}
+
+/** WebSocket 服务端推送的轻量事件（不含消息正文，仅提示刷新 REST 数据） */
+export type RealtimeEvent =
+  | { type: 'ready' }
+  | {
+      type: 'message';
+      category: 'private' | 'notice';
+      messageId: number | null;
+      fromId: number;
+      occurredAt: string;
+    }
+  | { type: 'announcement'; announcementId: number | null; occurredAt: string }
+  | { type: 'conversation'; action: 'recall'; peerId: number | null; occurredAt: string }
+  | { type: 'pong'; ts: number };
+
 /** 教师可授课时间（一期）：周模板单格 */
 export interface TutorAvailabilityRuleVO {
   weekday: number;

@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { onMounted, onUnmounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import {
   pageAnnouncements,
@@ -56,6 +56,7 @@ import {
   formatDateTime,
   type AnnouncementEntity,
 } from '@tutor-platform/frontend-common';
+import { realtimeClient, type RealtimeEvent } from '@/utils/realtime';
 
 const loading = ref(false);
 const list = ref<AnnouncementEntity[]>([]);
@@ -64,10 +65,33 @@ const unreadCount = ref(0);
 const query = reactive({ page: 1, size: 10 });
 const detailVisible = ref(false);
 const detail = ref<AnnouncementEntity | null>(null);
+let offRealtimeEvent: (() => void) | null = null;
+let realtimeRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+function onRealtimeEvent(ev: RealtimeEvent) {
+  if (ev.type !== 'announcement') return;
+  // 公告发布/更新事件：短时间合并刷新列表与未读，避免连续发布时重复请求
+  if (realtimeRefreshTimer) return;
+  realtimeRefreshTimer = setTimeout(() => {
+    realtimeRefreshTimer = null;
+    void load(1);
+    void refreshUnread();
+  }, 120);
+}
 
 onMounted(async () => {
   await load(1);
   await refreshUnread();
+  offRealtimeEvent = realtimeClient.onEvent(onRealtimeEvent);
+});
+
+onUnmounted(() => {
+  offRealtimeEvent?.();
+  offRealtimeEvent = null;
+  if (realtimeRefreshTimer) {
+    clearTimeout(realtimeRefreshTimer);
+    realtimeRefreshTimer = null;
+  }
 });
 
 async function refreshUnread() {

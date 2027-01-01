@@ -14,6 +14,9 @@
         公告
         <el-badge v-if="annUnread > 0" :value="annUnread" class="tab-badge" />
       </div>
+      <span class="realtime-state" :class="realtimeStatus" :title="realtimeStateText">
+        <i class="realtime-dot"></i>{{ realtimeStateText }}
+      </span>
     </div>
 
     <!-- 私信区域 -->
@@ -318,6 +321,7 @@ import {
   type PeerProfileVO,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
+import { realtimeClient, type RealtimeEvent, type RealtimeStatus } from '@/utils/realtime';
 
 const route = useRoute();
 const router = useRouter();
@@ -346,9 +350,16 @@ const sending = ref(false);
 const loadingMsgs = ref(false);
 const streamRef = ref<HTMLElement | null>(null);
 const CHAT_POLL_MS = 5000;
+const CHAT_SAFETY_POLL_MS = 60000;
 let chatPollTimer: ReturnType<typeof setInterval> | null = null;
-let chatPolling = false;
 let lastMsgKey = '';
+const realtimeStatus = ref<RealtimeStatus>(realtimeClient.getStatus());
+let offRealtimeEvent: (() => void) | null = null;
+let offRealtimeStatus: (() => void) | null = null;
+let chatSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let noticeRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let annRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingUnreadNotify = false;
 
 // 通知与公告
 const notices = ref<MessageEntity[]>([]);
@@ -469,39 +480,158 @@ async function loadMsgs() {
   }
 }
 
-/** 每 5 秒静默同步当前对话与会话列表，避免两端聊天不同步 */
-async function pollMessages() {
-  if (chatPolling) return;
-  chatPolling = true;
-  try {
-    if (activeOtherId.value && activeTab.value === 'chat') {
-      const list = await listConversation(activeOtherId.value);
-      const key = msgsFingerprint(list);
-      if (key !== lastMsgKey) {
-        lastMsgKey = key;
-        msgs.value = list;
-        await nextTick();
-        streamRef.value?.scrollTo({ top: streamRef.value.scrollHeight });
-      }
+let chatSyncing = false;
+let chatSyncQueued = false;
+let chatSyncWaiters: Array<() => void> = [];
+
+/** 串行合并同步请求：同一时刻只跑一轮，期间到达的请求合并为再补拉一轮后统一 resolve */
+function pollMessages(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    chatSyncWaiters.push(resolve);
+    if (chatSyncing) {
+      chatSyncQueued = true;
+      return;
     }
-    await loadSessions();
-    await refreshCounts();
-  } catch {
-    /* 后台轮询失败不打断用户，下个周期自动重试 */
+    void runChatSyncLoop();
+  });
+}
+
+async function runChatSyncLoop(): Promise<void> {
+  chatSyncing = true;
+  try {
+    do {
+      chatSyncQueued = false;
+      try {
+        await syncChatAndCounts();
+      } catch {
+        /* 后台同步失败不打断用户，下个周期自动重试 */
+      }
+    } while (chatSyncQueued);
   } finally {
-    chatPolling = false;
+    chatSyncing = false;
+    const waiters = chatSyncWaiters.splice(0);
+    waiters.forEach((resolve) => resolve());
   }
+}
+
+/** 每 5 秒静默同步当前对话与会话列表（WS 已连接时降为 60 秒安全补偿轮询） */
+async function syncChatAndCounts(): Promise<void> {
+  // 仅当正在查看某个会话时才调用会自动标已读的 conversation 接口；
+  // 非当前会话/非聊天 tab 只刷新会话列表与未读数，绝不误标已读
+  if (activeOtherId.value && activeTab.value === 'chat') {
+    const list = await listConversation(activeOtherId.value);
+    const key = msgsFingerprint(list);
+    if (key !== lastMsgKey) {
+      lastMsgKey = key;
+      msgs.value = list;
+      await nextTick();
+      streamRef.value?.scrollTo({ top: streamRef.value.scrollHeight });
+    }
+  }
+  await loadSessions();
+  await refreshCounts();
 }
 
 function startChatPoll() {
   stopChatPoll();
-  chatPollTimer = setInterval(pollMessages, CHAT_POLL_MS);
+  const interval = realtimeStatus.value === 'connected' ? CHAT_SAFETY_POLL_MS : CHAT_POLL_MS;
+  chatPollTimer = setInterval(() => {
+    void pollMessages();
+  }, interval);
 }
 
 function stopChatPoll() {
   if (chatPollTimer) {
     clearInterval(chatPollTimer);
     chatPollTimer = null;
+  }
+}
+
+const realtimeStateText = computed(() => {
+  if (realtimeStatus.value === 'connected') return '实时连接中';
+  if (realtimeStatus.value === 'connecting') return '实时连接中…';
+  if (realtimeStatus.value === 'reconnecting') return '实时已断开，自动重试中';
+  return '实时未连接，使用轮询';
+});
+
+function scheduleChatSync() {
+  if (chatSyncTimer) return;
+  chatSyncTimer = setTimeout(() => {
+    chatSyncTimer = null;
+    void syncFromRealtimeChat();
+  }, 60);
+}
+
+async function syncFromRealtimeChat() {
+  await pollMessages();
+  if (pendingUnreadNotify) {
+    pendingUnreadNotify = false;
+    notifyUnreadChanged();
+  }
+}
+
+function scheduleNoticeRefresh() {
+  if (noticeRefreshTimer) return;
+  noticeRefreshTimer = setTimeout(() => {
+    noticeRefreshTimer = null;
+    void (async () => {
+      await loadNotices();
+      await refreshCounts();
+    })();
+  }, 80);
+}
+
+function scheduleAnnRefresh() {
+  if (annRefreshTimer) return;
+  annRefreshTimer = setTimeout(() => {
+    annRefreshTimer = null;
+    void loadAnnouncements();
+  }, 80);
+}
+
+function handleRealtimeEvent(ev: RealtimeEvent) {
+  if (ev.type === 'message') {
+    if (ev.category === 'private') {
+      // 当前正打开与发送者的会话：立即刷新并已读；否则只刷新列表/未读，不调用 conversation 接口
+      if (activeTab.value === 'chat' && activeOtherId.value === ev.fromId) {
+        pendingUnreadNotify = true;
+      }
+      scheduleChatSync();
+    } else if (activeTab.value === 'notice') {
+      scheduleNoticeRefresh();
+    } else {
+      void refreshCounts();
+    }
+    return;
+  }
+  if (ev.type === 'announcement') {
+    if (activeTab.value === 'ann') {
+      scheduleAnnRefresh();
+    } else {
+      void refreshCounts();
+    }
+    return;
+  }
+  if (ev.type === 'conversation' && ev.action === 'recall') {
+    scheduleChatSync();
+  }
+}
+
+function handleRealtimeStatus(status: RealtimeStatus) {
+  const wasConnected = realtimeStatus.value === 'connected';
+  const isConnected = status === 'connected';
+  realtimeStatus.value = status;
+  // 只在「实时/回退」模式切换时重建轮询定时器，避免重连退避过程反复重置 5 秒轮询
+  if (wasConnected !== isConnected || !chatPollTimer) {
+    startChatPoll();
+  }
+  if (isConnected && !wasConnected) {
+    // 连上/重连成功：立即补拉当前会话、会话列表与未读；断线期间消息不丢
+    void (async () => {
+      await pollMessages();
+      if (activeTab.value === 'notice') await loadNotices();
+      if (activeTab.value === 'ann') await loadAnnouncements();
+    })();
   }
 }
 
@@ -772,11 +902,28 @@ onMounted(async () => {
     await loadMsgs();
     loadPeerAvatar(uid);
   }
-  startChatPoll();
+  offRealtimeEvent = realtimeClient.onEvent(handleRealtimeEvent);
+  offRealtimeStatus = realtimeClient.onStatus(handleRealtimeStatus);
 });
 
 onUnmounted(() => {
   stopChatPoll();
+  if (chatSyncTimer) {
+    clearTimeout(chatSyncTimer);
+    chatSyncTimer = null;
+  }
+  if (noticeRefreshTimer) {
+    clearTimeout(noticeRefreshTimer);
+    noticeRefreshTimer = null;
+  }
+  if (annRefreshTimer) {
+    clearTimeout(annRefreshTimer);
+    annRefreshTimer = null;
+  }
+  offRealtimeEvent?.();
+  offRealtimeEvent = null;
+  offRealtimeStatus?.();
+  offRealtimeStatus = null;
 });
 </script>
 
@@ -791,7 +938,31 @@ onUnmounted(() => {
   background: #fff;
   border-radius: 8px 8px 0 0;
   border-bottom: 1px solid #e4e7ed;
+  position: relative;
 }
+.realtime-state {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #909399;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.realtime-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c0c4cc;
+  display: inline-block;
+}
+.realtime-state.connected .realtime-dot { background: #67c23a; }
+.realtime-state.connecting .realtime-dot,
+.realtime-state.reconnecting .realtime-dot { background: #e6a23c; }
 .tab-item {
   flex: 1;
   text-align: center;
@@ -1032,5 +1203,6 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .session-pane { width: 100%; flex-basis: auto; }
   .session-pane.hidden { display: none; }
+  .realtime-state { display: none; }
 }
 </style>
