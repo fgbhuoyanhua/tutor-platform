@@ -9,6 +9,9 @@ import type {
   SubjectEntity,
   TutorOptionVO,
   TutorViolationVO,
+  TutorAvailabilityVO,
+  TutorAvailabilityRuleVO,
+  TutorAvailabilityBatchExceptionDTO,
   UserEntity,
 } from '../models';
 
@@ -40,6 +43,49 @@ export function pendingTutors(): Promise<AdminTutorAuditVO[]> {
 /** 违规筛选下拉：全部老师账号去重 */
 export function tutorOptions(): Promise<TutorOptionVO[]> {
   return get<TutorOptionVO[]>('/admin/tutor-options');
+}
+
+/** 管理员查看指定老师可授课排班（tutorUserId 为老师 user.id） */
+export function getTutorAvailabilityForAdmin(tutorUserId: number): Promise<TutorAvailabilityVO> {
+  return get<TutorAvailabilityVO>(`/admin/tutors/${tutorUserId}/availability`);
+}
+
+/** 管理员干预：保存指定老师周可授课模板（恰好28条完整矩阵） */
+export function adminSaveTutorAvailability(
+  tutorUserId: number,
+  rules: TutorAvailabilityRuleVO[]
+): Promise<TutorAvailabilityVO> {
+  return put<TutorAvailabilityVO>(`/admin/tutors/${tutorUserId}/availability`, { rules });
+}
+
+/** 管理员干预：设置指定老师日期例外（停课/加开） */
+export function adminSaveTutorAvailabilityException(
+  tutorUserId: number,
+  data: { date: string; timeSlot: string; available: boolean; note?: string }
+): Promise<TutorAvailabilityVO> {
+  return put<TutorAvailabilityVO>(`/admin/tutors/${tutorUserId}/availability/exceptions`, data);
+}
+
+/** 管理员干预：批量设置指定老师日期例外（批量节假日/连续停课） */
+export function adminSaveTutorAvailabilityExceptionBatch(
+  tutorUserId: number,
+  data: TutorAvailabilityBatchExceptionDTO
+): Promise<TutorAvailabilityVO> {
+  return put<TutorAvailabilityVO>(`/admin/tutors/${tutorUserId}/availability/exceptions/batch`, data);
+}
+
+/** 管理员干预：删除指定老师日期例外 */
+export function adminDeleteTutorAvailabilityException(
+  tutorUserId: number,
+  date: string,
+  timeSlot: string
+): Promise<TutorAvailabilityVO> {
+  return del<TutorAvailabilityVO>(`/admin/tutors/${tutorUserId}/availability/exceptions`, { date, timeSlot });
+}
+
+/** 管理员：清理全部老师过期日期例外，返回删除条数 */
+export function adminCleanupExpiredAvailabilityExceptions(): Promise<number> {
+  return del<number>('/admin/availability/exceptions/expired');
 }
 
 /** 管理端订单列表（状态/关键词/日期） */

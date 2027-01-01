@@ -166,6 +166,12 @@ const router = createRouter({
           meta: { title: '家教审核', roles: [ROLE_ADMIN] },
         },
         {
+          path: 'admin/tutor-availability',
+          name: 'adminTutorAvailability',
+          component: () => import('@/views/admin/AdminTutorAvailability.vue'),
+          meta: { title: '老师排班', roles: [ROLE_ADMIN] },
+        },
+        {
           path: 'admin/subjects',
           name: 'adminSubjects',
           component: () => import('@/views/admin/SubjectManage.vue'),

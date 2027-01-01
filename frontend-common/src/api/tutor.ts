@@ -13,6 +13,7 @@ import type {
   TutorDTO,
   TutorAvailabilityVO,
   TutorAvailabilityRuleVO,
+  TutorAvailabilityBatchExceptionDTO,
   TutorSlotAvailabilityVO,
 } from '../models';
 
@@ -175,12 +176,24 @@ export function saveAvailabilityException(data: {
   return put<TutorAvailabilityVO>('/tutors/availability/exceptions', data);
 }
 
+/** 教师可授课时间（二期扩展）：批量设置日期例外（批量节假日/连续停课；timeSlots 为空=四档全部） */
+export function saveAvailabilityExceptionBatch(
+  data: TutorAvailabilityBatchExceptionDTO
+): Promise<TutorAvailabilityVO> {
+  return put<TutorAvailabilityVO>('/tutors/availability/exceptions/batch', data);
+}
+
 /** 教师可授课时间（一期）：删除日期例外（不存在后端返回404） */
 export function deleteAvailabilityException(
   date: string,
   timeSlot: string
 ): Promise<TutorAvailabilityVO> {
   return del<TutorAvailabilityVO>('/tutors/availability/exceptions', { date, timeSlot });
+}
+
+/** 教师可授课时间（二期扩展）：清理自己的过期日期例外（仅删除今天之前的例外），返回删除条数 */
+export function cleanupExpiredAvailabilityExceptions(): Promise<number> {
+  return del<number>('/tutors/availability/exceptions/expired');
 }
 
 /** 教师可授课时间（一期）：公开查询老师指定区间每日可约时段 */

@@ -72,8 +72,69 @@
     <el-card class="block-card">
       <template #header>
         <div class="card-head">
+          <div class="head-left">
+            <span class="card-title">批量节假日 / 连续停课</span>
+            <span class="range-tip">区间内所选时段统一停课或加开；停课同样会通知受影响学生并取消候补</span>
+          </div>
+        </div>
+      </template>
+      <el-form inline class="exception-form" @submit.prevent>
+        <el-form-item label="开始日期">
+          <el-date-picker
+            v-model="batchStartDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            :clearable="false"
+            :disabled-date="disabledDate"
+            placeholder="开始日期"
+            style="width: 150px"
+          />
+        </el-form-item>
+        <el-form-item label="结束日期">
+          <el-date-picker
+            v-model="batchEndDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            :clearable="false"
+            :disabled-date="disabledDate"
+            placeholder="结束日期"
+            style="width: 150px"
+          />
+        </el-form-item>
+        <el-form-item label="时段">
+          <el-checkbox-group v-model="batchSlots">
+            <el-checkbox v-for="slot in TIME_SLOTS" :key="slot" :value="slot">{{ slot }}</el-checkbox>
+          </el-checkbox-group>
+          <el-button link type="primary" size="small" @click="toggleBatchAllSlots">
+            {{ batchSlots.length === TIME_SLOTS.length ? '全不选' : '全选四档' }}
+          </el-button>
+        </el-form-item>
+        <el-form-item label="类型">
+          <el-radio-group v-model="batchAvailable">
+            <el-radio :value="false">停课</el-radio>
+            <el-radio :value="true">临时加开</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="batchNote" maxlength="100" show-word-limit placeholder="选填，如：国庆假期 / 期末考试周" style="width: 240px" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="savingBatch" :disabled="loading" @click="submitBatch">
+            批量设置
+          </el-button>
+        </el-form-item>
+      </el-form>
+      <div class="weights-hint">未勾选任何时段时默认四档全部；批量停课仅对本次新变为不可授课的时段通知学生并清理候补，重复设置不会重复通知。</div>
+    </el-card>
+
+    <el-card class="block-card">
+      <template #header>
+        <div class="card-head">
           <span class="card-title">日期例外（未来 30 天）</span>
-          <span class="range-tip">可选范围：{{ todayStr }} ~ {{ maxDateStr }}（Asia/Shanghai）</span>
+          <div class="head-actions">
+            <span class="range-tip">可选范围：{{ todayStr }} ~ {{ maxDateStr }}（Asia/Shanghai）</span>
+            <el-button size="small" :loading="cleaning" :disabled="loading" @click="cleanupExpired">清理过期例外</el-button>
+          </div>
         </div>
       </template>
 
@@ -147,9 +208,11 @@
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
+  cleanupExpiredAvailabilityExceptions,
   deleteAvailabilityException,
   getMyAvailability,
   saveAvailabilityException,
+  saveAvailabilityExceptionBatch,
   saveMyAvailability,
   type TutorAvailabilityExceptionVO,
   type TutorAvailabilityRuleVO,
@@ -184,6 +247,14 @@ const exDate = ref('');
 const exSlot = ref(TIME_SLOTS[0]);
 const exAvailable = ref(false);
 const exNote = ref('');
+
+const savingBatch = ref(false);
+const cleaning = ref(false);
+const batchStartDate = ref('');
+const batchEndDate = ref('');
+const batchSlots = ref<string[]>([...TIME_SLOTS]);
+const batchAvailable = ref(false);
+const batchNote = ref('');
 
 function fmtDate(d: Date): string {
   const y = d.getFullYear();
@@ -390,6 +461,93 @@ async function submitException(): Promise<void> {
   }
 }
 
+function toggleBatchAllSlots(): void {
+  batchSlots.value = batchSlots.value.length === TIME_SLOTS.length ? [] : [...TIME_SLOTS];
+}
+
+function batchAffectedOrders(start: string, end: string, slots: string[]): number {
+  const effectiveSlots = slots.length ? slots : TIME_SLOTS;
+  return upcomingActiveOrders.value
+    .filter((o) => o.date >= start && o.date <= end && effectiveSlots.includes(o.timeSlot))
+    .reduce((sum, o) => sum + (o.count || 0), 0);
+}
+
+async function submitBatch(): Promise<void> {
+  if (savingBatch.value) return;
+  if (!batchStartDate.value || !batchEndDate.value) {
+    ElMessage.warning('请选择开始日期与结束日期');
+    return;
+  }
+  if (batchStartDate.value < todayStr.value || batchStartDate.value > maxDateStr.value
+    || batchEndDate.value < todayStr.value || batchEndDate.value > maxDateStr.value) {
+    ElMessage.warning(`日期必须在 ${todayStr.value} ~ ${maxDateStr.value} 之间`);
+    return;
+  }
+  if (batchStartDate.value > batchEndDate.value) {
+    ElMessage.warning('开始日期不能晚于结束日期');
+    return;
+  }
+  if (batchNote.value.trim().length > 100) {
+    ElMessage.warning('备注不能超过100字');
+    return;
+  }
+  if (batchAvailable.value === false) {
+    const affected = batchAffectedOrders(batchStartDate.value, batchEndDate.value, batchSlots.value);
+    if (affected > 0) {
+      try {
+        await ElMessageBox.confirm(
+          `该批量停课涉及 ${affected} 笔未完成订单，不会自动取消或修改订单状态；保存后会向相关学生发送站内通知协商调课，并自动取消受影响时段的候补。是否继续批量设置？`,
+          '已有未完成订单提示',
+          { type: 'warning', confirmButtonText: '继续设置', cancelButtonText: '取消' }
+        );
+      } catch {
+        return;
+      }
+    }
+  }
+  savingBatch.value = true;
+  try {
+    const slots = batchSlots.value.length ? [...batchSlots.value] : undefined;
+    const vo = await saveAvailabilityExceptionBatch({
+      startDate: batchStartDate.value,
+      endDate: batchEndDate.value,
+      timeSlots: slots,
+      available: batchAvailable.value,
+      note: batchNote.value.trim() || undefined,
+    });
+    applyVO(vo);
+    batchNote.value = '';
+    ElMessage.success(batchAvailable.value ? '已批量设置临时加开' : '已批量设置停课');
+  } catch (e) {
+    ElMessage.error((e as Error).message || '批量设置日期例外失败');
+  } finally {
+    savingBatch.value = false;
+  }
+}
+
+async function cleanupExpired(): Promise<void> {
+  if (cleaning.value) return;
+  try {
+    await ElMessageBox.confirm(
+      '确定清理今天之前的过期日期例外吗？仅删除历史过期记录，不影响今天及未来的排班与例外。',
+      '清理过期例外确认',
+      { type: 'warning', confirmButtonText: '清理', cancelButtonText: '取消' }
+    );
+  } catch {
+    return;
+  }
+  cleaning.value = true;
+  try {
+    const deleted = await cleanupExpiredAvailabilityExceptions();
+    ElMessage.success(`已清理 ${deleted ?? 0} 条过期例外`);
+    await load();
+  } catch (e) {
+    ElMessage.error((e as Error).message || '清理过期例外失败');
+  } finally {
+    cleaning.value = false;
+  }
+}
+
 async function removeException(row: TutorAvailabilityExceptionVO): Promise<void> {
   const key = `${row.date}|${row.timeSlot}`;
   if (deletingKey.value === key) return;
@@ -420,6 +578,8 @@ onMounted(() => {
   const max = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
   maxDateStr.value = fmtDate(max);
   exDate.value = todayStr.value;
+  batchStartDate.value = todayStr.value;
+  batchEndDate.value = todayStr.value;
   load();
 });
 </script>
@@ -459,6 +619,11 @@ onMounted(() => {
 .range-tip {
   font-size: 12px;
   color: #909399;
+}
+.weights-hint {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.6;
 }
 .upcoming-line {
   margin-bottom: 12px;

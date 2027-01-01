@@ -95,6 +95,10 @@
             <el-icon><Checked /></el-icon>
             <span>家教审核</span>
           </el-menu-item>
+          <el-menu-item index="/admin/tutor-availability">
+            <el-icon><Clock /></el-icon>
+            <span>老师排班</span>
+          </el-menu-item>
           <el-menu-item index="/admin/subjects">
             <el-icon><Collection /></el-icon>
             <span>科目管理</span>

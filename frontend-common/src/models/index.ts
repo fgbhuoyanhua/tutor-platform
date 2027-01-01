@@ -683,3 +683,13 @@ export interface TutorSlotAvailabilityVO {
   timeSlot: string;
   available: boolean;
 }
+
+/** 教师可授课时间（二期扩展）：批量日期例外（批量节假日/连续停课）请求 */
+export interface TutorAvailabilityBatchExceptionDTO {
+  startDate: string;
+  endDate: string;
+  /** 为空/不传表示四档全部 */
+  timeSlots?: string[];
+  available: boolean;
+  note?: string;
+}
