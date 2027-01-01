@@ -1,13 +1,13 @@
 {
   "name": "tutor-platform-demo-baseline",
-  "version": 1,
+  "version": 2,
   "generated_at": "2026-12-27 10:29:06",
   "anchor_time": "2026-12-27 09:00:00",
   "anchor_timezone": "Asia/Shanghai",
   "sql_file": "baseline.sql",
-  "sql_bytes": 50776,
-  "sql_sha256": "1657a3829303bbed8af5e7f141fff6c0868335a15b59a1aa39a0fbbcf8faa200",
-  "table_count": 16,
+  "sql_bytes": 53352,
+  "sql_sha256": "ed665021516a695151ceb26cafc51cc4e26886f185abd4480ed58c250ff96acc",
+  "table_count": 18,
   "tables": {
     "admin_log": 9,
     "announcement": 3,
@@ -22,7 +22,9 @@
     "study_report": 6,
     "subject": 6,
     "tutor": 12,
+    "tutor_availability_rule": 0,
     "tutor_cert": 15,
+    "tutor_schedule_exception": 0,
     "tutor_violation": 1,
     "user": 21
   },
@@ -91,6 +93,8 @@
     "订单状态分布 0:2 1:5 2:1 3:7 4:10 5:1；含 1 条授课中(status=2)订单用于演示开始/完成流程",
     "历史已完成单包含 finish_source=student/timeout/admin 三种完成来源样例（order 13 timeout、order 14 admin）",
     "已清理测试痕迹：测试注册用户 189「一个人」、测试私信/公告/评价/学习报告/投诉/日志等；头像与证明文件 URL 置空保证快照自包含",
-    "admin_log 保留 9 条与基线业务一致的审计样例；消息表重建为 35 条与基线订单/私信/公告匹配的演示消息"
-  ]
+    "admin_log 保留 9 条与基线业务一致的审计样例；消息表重建为 35 条与基线订单/私信/公告匹配的演示消息",
+    "2027-01-01 基线刷新（v2）：保留 2026-12-27 整理后的全部演示数据不变，仅追加 2027-01-01 教师可授课时间新增的 tutor_availability_rule、tutor_schedule_exception 两张空表 DDL，使基线表数 16→18 与 init.sql/真实库一致；reset 恢复后新功能报表/排班表存在且两新表为空"
+  ],
+  "refreshed_at": "2027-01-01 20:55:39"
 }

@@ -345,6 +345,23 @@ LOCK TABLES `tutor` WRITE;
 INSERT INTO `tutor` VALUES (1,2,2,'初中',120.00,'苏州大学软件工程专业，数学基础扎实，擅长初中数学同步辅导与思维训练，耐心细致。',4.17,1,'2026-10-26 19:02:58','苏州大学','软件工程','大二',2,'2026-11-22 10:00:00',NULL,90,1,'苏州',NULL,NULL,0,0),(2,3,6,'大学/高中',150.00,'苏州大学计算机科学与技术专业，Python/Java 入门辅导，善于用项目实例讲解编程基础。',4.90,0,'2026-10-26 19:02:58','苏州大学','计算机科学与技术','大三',2,'2026-11-22 10:00:00',NULL,100,0,'苏州',NULL,NULL,0,0),(602,160,2,'初中',180.00,'苏州大学数学专业，擅长初中数学同步与几何专项，耐心细致。',4.80,1,'2026-12-20 16:39:27','苏州大学','数学','大三',2,'2026-11-27 10:00:00',NULL,100,0,'苏州',NULL,NULL,0,0),(603,161,3,'高中',200.00,'南京大学英语专业，高考英语 138 分，擅长语法与阅读写作提分。',4.75,1,'2026-12-20 16:39:27','南京大学','英语','大四',2,'2026-11-27 10:00:00',NULL,100,0,'南京',NULL,NULL,0,0),(604,162,4,'高中',210.00,'江南大学物理学研究生，擅长高中物理力学与电磁学专题突破。',4.90,1,'2026-12-20 16:39:27','江南大学','物理学','研一',2,'2026-11-27 10:00:00',NULL,100,0,'无锡',NULL,NULL,0,0),(605,163,5,'初中',190.00,'常州大学应用化学专业，擅长初中化学方程式与实验题讲解。',4.70,1,'2026-12-20 16:39:27','常州大学','应用化学','大三',2,'2026-11-27 10:00:00',NULL,100,0,'常州',NULL,NULL,0,0),(606,164,1,'小学',160.00,'上海师范大学汉语言文学专业，擅长小学语文阅读与作文启蒙。',4.85,1,'2026-12-20 16:39:27','上海师范大学','汉语言文学','大二',2,'2026-11-27 10:00:00',NULL,100,0,'上海',NULL,NULL,0,0),(607,165,6,'大学/高中',260.00,'浙江大学软件工程研究生，擅长 Python/Java 编程入门与算法竞赛辅导。',4.95,1,'2026-12-20 16:39:27','浙江大学','软件工程','研二',1,'2026-11-27 10:00:00',NULL,100,0,'杭州',NULL,NULL,0,0),(608,166,2,'高中',220.00,'苏州大学统计学专业，擅长高中数学函数、数列与压轴题思路梳理。',4.88,1,'2026-12-20 16:39:27','苏州大学','统计学','大四',2,'2026-11-27 10:00:00',NULL,100,0,'苏州',NULL,NULL,0,0),(609,167,3,'初中',170.00,'南京师范大学英语专业，擅长初中英语词汇记忆与完形填空技巧。',4.72,1,'2026-12-20 16:39:27','南京师范大学','英语','大三',2,'2026-11-27 10:00:00',NULL,100,0,'南京',NULL,NULL,0,0),(610,168,4,'初中',185.00,'苏州科技大学应用物理专业，擅长初中物理声光热与电路基础。',4.78,1,'2026-12-20 16:39:27','苏州科技大学','应用物理','大二',2,'2026-11-27 10:00:00',NULL,100,0,'苏州',NULL,NULL,0,0),(611,169,6,'初中',230.00,'江南大学计算机科学专业，擅长青少年编程启蒙与信息学入门。',4.82,1,'2026-12-20 16:39:27','江南大学','计算机科学','大四',2,'2026-11-27 10:00:00',NULL,100,0,'无锡',NULL,NULL,0,0);
 /*!40000 ALTER TABLE `tutor` ENABLE KEYS */;
 UNLOCK TABLES;
+DROP TABLE IF EXISTS `tutor_availability_rule`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `tutor_availability_rule` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `tutor_id` bigint NOT NULL COMMENT '老师用户ID（user.id，与 appointment.tutor_id 一致）',
+  `weekday` tinyint NOT NULL COMMENT '星期：1=周一 … 7=周日（ISO-8601）',
+  `time_slot` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '固定时段：09:00-11:00/13:00-15:00/16:00-18:00/19:00-21:00',
+  `enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT '1可授课 0不可授课',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tutor_weekday_slot` (`tutor_id`,`weekday`,`time_slot`),
+  KEY `idx_tutor_availability_rule_tutor` (`tutor_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='老师周可授课模板（存在任意行=已配置；保存时按老师整表28行替换）';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
 DROP TABLE IF EXISTS `tutor_cert`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -376,6 +393,24 @@ LOCK TABLES `tutor_cert` WRITE;
 INSERT INTO `tutor_cert` (`id`, `tutor_id`, `school`, `major`, `grade_level`, `cert_type`, `cert_no`, `cert_url`, `note`, `status`, `reviewer_id`, `review_note`, `review_time`, `create_time`) VALUES (7,2,'苏州大学','软件工程','大二',1,NULL,NULL,'学生证认证材料（示例）',1,1,'审核通过','2026-11-22 10:00:00','2026-11-21 10:00:00'),(8,3,'苏州科技大学','数学','大三',2,'XH20261125001',NULL,'学信网在线验证报告（示例）',2,1,'报告图片不清晰，请重新上传','2026-11-17 10:00:00','2026-11-16 10:00:00'),(10,2,'苏州大学','软件工程','大二',1,NULL,NULL,'学信网在线验证报告（示例）',1,1,'审核通过','2026-11-22 10:00:00','2026-11-21 10:00:00'),(18,3,'苏州大学','计算机科学与技术','大三',1,NULL,NULL,'学生证认证材料（示例）',1,1,'审核通过','2026-11-27 10:00:00','2026-11-26 10:00:00'),(19,160,'苏州大学','数学','大三',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(20,161,'南京大学','英语','大四',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(21,162,'江南大学','物理学','研一',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(22,163,'常州大学','应用化学','大三',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(23,164,'上海师范大学','汉语言文学','大二',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(24,165,'浙江大学','软件工程','研二',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(25,166,'苏州大学','统计学','大四',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(26,167,'南京师范大学','英语','大三',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(27,168,'苏州科技大学','应用物理','大二',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(28,169,'江南大学','计算机科学','大四',1,NULL,NULL,'演示认证材料（示例）',1,1,'审核通过','2026-12-02 10:00:00','2026-12-01 10:00:00'),(34,165,'浙江大学','软件工程','研二',2,'XH202612200165',NULL,'学信网在线验证报告（示例）',0,NULL,NULL,NULL,'2026-12-26 14:00:00');
 /*!40000 ALTER TABLE `tutor_cert` ENABLE KEYS */;
 UNLOCK TABLES;
+DROP TABLE IF EXISTS `tutor_schedule_exception`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `tutor_schedule_exception` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `tutor_id` bigint NOT NULL COMMENT '老师用户ID（user.id，与 appointment.tutor_id 一致）',
+  `exception_date` date NOT NULL COMMENT '例外日期（Asia/Shanghai）',
+  `time_slot` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '固定时段',
+  `available` tinyint(1) NOT NULL COMMENT '1临时加开 0停课/请假',
+  `note` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '备注（≤100字，可空）',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tutor_exception_slot` (`tutor_id`,`exception_date`,`time_slot`),
+  KEY `idx_tutor_exception_date` (`tutor_id`,`exception_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='老师日期例外（优先于周模板；仅设置/展示今天起30天）';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
 DROP TABLE IF EXISTS `tutor_violation`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;

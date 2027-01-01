@@ -2,7 +2,8 @@
 
 本目录是「答辩演示数据重置脚本」`scripts/demo_reset.py` 使用的基线快照，**仅包含虚构演示数据**。
 
-- `baseline.sql`：完整表结构（16 张业务表，含 `token_version`、`start_time`、`finish_time`、`finish_source`、`finish_remind_count`、`finish_last_remind_time` 与各生成列/唯一索引）+ 全部演示数据，可脱离 `init.sql` 独立恢复到一个空库。
+- `baseline.sql`：完整表结构（18 张业务表，含 `token_version`、`start_time`、`finish_time`、`finish_source`、`finish_remind_count`、`finish_last_remind_time` 与各生成列/唯一索引）+ 全部演示数据，可脱离 `init.sql` 独立恢复到一个空库。
+- **2027-01-01 刷新（v2）**：`baseline.sql` 保留 2026-12-27 整理后的全部演示数据不变，仅追加 2027-01-01 教师可授课时间新增的 `tutor_availability_rule`、`tutor_schedule_exception` 两张空表 DDL（不含 INSERT，恢复后 0 行），使基线 16→18 表与 `backend/sql/init.sql`/真实库一致；`manifest.json` 同步 `table_count=18`、两新表期望行数 0、新的字节数与 SHA-256。
 - `manifest.json`：快照锚点时间、各表期望行数、订单状态分布、`baseline.sql` 的 SHA-256 与字节数；`demo_reset.py` 每次执行前都会校验哈希，损坏/缺失直接拒绝执行。
 
 ## 1. 生成方式（真实库全程只读）
