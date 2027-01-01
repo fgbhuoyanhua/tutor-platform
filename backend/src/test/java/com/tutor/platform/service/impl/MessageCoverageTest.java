@@ -63,7 +63,8 @@ class MessageCoverageTest {
         userMapper = mock(UserMapper.class);
         tutorMapper = mock(TutorMapper.class);
         subjectMapper = mock(SubjectMapper.class);
-        service = new MessageServiceImpl(messageMapper, userMapper, tutorMapper, subjectMapper);
+        service = new MessageServiceImpl(messageMapper, userMapper, tutorMapper, subjectMapper,
+                mock(com.tutor.platform.realtime.RealtimeEventPublisher.class));
     }
 
     private MessageEntity msg(Long id, Long fromId, Long toId, Integer type, String content) {

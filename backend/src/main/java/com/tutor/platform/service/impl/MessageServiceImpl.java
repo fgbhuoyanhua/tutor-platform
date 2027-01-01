@@ -11,6 +11,7 @@ import com.tutor.platform.mapper.MessageMapper;
 import com.tutor.platform.mapper.SubjectMapper;
 import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
+import com.tutor.platform.realtime.RealtimeEventPublisher;
 import com.tutor.platform.service.MessageService;
 import com.tutor.platform.vo.ConversationVO;
 import com.tutor.platform.vo.PeerProfileVO;
@@ -40,6 +41,7 @@ public class MessageServiceImpl implements MessageService {
     private final UserMapper userMapper;
     private final TutorMapper tutorMapper;
     private final SubjectMapper subjectMapper;
+    private final RealtimeEventPublisher realtimeEventPublisher;
 
     @Override
     public void send(Long fromId, Long toId, Integer type, String content) {
@@ -55,6 +57,8 @@ public class MessageServiceImpl implements MessageService {
         m.setDeletedTo(0);
         m.setCreateTime(LocalDateTime.now());
         messageMapper.insert(m);
+        // 统一消息落库入口：插入成功后向接收人推送轻量变更事件（事务内提交后再推，失败不影响业务）
+        realtimeEventPublisher.publishMessage(toId, type, m.getId(), fromId, m.getCreateTime());
     }
 
     @Override
@@ -287,6 +291,8 @@ public class MessageServiceImpl implements MessageService {
         upd.setRecalled(1);
         upd.setRecalledTime(LocalDateTime.now());
         messageMapper.updateById(upd);
+        // 向会话对端推送撤回提示，避免关闭轮询后对端看不到撤回
+        realtimeEventPublisher.publishRecall(m.getToId(), uid, upd.getRecalledTime());
     }
 
     @Override

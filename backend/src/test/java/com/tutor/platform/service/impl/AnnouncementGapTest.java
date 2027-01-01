@@ -29,7 +29,8 @@ class AnnouncementGapTest {
     @DisplayName("update：置顶为非空 1 时写入 1；create pinned 为 null 默认 0")
     void updatePinnedNonNullAndCreatePinnedNull() {
         AnnouncementMapper mapper = mock(AnnouncementMapper.class);
-        AnnouncementServiceImpl service = new AnnouncementServiceImpl(mapper, mock(AnnouncementReadMapper.class));
+        AnnouncementServiceImpl service = new AnnouncementServiceImpl(mapper, mock(AnnouncementReadMapper.class),
+                mock(com.tutor.platform.realtime.RealtimeEventPublisher.class));
 
         AnnouncementEntity old = new AnnouncementEntity();
         old.setId(5L);
@@ -57,7 +58,8 @@ class AnnouncementGapTest {
     @DisplayName("create：显式传入 pinned=0 通过置顶校验并保存 0")
     void createPinnedZeroAccepted() {
         AnnouncementMapper mapper = mock(AnnouncementMapper.class);
-        AnnouncementServiceImpl service = new AnnouncementServiceImpl(mapper, mock(AnnouncementReadMapper.class));
+        AnnouncementServiceImpl service = new AnnouncementServiceImpl(mapper, mock(AnnouncementReadMapper.class),
+                mock(com.tutor.platform.realtime.RealtimeEventPublisher.class));
         when(mapper.insert(any(AnnouncementEntity.class))).thenAnswer(inv -> {
             ((AnnouncementEntity) inv.getArgument(0)).setId(9L);
             return 1;

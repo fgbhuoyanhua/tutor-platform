@@ -10,6 +10,7 @@ import com.tutor.platform.entity.AnnouncementEntity;
 import com.tutor.platform.entity.AnnouncementReadEntity;
 import com.tutor.platform.mapper.AnnouncementMapper;
 import com.tutor.platform.mapper.AnnouncementReadMapper;
+import com.tutor.platform.realtime.RealtimeEventPublisher;
 import com.tutor.platform.service.AnnouncementService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
 
     private final AnnouncementMapper announcementMapper;
     private final AnnouncementReadMapper announcementReadMapper;
+    private final RealtimeEventPublisher realtimeEventPublisher;
 
     @Override
     public IPage<AnnouncementEntity> pagePublished(long page, long size, Long uid) {
@@ -138,6 +140,10 @@ public class AnnouncementServiceImpl implements AnnouncementService {
         old.setPinned(dto.getPinned() == null ? 0 : dto.getPinned());
         old.setUpdateTime(LocalDateTime.now());
         announcementMapper.updateById(old);
+        // 更新后仍为已发布状态：向在线用户广播公告变更
+        if (old.getStatus() != null && old.getStatus() == 1) {
+            realtimeEventPublisher.publishAnnouncement(old.getId(), old.getUpdateTime());
+        }
     }
 
     @Override
@@ -154,6 +160,10 @@ public class AnnouncementServiceImpl implements AnnouncementService {
         upd.setStatus(status);
         upd.setUpdateTime(LocalDateTime.now());
         announcementMapper.updateById(upd);
+        // 状态改为已发布时向全部在线用户广播
+        if (status == 1) {
+            realtimeEventPublisher.publishAnnouncement(id, upd.getUpdateTime());
+        }
     }
 
     @Override

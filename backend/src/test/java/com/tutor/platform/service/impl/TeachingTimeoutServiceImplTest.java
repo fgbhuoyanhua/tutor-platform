@@ -499,7 +499,8 @@ class TeachingTimeoutServiceImplTest {
         MessageMapper msgMapper = mock(MessageMapper.class);
         when(msgMapper.selectList(any())).thenReturn(rows);
         MessageServiceImpl realMsgService = new MessageServiceImpl(msgMapper,
-                mock(UserMapper.class), mock(com.tutor.platform.mapper.TutorMapper.class), mock(SubjectMapper.class));
+                mock(UserMapper.class), mock(com.tutor.platform.mapper.TutorMapper.class), mock(SubjectMapper.class),
+                mock(com.tutor.platform.realtime.RealtimeEventPublisher.class));
 
         List<MessageEntity> listed = realMsgService.listByUser(STUDENT_ID);
         assertEquals(4, listed.size());

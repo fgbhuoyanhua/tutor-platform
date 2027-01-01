@@ -26,7 +26,7 @@ class AnnouncementServiceTest {
     void setUp() {
         mapper = mock(AnnouncementMapper.class);
         readMapper = mock(AnnouncementReadMapper.class);
-        service = new AnnouncementServiceImpl(mapper, readMapper);
+        service = new AnnouncementServiceImpl(mapper, readMapper, mock(com.tutor.platform.realtime.RealtimeEventPublisher.class));
     }
 
     private AnnouncementSaveDTO dto(String title, String content, Integer pinned) {
