@@ -1,0 +1,743 @@
+<template>
+  <scroll-view class="page" scroll-y="true" style="flex: 1; height: 1000px;">
+    <view class="tip-card">
+      <text class="tip-text">未保存过排班的老师默认所有时段均可授课；日期例外优先于周模板。当前仅设置可授课时间，不会自动取消已有订单，预约校验将在后续版本接入。</text>
+    </view>
+
+    <view v-if="loading" class="state-box">
+      <text class="state-text">加载中...</text>
+    </view>
+    <view v-if="!loading && loadError != ''" class="state-box">
+      <text class="state-text">{{ loadError }}</text>
+      <button class="retry-btn" @click="load">重试</button>
+    </view>
+
+    <template v-if="!loading && loadError == ''">
+      <view class="card">
+        <view class="card-head">
+          <text class="card-title">周可授课模板</text>
+          <text class="status-tag">{{ templateConfigured ? '已保存自定义排班' : '默认全部可约（尚未保存排班）' }}</text>
+        </view>
+        <text v-if="upcomingText() != ''" class="upcoming-line">未来30天未完成订单（保存前会提示）：{{ upcomingText() }}</text>
+        <view class="op-row">
+          <text class="op-btn" @click="enableAll">全部开启</text>
+          <text class="op-btn" @click="disableAll">全部关闭</text>
+          <text class="op-btn" @click="resetDraft">重置为已保存</text>
+        </view>
+
+        <view v-for="(label: string, wi: number) in weekLabels" :key="wi" class="day-card">
+          <text class="day-title">{{ label }}</text>
+          <view class="cell-row">
+            <view
+              v-for="(slot: string, si: number) in slots"
+              :key="si"
+              :class="['cell', isEnabled(wi, slot) ? 'cell-on' : 'cell-off']"
+              @click="toggleCell(wi, slot)"
+            >
+              <text class="cell-time">{{ slot }}</text>
+              <text class="cell-state">{{ isEnabled(wi, slot) ? '可授课' : '不可授课' }}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="save-row">
+          <button class="btn-primary" :disabled="saving || loading || !dirty" @click="saveTemplate">
+            {{ saving ? '保存中...' : '保存排班' }}
+          </button>
+          <text v-if="dirty" class="dirty-tip">有未保存修改</text>
+          <text v-else class="saved-tip">当前与已保存排班一致</text>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="card-head">
+          <text class="card-title">日期例外（未来30天）</text>
+        </view>
+        <text class="range-tip">可选范围：{{ todayStr }} ~ {{ maxDateStr }}</text>
+
+        <view class="form-row">
+          <text class="form-label">日期</text>
+          <picker mode="date" :value="exDate" :start="todayStr" :end="maxDateStr" @change="onExDateChange">
+            <view class="picker-box">{{ exDate }}</view>
+          </picker>
+        </view>
+        <view class="form-row">
+          <text class="form-label">时段</text>
+          <view class="chip-wrap">
+            <text
+              v-for="(slot: string, si: number) in slots"
+              :key="si"
+              :class="['chip', exSlot == slot ? 'chip-on' : '']"
+              @click="pickExSlot(slot)"
+            >{{ slot }}</text>
+          </view>
+        </view>
+        <view class="form-row">
+          <text class="form-label">类型</text>
+          <view class="chip-wrap">
+            <text :class="['chip', !exAvailable ? 'chip-on' : '']" @click="setExAvailable(false)">停课</text>
+            <text :class="['chip', exAvailable ? 'chip-on' : '']" @click="setExAvailable(true)">临时加开</text>
+          </view>
+        </view>
+        <view class="form-row">
+          <text class="form-label">备注</text>
+          <input class="note-input" v-model="exNote" maxlength="100" placeholder="选填，如：出差 / 临时加课" />
+        </view>
+        <text v-if="overwriteHint() != ''" class="overwrite-tip">{{ overwriteHint() }}</text>
+        <button class="btn-primary" :disabled="savingException || loading" @click="submitException">
+          {{ savingException ? '提交中...' : '保存例外' }}
+        </button>
+
+        <text v-if="exceptions.length == 0" class="empty-text">暂无日期例外（全部按周模板判断）</text>
+        <view v-for="(e: UTSJSONObject, ei: number) in exceptions" :key="ei" class="ex-row">
+          <view class="ex-main">
+            <view class="ex-line">
+              <text class="ex-date">{{ e['date'] }}</text>
+              <text class="ex-slot">{{ e['timeSlot'] }}</text>
+              <text :class="['ex-tag', e['available'] == true ? 'ex-tag-on' : 'ex-tag-off']">{{ e['available'] == true ? '临时加开' : '停课' }}</text>
+            </view>
+            <text v-if="e['note'] != null && e['note'] != ''" class="ex-note">备注：{{ e['note'] }}</text>
+          </view>
+          <text class="ex-del" @click="removeException(e)">{{ deletingKey == exceptionKey(e) ? '删除中' : '删除' }}</text>
+        </view>
+      </view>
+    </template>
+    <view class="bottom-spacer"></view>
+  </scroll-view>
+</template>
+
+<script lang="uts">
+import {
+  getMyAvailability,
+  saveMyAvailability,
+  saveAvailabilityException,
+  deleteAvailabilityException,
+} from '../../api/tutor'
+
+const WEEK_LABELS: string[] = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const SLOTS: string[] = ['09:00-11:00', '13:00-15:00', '16:00-18:00', '19:00-21:00']
+
+export default {
+  data() {
+    return {
+      loading: false,
+      loadError: '',
+      saving: false,
+      savingException: false,
+      deletingKey: '',
+      templateConfigured: false,
+      dirty: false,
+      rules: [] as UTSJSONObject[],
+      savedRules: [] as UTSJSONObject[],
+      exceptions: [] as UTSJSONObject[],
+      upcoming: [] as UTSJSONObject[],
+      todayStr: '',
+      maxDateStr: '',
+      exDate: '',
+      exSlot: '09:00-11:00',
+      exAvailable: false,
+      exNote: '',
+      weekLabels: WEEK_LABELS,
+      slots: SLOTS
+    }
+  },
+  onShow() {
+    const now = new Date()
+    this.todayStr = this.fmtDate(now)
+    const max = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30)
+    this.maxDateStr = this.fmtDate(max)
+    if (this.exDate == '') {
+      this.exDate = this.todayStr
+    }
+    if (this.exDate < this.todayStr) {
+      this.exDate = this.todayStr
+    }
+    if (this.exDate > this.maxDateStr) {
+      this.exDate = this.maxDateStr
+    }
+    this.load()
+  },
+  methods: {
+    fmtDate(d: Date): string {
+      const y = d.getFullYear()
+      const m0 = d.getMonth() + 1
+      const d0 = d.getDate()
+      const m = m0 < 10 ? '0' + m0 : '' + m0
+      const dd = d0 < 10 ? '0' + d0 : '' + d0
+      return y + '-' + m + '-' + dd
+    },
+    parseDate(s: string): Date {
+      const parts = s.split('-')
+      if (parts.length == 3) {
+        return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]))
+      }
+      return new Date()
+    },
+    isoWeekday(s: string): number {
+      const day = this.parseDate(s).getDay()
+      return day == 0 ? 7 : day
+    },
+    cloneRules(list: UTSJSONObject[]): UTSJSONObject[] {
+      const out: UTSJSONObject[] = []
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i]
+        const o = new UTSJSONObject()
+        o.set('weekday', r['weekday'] as number)
+        o.set('timeSlot', r['timeSlot'] as string)
+        o.set('enabled', r['enabled'] == true)
+        out.push(o)
+      }
+      return out
+    },
+    applyVO(vo: UTSJSONObject) {
+      this.templateConfigured = vo['templateConfigured'] == true
+      const rr = vo['rules'] as UTSJSONObject[] | null
+      const rlist = rr == null ? ([] as UTSJSONObject[]) : rr
+      this.savedRules = this.cloneRules(rlist)
+      this.rules = this.cloneRules(rlist)
+      const ee = vo['exceptions'] as UTSJSONObject[] | null
+      this.exceptions = ee == null ? ([] as UTSJSONObject[]) : ee
+      const uu = vo['upcomingActiveOrders'] as UTSJSONObject[] | null
+      this.upcoming = uu == null ? ([] as UTSJSONObject[]) : uu
+      this.recomputeDirty()
+    },
+    async load() {
+      this.loading = true
+      this.loadError = ''
+      try {
+        const vo = await getMyAvailability()
+        this.applyVO(vo)
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '加载授课时间失败'
+        this.loadError = msg
+        uni.showToast({ title: msg, icon: 'none', duration: 3000 })
+      } finally {
+        this.loading = false
+      }
+    },
+    isEnabled(wi: number, slot: string): boolean {
+      const wd = wi + 1
+      for (let i = 0; i < this.rules.length; i++) {
+        const r = this.rules[i]
+        if (r['weekday'] == wd && r['timeSlot'] == slot) {
+          return r['enabled'] == true
+        }
+      }
+      return false
+    },
+    recomputeDirty() {
+      if (this.rules.length != this.savedRules.length) {
+        this.dirty = true
+        return
+      }
+      let changed = false
+      for (let i = 0; i < this.rules.length; i++) {
+        const r = this.rules[i]
+        let old: UTSJSONObject | null = null
+        for (let j = 0; j < this.savedRules.length; j++) {
+          const s = this.savedRules[j]
+          if (s['weekday'] == r['weekday'] && s['timeSlot'] == r['timeSlot']) {
+            old = s
+            break
+          }
+        }
+        if (old == null) {
+          changed = true
+          break
+        }
+        if ((old['enabled'] == true) != (r['enabled'] == true)) {
+          changed = true
+          break
+        }
+      }
+      this.dirty = changed
+    },
+    toggleCell(wi: number, slot: string) {
+      if (this.saving || this.loading) return
+      const wd = wi + 1
+      for (let i = 0; i < this.rules.length; i++) {
+        const r = this.rules[i]
+        if (r['weekday'] == wd && r['timeSlot'] == slot) {
+          r.set('enabled', !(r['enabled'] == true))
+          break
+        }
+      }
+      this.recomputeDirty()
+    },
+    setAll(enabled: boolean) {
+      for (let i = 0; i < this.rules.length; i++) {
+        this.rules[i].set('enabled', enabled)
+      }
+      this.recomputeDirty()
+    },
+    enableAll() {
+      if (this.saving || this.loading) return
+      this.setAll(true)
+    },
+    disableAll() {
+      if (this.saving || this.loading) return
+      uni.showModal({
+        title: '全部关闭确认',
+        content: '确定将全部 28 个时段设为不可授课吗？保存后生效（不会自动取消已有订单）。',
+        success: (res) => {
+          if (res.confirm) {
+            this.setAll(false)
+          }
+        }
+      })
+    },
+    resetDraft() {
+      if (this.saving || this.loading) return
+      this.rules = this.cloneRules(this.savedRules)
+      this.recomputeDirty()
+    },
+    upcomingText(): string {
+      if (this.upcoming.length == 0) return ''
+      const parts: string[] = []
+      for (let i = 0; i < this.upcoming.length; i++) {
+        const o = this.upcoming[i]
+        parts.push((o['date'] as string) + ' ' + (o['timeSlot'] as string) + ' ×' + ('' + (o['count'] as number)))
+      }
+      return parts.join('；')
+    },
+    affectedForCell(wd: number, slot: string): number {
+      let total = 0
+      for (let i = 0; i < this.upcoming.length; i++) {
+        const o = this.upcoming[i]
+        const ds = o['date'] as string
+        if (this.isoWeekday(ds) == wd && o['timeSlot'] == slot) {
+          const c = o['count']
+          if (c != null) total += c as number
+        }
+      }
+      return total
+    },
+    affectedForDate(date: string, slot: string): number {
+      let total = 0
+      for (let i = 0; i < this.upcoming.length; i++) {
+        const o = this.upcoming[i]
+        if (o['date'] == date && o['timeSlot'] == slot) {
+          const c = o['count']
+          if (c != null) total += c as number
+        }
+      }
+      return total
+    },
+    countAffectedOffCells(): number {
+      let total = 0
+      for (let i = 0; i < this.rules.length; i++) {
+        const r = this.rules[i]
+        if (r['enabled'] != true) {
+          let wasEnabled = false
+          for (let j = 0; j < this.savedRules.length; j++) {
+            const s = this.savedRules[j]
+            if (s['weekday'] == r['weekday'] && s['timeSlot'] == r['timeSlot']) {
+              wasEnabled = s['enabled'] == true
+              break
+            }
+          }
+          if (wasEnabled) {
+            total += this.affectedForCell(r['weekday'] as number, r['timeSlot'] as string)
+          }
+        }
+      }
+      return total
+    },
+    confirmBox(title: string, content: string): Promise<boolean> {
+      return new Promise<boolean>((resolve) => {
+        uni.showModal({
+          title: title,
+          content: content,
+          success: (res) => {
+            resolve(res.confirm == true)
+          },
+          fail: () => {
+            resolve(false)
+          }
+        })
+      })
+    },
+    async saveTemplate() {
+      if (this.saving || this.loading || !this.dirty) return
+      const affected = this.countAffectedOffCells()
+      if (affected > 0) {
+        const ok = await this.confirmBox(
+          '已有未完成订单提示',
+          '该调整涉及 ' + affected + ' 笔未完成订单，不会自动取消或修改订单状态，请自行与学生协商调课。是否继续保存？'
+        )
+        if (!ok) return
+      }
+      this.saving = true
+      try {
+        const payload: UTSJSONObject[] = []
+        for (let i = 0; i < this.rules.length; i++) {
+          const r = this.rules[i]
+          const item = new UTSJSONObject()
+          item.set('weekday', r['weekday'] as number)
+          item.set('timeSlot', r['timeSlot'] as string)
+          item.set('enabled', r['enabled'] == true)
+          payload.push(item)
+        }
+        const vo = await saveMyAvailability(payload)
+        this.applyVO(vo)
+        uni.showToast({ title: '排班已保存', icon: 'success' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '保存排班失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 3000 })
+      } finally {
+        this.saving = false
+      }
+    },
+    onExDateChange(e: UniPickerChangeEvent) {
+      this.exDate = e.detail.value as string
+    },
+    pickExSlot(slot: string) {
+      this.exSlot = slot
+    },
+    setExAvailable(v: boolean) {
+      this.exAvailable = v
+    },
+    overwriteHint(): string {
+      for (let i = 0; i < this.exceptions.length; i++) {
+        const e = this.exceptions[i]
+        if (e['date'] == this.exDate && e['timeSlot'] == this.exSlot) {
+          const t = e['available'] == true ? '临时加开' : '停课'
+          return '该日期时段已有例外（' + t + '），提交将覆盖为新设置'
+        }
+      }
+      return ''
+    },
+    async submitException() {
+      if (this.savingException || this.loading) return
+      if (this.exDate == '') {
+        uni.showToast({ title: '请选择日期', icon: 'none' })
+        return
+      }
+      if (this.exDate < this.todayStr || this.exDate > this.maxDateStr) {
+        uni.showToast({ title: '日期必须在 ' + this.todayStr + ' ~ ' + this.maxDateStr + ' 之间', icon: 'none' })
+        return
+      }
+      const note = this.exNote.trim()
+      if (note.length > 100) {
+        uni.showToast({ title: '备注不能超过100字', icon: 'none' })
+        return
+      }
+      if (!this.exAvailable) {
+        const affected = this.affectedForDate(this.exDate, this.exSlot)
+        if (affected > 0) {
+          const ok = await this.confirmBox(
+            '已有未完成订单提示',
+            '该日期时段涉及 ' + affected + ' 笔未完成订单，不会自动取消或修改订单状态，请自行与学生协商调课。是否继续设置停课？'
+          )
+          if (!ok) return
+        }
+      }
+      this.savingException = true
+      try {
+        const vo = await saveAvailabilityException(this.exDate, this.exSlot, this.exAvailable, note)
+        this.applyVO(vo)
+        this.exNote = ''
+        uni.showToast({ title: this.exAvailable ? '已设置临时加开' : '已设置停课', icon: 'success' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '保存日期例外失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 3000 })
+      } finally {
+        this.savingException = false
+      }
+    },
+    exceptionKey(e: UTSJSONObject): string {
+      return (e['date'] as string) + '|' + (e['timeSlot'] as string)
+    },
+    async removeException(e: UTSJSONObject) {
+      const date = e['date'] as string
+      const slot = e['timeSlot'] as string
+      const key = date + '|' + slot
+      if (this.deletingKey == key) return
+      const typeText = e['available'] == true ? '临时加开' : '停课'
+      const ok = await this.confirmBox(
+        '删除例外确认',
+        '确定删除 ' + date + ' ' + slot + ' 的' + typeText + '例外吗？删除后恢复按周模板判断。'
+      )
+      if (!ok) return
+      this.deletingKey = key
+      try {
+        const vo = await deleteAvailabilityException(date, slot)
+        this.applyVO(vo)
+        uni.showToast({ title: '已删除例外，恢复按周模板', icon: 'success' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '删除例外失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 3000 })
+      } finally {
+        this.deletingKey = ''
+      }
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  flex: 1;
+  background-color: #F5F8FF;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.tip-card {
+  background-color: #EAF2FF;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.tip-text {
+  font-size: 12px;
+  color: #3355AA;
+  line-height: 18px;
+}
+.state-box {
+  background-color: #FFFFFF;
+  border-radius: 12px;
+  padding: 24px 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.state-text {
+  font-size: 14px;
+  color: #666666;
+  margin-bottom: 10px;
+}
+.retry-btn {
+  background-color: #1D5FF0;
+  color: #FFFFFF;
+  font-size: 14px;
+  border-radius: 8px;
+}
+.card {
+  background-color: #FFFFFF;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.card-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.card-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #1F2937;
+}
+.status-tag {
+  font-size: 12px;
+  color: #1D5FF0;
+  background-color: #EAF2FF;
+  padding: 3px 8px;
+  border-radius: 6px;
+  margin-top: 4px;
+}
+.upcoming-line {
+  font-size: 12px;
+  color: #8A5A00;
+  background-color: #FFF7E6;
+  padding: 6px 8px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  line-height: 18px;
+}
+.op-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.op-btn {
+  font-size: 12px;
+  color: #1D5FF0;
+  border: 1px solid #BBD0FF;
+  border-radius: 6px;
+  padding: 4px 10px;
+  margin-right: 8px;
+  margin-bottom: 6px;
+}
+.day-card {
+  border: 1px solid #EEF1F6;
+  border-radius: 10px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+.day-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #374151;
+  margin-bottom: 6px;
+}
+.cell-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.cell {
+  width: 48%;
+  border-radius: 8px;
+  padding: 6px 4px;
+  margin-bottom: 6px;
+  align-items: center;
+  border: 1px solid #E5E7EB;
+}
+.cell-on {
+  background-color: #EAF2FF;
+  border-color: #BBD0FF;
+}
+.cell-off {
+  background-color: #F3F4F6;
+  border-color: #E5E7EB;
+}
+.cell-time {
+  font-size: 12px;
+  color: #374151;
+}
+.cell-state {
+  font-size: 11px;
+  color: #6B7280;
+  margin-top: 2px;
+}
+.save-row {
+  margin-top: 6px;
+  align-items: center;
+}
+.btn-primary {
+  background-color: #1D5FF0;
+  color: #FFFFFF;
+  font-size: 14px;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+.dirty-tip {
+  font-size: 12px;
+  color: #D97706;
+  margin-top: 6px;
+}
+.saved-tip {
+  font-size: 12px;
+  color: #9CA3AF;
+  margin-top: 6px;
+}
+.range-tip {
+  font-size: 12px;
+  color: #9CA3AF;
+  margin-bottom: 8px;
+}
+.form-row {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.form-label {
+  width: 44px;
+  font-size: 13px;
+  color: #374151;
+}
+.picker-box {
+  flex: 1;
+  border: 1px solid #DDE3EE;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: #1F2937;
+  background-color: #FAFBFD;
+}
+.chip-wrap {
+  flex: 1;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.chip {
+  font-size: 12px;
+  color: #4B5563;
+  border: 1px solid #DDE3EE;
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin-right: 6px;
+  margin-bottom: 6px;
+  background-color: #FFFFFF;
+}
+.chip-on {
+  color: #FFFFFF;
+  background-color: #1D5FF0;
+  border-color: #1D5FF0;
+}
+.note-input {
+  flex: 1;
+  border: 1px solid #DDE3EE;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  background-color: #FAFBFD;
+  height: 36px;
+}
+.overwrite-tip {
+  font-size: 12px;
+  color: #D97706;
+  margin-bottom: 6px;
+}
+.empty-text {
+  font-size: 13px;
+  color: #9CA3AF;
+  text-align: center;
+  padding: 12px 0;
+}
+.ex-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #F0F2F5;
+  padding: 8px 0;
+}
+.ex-main {
+  flex: 1;
+  margin-right: 8px;
+}
+.ex-line {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ex-date {
+  font-size: 13px;
+  font-weight: bold;
+  color: #1F2937;
+  margin-right: 8px;
+}
+.ex-slot {
+  font-size: 12px;
+  color: #4B5563;
+  margin-right: 8px;
+}
+.ex-tag {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.ex-tag-on {
+  color: #047857;
+  background-color: #D1FAE5;
+}
+.ex-tag-off {
+  color: #B91C1C;
+  background-color: #FEE2E2;
+}
+.ex-note {
+  font-size: 12px;
+  color: #6B7280;
+  margin-top: 3px;
+}
+.ex-del {
+  font-size: 13px;
+  color: #DC2626;
+  padding: 4px 6px;
+}
+.bottom-spacer {
+  height: 24px;
+}
+</style>

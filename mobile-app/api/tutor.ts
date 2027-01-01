@@ -1,4 +1,4 @@
-import { get, post, put, uploadFile } from '../utils/request'
+import { get, post, put, del, uploadFile } from '../utils/request'
 
 export function pageTutors(params: Map<string, any>): Promise<UTSJSONObject> {
   return get('/tutors', params)
@@ -116,4 +116,41 @@ export function uploadCertFile(filePath: string): Promise<UTSJSONObject> {
 /** 资格认证：提交/重新提交 */
 export function submitCert(body: Map<string, any>): Promise<UTSJSONObject> {
   return post('/tutor-cert', body)
+}
+
+/** 教师可授课时间（一期）：获取自己的周模板 + 日期例外 + 未来30天未完成订单计数 */
+export function getMyAvailability(): Promise<UTSJSONObject> {
+  return get('/tutors/availability', null)
+}
+
+/** 教师可授课时间（一期）：保存周模板（恰好28条完整矩阵） */
+export function saveMyAvailability(rules: UTSJSONObject[]): Promise<UTSJSONObject> {
+  const body = new Map<string, any>()
+  body.set('rules', rules)
+  return put('/tutors/availability', body)
+}
+
+/** 教师可授课时间（一期）：新增/更新日期例外（同日期时段覆盖更新） */
+export function saveAvailabilityException(
+  date: string,
+  timeSlot: string,
+  available: boolean,
+  note: string
+): Promise<UTSJSONObject> {
+  const body = new Map<string, any>()
+  body.set('date', date)
+  body.set('timeSlot', timeSlot)
+  body.set('available', available)
+  if (note != '') body.set('note', note)
+  return put('/tutors/availability/exceptions', body)
+}
+
+/** 教师可授课时间（一期）：删除日期例外（不存在后端返回404） */
+export function deleteAvailabilityException(date: string, timeSlot: string): Promise<UTSJSONObject> {
+  return del(
+    '/tutors/availability/exceptions?date=' +
+      encodeURIComponent(date) +
+      '&timeSlot=' +
+      encodeURIComponent(timeSlot)
+  )
 }
