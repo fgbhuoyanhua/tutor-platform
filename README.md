@@ -41,7 +41,7 @@ project/
      .tools\apache-maven-3.9.16\bin\mvn.cmd -o -f backend\pom.xml -DskipTests package
      "D:\JavaWeb\jdk-17.0.18\bin\java.exe" -jar backend\target\tutor-platform-backend-1.0.0.jar --spring.profiles.active=dev
      ```
-5. 接口文档（仅 dev 开启）：http://localhost:8080/swagger-ui.html ，OpenAPI JSON：http://localhost:8080/v3/api-docs （当前实测 **116 paths / 131 operations**）。
+5. 接口文档（仅 dev 开启）：http://localhost:8080/swagger-ui.html ，OpenAPI JSON：http://localhost:8080/v3/api-docs （当前实测 **117 paths / 132 operations**）。
 
 首次启动时 `DataInitializer` 会自动补齐演示账号（密码均 `123456`）：`student01` / `tutor01` / `tutor02` / `admin` 及示例家教信息；已存在则跳过。
 
@@ -50,9 +50,11 @@ project/
 ```bash
 cd web-app
 npm install
-npm run dev        # http://localhost:5173，/api 代理到 http://localhost:8080
+npm run dev        # http://localhost:5173，/api 与 /ws（ws:true）代理到 http://localhost:8080
 npm run build      # vue-tsc --noEmit && vite build
 ```
+
+> 实时通道使用浏览器原生 WebSocket，不新增前端运行时依赖；开发环境 Vite 已为 `/ws` 开启 `ws: true` 代理，**生产环境若使用反向代理，需支持 WebSocket Upgrade（`/ws/realtime`）**；`app.realtime.enabled=false` 可整体关闭实时通道，此时 Web 自动回退原有轮询。
 
 登录后按角色展示不同菜单与页面，路由 `meta.roles` 做角色守卫（未授权重定向 `/home`）。当前共 **3 个公开页（登录/注册/找回密码）+ 31 个业务页面**：工作台、找家教、我的收藏、我的候补、我的课程表、我的评价、学习报告、投诉举报、我的订单、我的消息、系统公告、我的家教信息、授课日历、授课时间、我的学生、学生评价、收入统计、课时账单、候补队列、管理后台（订单管理、数据统计、家教审核、老师排班、科目管理、用户管理、投诉处理、待介入订单、违规记录、公告管理、操作日志）等。
 
@@ -86,6 +88,7 @@ npm run build      # vue-tsc --noEmit && vite build
 - **评价/信用/处罚**：仅已完成订单可评价（1-5 分），提交后重算老师评分；投诉成立扣信用分并记录违规，按自然月累计违规次数执行限制接单/冻结/封禁（可配置），老师信用分低于阈值不可接新单。
 - **学习报告**：老师为已完成订单填写/更新报告（≤2000 字），学生可按订单查看并在「学习报告」汇总页分页浏览（含展开全文）；课程表支持按月导出标准 iCalendar（`.ics`，学生专用接口）。
 - **消息**：通知（预约/订单/系统）与私信（type=4）分离；支持未读数、会话列表、撤回、删除已读通知、通知详情关联订单直达订单列表；小程序私信页提供按角色区分的快捷回复。
+- **实时消息与通知（WebSocket 一期，仅 Web 端）**：Web 登录后通过 `POST /api/realtime/ticket` 取一次性随机票据（SecureRandom 256 bit、Redis TTL 60 秒、绑定 uid 与签发时 tokenVersion，需 JWT，不在公开白名单），再连接同源 `ws(s)://<host>/ws/realtime?ticket=...`；握手由 `RealtimeHandshakeInterceptor` 校验票据一次性消费（Lua GET+DEL 原子，兼容本机 Redis 3.0）、Origin 白名单、账号状态与 tokenVersion，失败拒绝升级（401/403/503），**禁止把 JWT 放进 URL**。握手成功下发 `{"type":"ready"}`；服务端只推轻量事件（不含消息正文）：`message`（`category=private/notice`，只推接收人 `toId`）、`announcement`（公告发布/更新为已发布/状态改为已发布时广播全部在线用户）、`conversation`/`action=recall`（撤回时推对端）；客户端每 25 秒 `{"type":"ping"}`，服务端复核 `UserStatusCache` 与 tokenVersion 后回 `pong`，失效以 close code 4001 主动关闭。事务内业务（如订单通知、评价通知）通过 `publishAfterCommit` 在提交成功后推送、回滚不推，推送失败吞掉记日志不影响原业务。Web 端 `MainLayout` 收到事件合并刷新未读（连接时 90 秒安全补偿、断线恢复原 30 秒轮询）；`MessageCenter` 当前会话 2 秒内刷新并已读、非当前会话只刷新列表/未读不调用会自动已读的 conversation 接口、连接时降为 60 秒补偿轮询、断线恢复原 5 秒轮询，重连退避 1s→2s→…最大 30s 并每次重新取票，头部显示克制的连接状态；公告页也监听公告事件刷新。配置项 `app.realtime.enabled` / `ticket-ttl-seconds` / `allowed-origins`（环境变量 `REALTIME_ENABLED` / `REALTIME_ALLOWED_ORIGINS`）。**当前会话表在单实例内存，多实例部署需引入 Redis Pub/Sub，本期未做；仅 Web 端实时化，小程序 `mobile-app` 未改动、仍为轮询，不宣称双端实时。**
 - **候补队列**：时段被占用且老师可授课时可加入候补；可候补时段列表按老师排班过滤；有位置释放时按队列通知并限时确认，过期顺延下一位；老师调整排班关闭该时段时，等待中/已通知的候补自动取消（状态 3）并通知学生，释放通知前也会再次校验可授课时间。
 - **教师可授课时间（二期已真正生效 + 可选扩展）**：老师可配置 7 天×4 档周模板与未来 30 天日期例外（例外优先于模板，未配置默认全部可授课）；学生下单、调课申请、老师同意调课（同意前重新校验，不可授课返回 409）、候补加入与候补可选时段均按 `isAvailable` 校验。老师保存模板/停课使某时段从可授课变为不可授课时：**不会自动取消已有订单**，对每笔未完成订单（状态 0/1/2）学生发送含 `订单号：{orderNo}` 的站内通知（通知详情可关联订单），并取消该时段活动候补（0/1→3）且通知学生；通知在事务提交后逐条 best-effort 发送，失败不影响排班保存，重复保存相同排班不重复通知，重新开放不通知。Web/小程序预约弹窗按老师用户 ID 拉取可约时段并置灰「老师不可授课」时段，已选失效时段会清空并提示。扩展能力：老师端/管理端均支持**批量节假日/连续停课**（区间 × 指定时段或四档全部，一次事务写入并只对本次新变为不可授课的时段通知/清理候补）；支持**清理过期日期例外**（仅删除今天之前的历史例外，老师清自己、管理员清全部，另有每日 03:30 定时清理）；管理员 Web 端「老师排班」页可查看任意老师的模板/例外/未来 30 天未完成订单计数，并可干预保存模板、单条/批量例外、删除例外（同样触发通知与候补清理并写入 `admin_log`）。
 - **认证与安全**：
@@ -97,7 +100,7 @@ npm run build      # vue-tsc --noEmit && vite build
 
 ## 主要接口一览（代表）
 
-统一返回 `{code, message, data}`；参数错误 400、未登录/登录过期 401、无权限 403、不存在 404、系统异常 500。完整清单以 `/v3/api-docs` 与 Swagger 页面为准（**116 paths / 131 operations**）。
+统一返回 `{code, message, data}`；参数错误 400、未登录/登录过期 401、无权限 403、不存在 404、系统异常 500。完整清单以 `/v3/api-docs` 与 Swagger 页面为准（**117 paths / 132 operations**）。
 
 | 模块 | 代表接口 | 说明 |
 |------|----------|------|
@@ -109,26 +112,27 @@ npm run build      # vue-tsc --noEmit && vite build
 | 评价 | `POST /api/evaluations`、`GET /api/evaluations/mine`、`GET /api/evaluations/tutor/{userId}` | 学生评价、我的评价（含老师回复）、老师评价列表（公开） |
 | 学习报告 | `POST /api/reports`、`GET /api/reports/{orderId}`、`GET /api/reports/mine` | 老师提交/更新报告、订单报告查看、学生学习报告汇总 |
 | 消息 | `GET/POST /api/messages`、`GET /api/messages/conversations`、`PUT /api/messages/read`、`POST /api/messages/{id}/recall` | 通知与私信、会话、已读、撤回 |
+| 实时消息 | `POST /api/realtime/ticket`、`WS /ws/realtime?ticket=...` | 取一次性连接票据（需登录）、WebSocket 实时通道（ready/message/announcement/conversation/pong） |
 | 候补 | `POST /api/waitlist`、`GET /api/waitlist/my`、`GET /api/waitlist/available-slots`、`GET /api/waitlist/tutor-list` | 加入候补、我的候补、可候补时段、老师候补队列 |
 | 收藏/治理 | `POST/DELETE /api/favorites/{tutorId}`、`GET /api/favorites`、`POST /api/complaints`、`GET /api/complaints/my`、`GET /api/tutor/bill`、`GET /api/tutor/bill/export` | 收藏、投诉举报、老师课时账单与 CSV 导出 |
 | 管理端 | `GET /api/admin/stats`、`GET /api/admin/orders`、`GET /api/admin/orders/pending-intervention`、`GET /api/admin/orders/teaching-pending`、`PUT /api/admin/orders/{id}/teaching-finish`、`GET /api/admin/users`、`GET /api/admin/tutors/pending`、`GET/PUT /api/admin/tutors/{tutorUserId}/availability`、`PUT/DELETE /api/admin/tutors/{tutorUserId}/availability/exceptions`、`PUT /api/admin/tutors/{tutorUserId}/availability/exceptions/batch`、`DELETE /api/admin/availability/exceptions/expired`、`GET/POST/PUT/DELETE /api/admin/subjects`、`GET /api/admin/complaints`、`GET /api/admin/violations`、`GET /api/admin/logs` | 数据统计（含学科分布、老师完课排行 Top5、30 天趋势）、订单监管、待介入两类页签（待确认/授课超时）、管理员老师排班查看/干预/批量节假日/清理过期例外（写操作记 `admin_log`）、用户/审核/科目/投诉/违规/公告/日志 |
 
 ## 测试与验证
 
-- **后端单测（当前最终口径）**：`732 用例 / 88 测试类，0 失败 0 错误 0 跳过`；JaCoCo 全口径 **行 4810/4817 = 99.85%、分支 2969/3052 = 97.28%、指令 24658/25020 = 98.55%**（其中 `TutorAvailabilityServiceImpl` 行 394/394、分支 224/224 均 100%，`AdminController` 行 412/412、分支 270/270 均 100%，`WaitlistServiceImpl` 行/分支 100%，`OrderServiceImpl` 行 100%/分支 422/424）。以 Mockito 纯单元测试为主（Service/Controller/工具类），另有少量 `@SpringBootTest` 并发/约束/超时/消息集成测试：默认连接本机开发库 `tutor_platform`，依靠 `@Transactional` 回滚，测后无残留（建议使用独立测试库运行；测试不会修改演示账号或保留业务数据）。
+- **后端单测（当前最终口径）**：`806 用例 / 95 测试类，0 失败 0 错误 0 跳过`；JaCoCo 全口径 **行 5121/5128 = 99.86%、分支 3163/3248 = 97.38%、指令 26040/26404 = 98.62%**（新增实时票据/握手/会话注册/事件发布/处理器/控制器/业务接入 7 个测试类共 74 用例；其中 `TutorAvailabilityServiceImpl` 行/分支 100%，`AdminController` 行/分支 100%，`WaitlistServiceImpl` 行/分支 100%，`OrderServiceImpl` 行 100%/分支 422/424）。以 Mockito 纯单元测试为主（Service/Controller/工具类），另有少量 `@SpringBootTest` 并发/约束/超时/消息集成测试：默认连接本机开发库 `tutor_platform`，依靠 `@Transactional` 回滚，测后无残留（建议使用独立测试库运行；测试不会修改演示账号或保留业务数据）。
   ```bash
   set JAVA_HOME=D:\JavaWeb\jdk-17.0.18
   .tools\apache-maven-3.9.16\bin\mvn.cmd -o -f backend\pom.xml verify
   ```
   报告：`backend/target/site/jacoco/index.html`（`verify` 阶段自动执行 JaCoCo）。
-- **Web**：`npm run build`（`vue-tsc --noEmit` + `vite build`）通过；教师可授课二期无头 Edge 真实浏览器 E2E 全部通过（预约弹窗按老师用户 ID 拉取可约时段、不可授课置灰标注、日期切换清空无效已选并提示、接口失败禁用提交并可重试、未配置老师四档全可选、路由自动打开下单弹窗、老师端文案更新）；可选扩展功能 Web 真实浏览器 E2E **25/25** 通过（老师端批量节假日/清理过期例外 + 管理员「老师排班」查看王老师排班/模板干预/批量干预/清理全部过期例外）。
+- **Web**：`npm run build`（`vue-tsc --noEmit` + `vite build`）通过；教师可授课二期无头 Edge 真实浏览器 E2E 全部通过（预约弹窗按老师用户 ID 拉取可约时段、不可授课置灰标注、日期切换清空无效已选并提示、接口失败禁用提交并可重试、未配置老师四档全可选、路由自动打开下单弹窗、老师端文案更新）；可选扩展功能 Web 真实浏览器 E2E **25/25** 通过（老师端批量节假日/清理过期例外 + 管理员「老师排班」查看王老师排班/模板干预/批量干预/清理全部过期例外）；实时消息与通知一期真实浏览器双用户 E2E **42/42** 通过（当前会话私信 2 秒内到达实测 221ms、非当前会话未读 280ms 且不误标已读、真实站内通知 155ms、公告广播 171ms、撤回 119ms、强制断开自动重连 1083ms、阻断 `/ws` 回退 5 秒轮询 3544ms 与 30 秒未读轮询 28.3s、恢复补拉不丢不重、同用户双标签页与刷新/退出/重登全部通过），协议级验收 **27/27** 通过（票据一次性/重放/伪造/JWT 直连/Origin/心跳/真实事件）。
 - **小程序**：HBuilderX CLI 编译 mp-weixin **31 个页面全部成功**（产物已核对含可授课时段拉取/禁选/失败重试/后端错误原样 toast 逻辑及批量节假日/清理过期例外；**未在微信开发者工具真实点击**，仅编译+产物核对）。
-- **真实闭环/隔离链路**：演示重置脚本、订单状态机、授课超时、候补、消息、课程表导出、学习报告、教师可授课二期、可选扩展功能与 18 表基线 reset 等均有隔离库/隔离端口/无头浏览器端到端验证记录（二期隔离 HTTP 端到端 107/107、可选功能隔离 HTTP 80/80、隔离库 reset 与真实库 reset 均校验通过；测后隔离库已 DROP、Redis db15 已清、隔离服务已停）；证据与逐轮记录见 `docs/测试证据-*/`、`docs/交接单-2026-12-06-收尾版.md`、`新对话速览/01-交接单-当前状态.md` 及 `docs/任务报告-*.md`（`docs/` 按项目惯例不提交 git）。
+- **真实闭环/隔离链路**：演示重置脚本、订单状态机、授课超时、候补、消息、课程表导出、学习报告、教师可授课二期、可选扩展功能、18 表基线 reset、实时消息与通知 WebSocket 一期（隔离库真实 WS 协议 27/27 + 无头 Edge 双用户 42/42）等均有隔离库/隔离端口/无头浏览器端到端验证记录（二期隔离 HTTP 端到端 107/107、可选功能隔离 HTTP 80/80、隔离库 reset 与真实库 reset 均校验通过；测后隔离库已 DROP、Redis db15 已清、隔离服务已停）；证据与逐轮记录见 `docs/测试证据-*/`、`docs/交接单-2026-12-06-收尾版.md`、`新对话速览/01-交接单-当前状态.md` 及 `docs/任务报告-*.md`（`docs/` 按项目惯例不提交 git）。
 - 历史脚本 `.tools/test_*.ps1` 为早期手工验证脚本，部分接口/口径已过时，以当前自动化测试与 `scripts/` 脚本为准。
 
 ## 答辩演示数据重置（重要：仅本地演示库）
 
-> ✅ **基线已刷新为 18 表（v2，2027-01-01）**：`scripts/demo_snapshot/baseline.sql` 与 `manifest.json` 已包含 `tutor_availability_rule`、`tutor_schedule_exception` 两张空表（`table_count=18`，两新表期望 0 行，SHA-256 校验更新）。2027-01-01 21:00 已在隔离库与真实库先后执行 `reset --yes` 校验通过（真实库自动备份 `docs/demo-backups/before-reset-20270101-210015.sql`，18 张表、订单状态分布 `0:2 1:5 2:1 3:7 4:10 5:1`、message=35、新表 0/0），真实 8080 已用最新 jar 重启（PID 34108）。现在可安全使用下方 reset 流程。
+> ✅ **基线已刷新为 18 表（v2，2027-01-01）**：`scripts/demo_snapshot/baseline.sql` 与 `manifest.json` 已包含 `tutor_availability_rule`、`tutor_schedule_exception` 两张空表（`table_count=18`，两新表期望 0 行，SHA-256 校验更新）。2027-01-01 21:00 已在隔离库与真实库先后执行 `reset --yes` 校验通过（真实库自动备份 `docs/demo-backups/before-reset-20270101-210015.sql`，18 张表、订单状态分布 `0:2 1:5 2:1 3:7 4:10 5:1`、message=35、新表 0/0），真实 8080 已用最新 jar 重启。2027-01-01 22:00 实时消息一期收尾再次重启真实 8080（最新 jar，当前 PID **34516**）：真实库仍为 18 表、订单状态分布不变、新表 0/0；因既有订单超时定时任务（T1 30 分钟）对等待确认订单 1660（21:17:56）与 1659（22:00:54）发出站内提醒，`message` 当前为 **37**（reset 时为 35，属既有定时任务正常写入，非测试污染；本期未执行真实 reset、未手工写入真实库）。现在可安全使用下方 reset 流程。
 
 答辩现场演示数据被弄乱、演示账号被锁/订单都完成后，可用 `scripts/demo_reset.py` 一键恢复到经过核验的干净演示基线。
 
@@ -167,6 +171,8 @@ npm run build      # vue-tsc --noEmit && vite build
 | `JWT_SECRET` | JWT 签名密钥（prod 必须覆盖且 ≥32 位非默认值） | 仅 dev 默认值，不在此列出 |
 | `UPLOAD_DIR` | 头像/认证材料/投诉证据存储目录 | `E:/毕业设计/project/uploads` |
 | `LOG_LEVEL` | 后端日志级别 | `INFO` |
+| `REALTIME_ENABLED` | 实时 WebSocket 通道开关（false 时票据接口 503、端点不注册） | `true` |
+| `REALTIME_ALLOWED_ORIGINS` | WebSocket 握手 Origin 白名单（逗号分隔，禁用通配 `*`） | `http://localhost:5173,http://127.0.0.1:5173` |
 | `VITE_API_BASE_URL` | 小程序/移动端构建时覆盖请求基地址 | `utils/request.uts` 默认 LAN 地址（会随 DHCP 变化） |
 
 > `docs/`、`.tools/`、`target/`、`node_modules/`、`unpackage/` 已按项目惯例不提交 git；论文/报告类文档位于项目外 `E:\毕业设计\`，不在本仓库内。
