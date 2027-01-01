@@ -5,7 +5,7 @@
       :closable="false"
       show-icon
       class="tip-alert"
-      title="未保存过排班的老师默认所有时段均可授课；日期例外优先于周模板。当前仅设置可授课时间，不会自动取消已有订单，预约校验将在后续版本接入。"
+      title="未保存过排班的老师默认所有时段均可授课；日期例外优先于周模板。保存后立即生效：学生预约、调课申请与同意、候补加入及候补可选时段都会按排班校验；已存在订单不会自动取消，关闭涉及未完成订单的时段会通知学生协商调课，该时段的候补将自动取消并通知学生。"
     />
 
     <el-card v-loading="loading" class="block-card">
@@ -265,7 +265,7 @@ function enableAll(): void {
 
 async function disableAll(): Promise<void> {
   try {
-    await ElMessageBox.confirm('确定将全部 28 个时段设为不可授课吗？保存后生效（不会自动取消已有订单）。', '全部关闭确认', {
+    await ElMessageBox.confirm('确定将全部 28 个时段设为不可授课吗？保存后立即生效；已有订单不会自动取消，涉及未完成订单会通知学生协商，该时段候补将自动取消并通知。', '全部关闭确认', {
       type: 'warning',
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -313,7 +313,7 @@ async function saveTemplate(): Promise<void> {
   if (affected > 0) {
     try {
       await ElMessageBox.confirm(
-        `该调整涉及 ${affected} 笔未完成订单，不会自动取消或修改订单状态，请自行与学生协商调课。是否继续保存？`,
+        `该调整涉及 ${affected} 笔未完成订单，不会自动取消或修改订单状态；保存后会向相关学生发送站内通知协商调课，并自动取消受影响时段的候补。是否继续保存？`,
         '已有未完成订单提示',
         { type: 'warning', confirmButtonText: '继续保存', cancelButtonText: '取消' }
       );
@@ -363,7 +363,7 @@ async function submitException(): Promise<void> {
     if (affected > 0) {
       try {
         await ElMessageBox.confirm(
-          `该日期时段涉及 ${affected} 笔未完成订单，不会自动取消或修改订单状态，请自行与学生协商调课。是否继续设置停课？`,
+          `该日期时段涉及 ${affected} 笔未完成订单，不会自动取消或修改订单状态；保存后会向相关学生发送站内通知协商调课，并自动取消该时段的候补。是否继续设置停课？`,
           '已有未完成订单提示',
           { type: 'warning', confirmButtonText: '继续设置', cancelButtonText: '取消' }
         );

@@ -162,17 +162,39 @@
             :disabled-date="disableOutOfRange"
             style="width: 100%"
           />
-          <div class="weights-hint">仅可预约今天起 {{ MAX_ADVANCE_DAYS }} 天内的课程</div>
+          <div class="weights-hint">仅可预约今天起 {{ MAX_ADVANCE_DAYS }} 天内的课程；不可授课时段会置灰</div>
         </el-form-item>
         <el-form-item label="时间段" required>
-          <el-select v-model="orderForm.timeSlot" placeholder="选择时间段" style="width: 100%">
-            <el-option v-for="s in TIME_SLOTS" :key="s" :label="s" :value="s" />
+          <el-select
+            v-model="orderForm.timeSlot"
+            :placeholder="slotSelectPlaceholder"
+            :loading="slotLoading"
+            :disabled="slotLoading || slotLoadError"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="s in TIME_SLOTS"
+              :key="s"
+              :label="s"
+              :value="s"
+              :disabled="isSlotDisabled(s)"
+            >
+              <span>{{ s }}</span>
+              <span v-if="isSlotDisabled(s) && !slotLoading && !slotLoadError" class="slot-disabled-tip">老师不可授课</span>
+            </el-option>
           </el-select>
+          <div v-if="slotLoading" class="weights-hint">正在加载老师可授课时间…</div>
+          <div v-else-if="slotLoadError" class="slot-error">
+            可授课时间加载失败，请重试
+            <el-button link type="primary" size="small" @click="retryLoadSlots">重试</el-button>
+          </div>
+          <div v-else-if="orderForm.appointDate && noAvailableSlotOnDay" class="slot-error">该日期老师暂无可授课时段，请选择其他日期</div>
+          <div v-else-if="orderForm.appointDate" class="weights-hint">仅可选择老师可授课的时间段，不可授课时段已置灰</div>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="orderVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitOrder">提交预约</el-button>
+        <el-button type="primary" :loading="submitting" :disabled="slotLoading || slotLoadError" @click="submitOrder">提交预约</el-button>
       </template>
     </el-dialog>
 
@@ -205,7 +227,7 @@
       <div v-loading="waitSlotsLoading">
         <div class="wait-tutor-line">{{ waitTutor?.tutorName }}（{{ waitTutor?.subjectName }}）</div>
         <template v-if="waitSlots.length > 0">
-          <p class="wait-tip">以下为未来 {{ MAX_ADVANCE_DAYS }} 天内已被约满的可候补时段，点击选择后提交，系统会自动排队：</p>
+          <p class="wait-tip">以下为未来 {{ MAX_ADVANCE_DAYS }} 天内已被约满且老师可授课的可候补时段，点击选择后提交，系统会自动排队：</p>
           <div
             v-for="s in waitSlots"
             :key="s.appointDate + s.timeSlot"
@@ -303,7 +325,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { StarFilled } from '@element-plus/icons-vue';
@@ -322,6 +344,7 @@ import {
   tutorCitySuggestions,
   joinWaitlist,
   availableWaitlistSlots,
+  getTutorAvailableSlots,
   TIME_SLOTS,
   MAX_ADVANCE_DAYS,
   formatPrice,
@@ -333,6 +356,7 @@ import {
   type SubjectEntity,
   type RecommendWeights,
   type WaitlistSlotVO,
+  type TutorSlotAvailabilityVO,
 } from '@tutor-platform/frontend-common';
 import { useUserStore } from '@/stores/user';
 import {
@@ -512,6 +536,100 @@ const orderVisible = ref(false);
 const submitting = ref(false);
 const orderForm = reactive({ tutorId: 0, subjectId: 0, appointDate: '', timeSlot: '' });
 const currentTutor = ref<TutorVO | null>(null);
+
+/** 二期：预约弹窗按老师用户ID（TutorVO.userId，不是 tutor 表主键 id）加载今天..+30 可授课时段 */
+const slotLoading = ref(false);
+const slotLoadError = ref(false);
+const slotMap = ref<Record<string, boolean>>({});
+let slotRequestSeq = 0;
+
+function formatLocalDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function todayDateStr(): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return formatLocalDate(d);
+}
+
+function maxDateStr(): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + MAX_ADVANCE_DAYS);
+  return formatLocalDate(d);
+}
+
+function isSlotDisabled(slot: string): boolean {
+  if (slotLoading.value || slotLoadError.value) return true;
+  if (!orderForm.appointDate) return false;
+  return slotMap.value[`${orderForm.appointDate}|${slot}`] === false;
+}
+
+const noAvailableSlotOnDay = computed(() => {
+  if (!orderForm.appointDate || slotLoading.value || slotLoadError.value) return false;
+  return TIME_SLOTS.every((s) => slotMap.value[`${orderForm.appointDate}|${s}`] === false);
+});
+
+const slotSelectPlaceholder = computed(() => {
+  if (slotLoading.value) return '正在加载可授课时间…';
+  if (slotLoadError.value) return '可授课时间加载失败';
+  if (!orderForm.appointDate) return '选择时间段';
+  if (noAvailableSlotOnDay.value) return '该日期无可授课时段';
+  return '选择时间段';
+});
+
+function clearInvalidSelectedSlot(notify = true) {
+  if (!orderForm.appointDate || !orderForm.timeSlot) return;
+  if (slotLoading.value) return;
+  if (slotLoadError.value) {
+    orderForm.timeSlot = '';
+    return;
+  }
+  if (slotMap.value[`${orderForm.appointDate}|${orderForm.timeSlot}`] === false) {
+    const date = orderForm.appointDate;
+    const slot = orderForm.timeSlot;
+    orderForm.timeSlot = '';
+    if (notify) ElMessage.warning(`老师 ${date} ${slot} 不可授课，请选择其他时间`);
+  }
+}
+
+async function loadTutorSlots(t: TutorVO) {
+  const seq = ++slotRequestSeq;
+  slotLoading.value = true;
+  slotLoadError.value = false;
+  slotMap.value = {};
+  try {
+    const list = await getTutorAvailableSlots(t.userId, todayDateStr(), maxDateStr());
+    if (seq !== slotRequestSeq) return;
+    const map: Record<string, boolean> = {};
+    (list || []).forEach((item: TutorSlotAvailabilityVO) => {
+      if (item && item.date && item.timeSlot) {
+        map[`${item.date}|${item.timeSlot}`] = item.available === true;
+      }
+    });
+    slotMap.value = map;
+  } catch {
+    if (seq !== slotRequestSeq) return;
+    slotLoadError.value = true;
+  } finally {
+    if (seq === slotRequestSeq) {
+      slotLoading.value = false;
+      clearInvalidSelectedSlot();
+    }
+  }
+}
+
+function retryLoadSlots() {
+  if (currentTutor.value) loadTutorSlots(currentTutor.value);
+}
+
+watch(() => orderForm.appointDate, () => {
+  clearInvalidSelectedSlot();
+});
 
 const detailVisible = ref(false);
 const detailTutor = ref<TutorVO | null>(null);
@@ -776,11 +894,25 @@ function openOrder(t: TutorVO) {
   orderForm.appointDate = '';
   orderForm.timeSlot = '';
   orderVisible.value = true;
+  loadTutorSlots(t);
 }
 
 async function submitOrder() {
   if (!orderForm.appointDate || !orderForm.timeSlot) {
     ElMessage.warning('请选择日期与时间段');
+    return;
+  }
+  if (slotLoading.value) {
+    ElMessage.warning('正在加载老师可授课时间，请稍候');
+    return;
+  }
+  if (slotLoadError.value) {
+    ElMessage.error('可授课时间加载失败，请点击重试后再提交');
+    return;
+  }
+  if (slotMap.value[`${orderForm.appointDate}|${orderForm.timeSlot}`] === false) {
+    orderForm.timeSlot = '';
+    ElMessage.warning('老师在该时段不可授课，请选择其他时间');
     return;
   }
   submitting.value = true;
@@ -1212,4 +1344,6 @@ async function submitOrder() {
 .wait-slot-time { font-weight: 600; color: #303133; }
 .wait-slot-meta { font-size: 12px; color: #909399; margin-top: 3px; }
 .wait-empty { text-align: center; padding: 16px 0; color: #606266; font-size: 13px; line-height: 1.7; }
+.slot-disabled-tip { margin-left: 8px; font-size: 12px; color: #c0c4cc; }
+.slot-error { margin-top: 4px; font-size: 12px; color: #f56c6c; line-height: 1.6; }
 </style>
