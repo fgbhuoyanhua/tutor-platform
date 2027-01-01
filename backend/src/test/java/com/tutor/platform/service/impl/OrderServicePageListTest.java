@@ -74,7 +74,8 @@ class OrderServicePageListTest {
                 appointmentMapper, tutorMapper, userMapper, subjectMapper,
                 mock(MessageService.class), rescheduleMapper,
                 mock(StringRedisTemplate.class), new ObjectMapper(),
-                mock(CacheEvictor.class), mock(GovernanceService.class), mock(WaitlistService.class));
+                mock(CacheEvictor.class), mock(GovernanceService.class), mock(WaitlistService.class),
+                mock(com.tutor.platform.service.TutorAvailabilityService.class));
     }
 
     private AppointmentEntity order(long id, long studentId, long tutorId, long subjectId) {

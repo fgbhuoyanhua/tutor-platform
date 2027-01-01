@@ -8,12 +8,17 @@ import com.tutor.platform.common.BookingRules;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.dto.TutorAvailabilityExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilitySaveDTO;
+import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.TutorAvailabilityRuleEntity;
 import com.tutor.platform.entity.TutorScheduleExceptionEntity;
 import com.tutor.platform.entity.UserEntity;
+import com.tutor.platform.entity.WaitlistEntity;
+import com.tutor.platform.mapper.AppointmentMapper;
 import com.tutor.platform.mapper.TutorAvailabilityRuleMapper;
 import com.tutor.platform.mapper.TutorScheduleExceptionMapper;
 import com.tutor.platform.mapper.UserMapper;
+import com.tutor.platform.mapper.WaitlistMapper;
+import com.tutor.platform.service.MessageService;
 import com.tutor.platform.vo.TutorAvailabilityVO;
 import com.tutor.platform.vo.TutorSlotVO;
 import com.tutor.platform.vo.TutorUpcomingActiveOrderVO;
@@ -27,6 +32,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -41,11 +48,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -68,18 +80,27 @@ class TutorAvailabilityServiceImplTest {
     private TutorScheduleExceptionMapper exceptionMapper;
     @Mock
     private UserMapper userMapper;
+    @Mock
+    private AppointmentMapper appointmentMapper;
+    @Mock
+    private WaitlistMapper waitlistMapper;
+    @Mock
+    private MessageService messageService;
 
     private TutorAvailabilityServiceImpl service;
 
     @BeforeAll
     static void initTableInfo() {
-        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), TutorAvailabilityRuleEntity.class);
-        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), TutorScheduleExceptionEntity.class);
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, TutorAvailabilityRuleEntity.class);
+        TableInfoHelper.initTableInfo(assistant, TutorScheduleExceptionEntity.class);
+        TableInfoHelper.initTableInfo(assistant, AppointmentEntity.class);
     }
 
     @BeforeEach
     void setUp() {
-        service = new TutorAvailabilityServiceImpl(ruleMapper, exceptionMapper, userMapper);
+        service = new TutorAvailabilityServiceImpl(ruleMapper, exceptionMapper, userMapper,
+                appointmentMapper, waitlistMapper, messageService);
     }
 
     // ------------------------------------------------------------------
@@ -150,6 +171,25 @@ class TutorAvailabilityServiceImplTest {
         e.setAvailable(available);
         e.setNote(note);
         return e;
+    }
+
+    private AppointmentEntity order(Long id, Long studentId, String orderNo, Integer status) {
+        AppointmentEntity o = new AppointmentEntity();
+        o.setId(id);
+        o.setStudentId(studentId);
+        o.setTutorId(TUTOR_ID);
+        o.setOrderNo(orderNo);
+        o.setStatus(status);
+        return o;
+    }
+
+    private WaitlistEntity waitlistRow(Long id, Long studentId, Integer status) {
+        WaitlistEntity w = new WaitlistEntity();
+        w.setId(id);
+        w.setStudentId(studentId);
+        w.setTutorId(TUTOR_ID);
+        w.setStatus(status);
+        return w;
     }
 
     private UserEntity user(Long id, Integer role) {
@@ -416,7 +456,8 @@ class TutorAvailabilityServiceImplTest {
         assertEquals("加开", concurrent.getNote());
 
         // 重试仍查不到 → 500
-        TutorAvailabilityServiceImpl svc2 = new TutorAvailabilityServiceImpl(ruleMapper, exceptionMapper, userMapper);
+        TutorAvailabilityServiceImpl svc2 = new TutorAvailabilityServiceImpl(ruleMapper, exceptionMapper, userMapper,
+                appointmentMapper, waitlistMapper, messageService);
         when(exceptionMapper.selectOne(any())).thenReturn(null, (TutorScheduleExceptionEntity) null);
         doThrow(new DuplicateKeyException("dup2")).when(exceptionMapper).insert(any());
         assertBiz(500, "保存例外失败，请重试",
@@ -626,5 +667,367 @@ class TutorAvailabilityServiceImplTest {
         assertTrue(service.isAvailable(TUTOR_ID, monday, S2));
         // 已配置模板但缺少该格 → 保守不可授课
         assertFalse(service.isAvailable(TUTOR_ID, monday, S3));
+    }
+
+    // ------------------------------------------------------------------
+    // 二期：排班变更通知活跃订单 / 清理候补（事务提交后 best-effort）
+    // ------------------------------------------------------------------
+    @Test
+    @DisplayName("保存模板新关闭时段：活跃订单各一条含订单号通知，候补0/1取消并通知一次")
+    void saveMyAvailabilityNotifiesOrdersAndCancelsWaitlist() {
+        LocalDate today = BookingRules.today();
+        int wd = today.getDayOfWeek().getValue();
+        List<TutorAvailabilityRuleEntity> oldRows = ruleRows(true);
+        List<TutorAvailabilityRuleEntity> newRows = ruleRows(true);
+        List<TutorAvailabilitySaveDTO.RuleItem> items = validItems(true);
+        for (TutorAvailabilitySaveDTO.RuleItem item : items) {
+            if (item.getWeekday() == wd && S1.equals(item.getTimeSlot())) {
+                item.setEnabled(false);
+            }
+        }
+        for (TutorAvailabilityRuleEntity row : newRows) {
+            if (row.getWeekday() == wd && S1.equals(row.getTimeSlot())) {
+                row.setEnabled(false);
+            }
+        }
+        when(ruleMapper.selectList(any())).thenReturn(oldRows, newRows);
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+
+        AppointmentEntity activeOrder = order(1L, 10L, "T20270101000001", 1);
+        java.util.concurrent.atomic.AtomicInteger orderCalls = new java.util.concurrent.atomic.AtomicInteger();
+        when(appointmentMapper.selectList(any())).thenAnswer(inv ->
+                orderCalls.getAndIncrement() == 0 ? List.of(activeOrder) : null);
+        WaitlistEntity w0 = waitlistRow(100L, 11L, 0);
+        WaitlistEntity w1 = waitlistRow(101L, 12L, 1);
+        java.util.concurrent.atomic.AtomicInteger waitCalls = new java.util.concurrent.atomic.AtomicInteger();
+        when(waitlistMapper.selectActiveBySlot(anyLong(), any(), anyString())).thenAnswer(inv ->
+                waitCalls.getAndIncrement() == 0 ? List.of(w0, w1) : null);
+        when(waitlistMapper.cancelIfActive(100L)).thenReturn(1);
+        when(waitlistMapper.cancelIfActive(101L)).thenReturn(1);
+
+        TutorAvailabilityVO vo = service.saveMyAvailability(TUTOR_ID, dto(items));
+
+        assertNotNull(vo);
+        verify(ruleMapper).delete(any(LambdaQueryWrapper.class));
+        verify(ruleMapper, times(28)).insert(any(TutorAvailabilityRuleEntity.class));
+        // 区间内同 weekday 的 S1 共 5 天（today,+7,+14,+21,+28）新变为不可授课
+        verify(appointmentMapper, times(5)).selectList(any(LambdaQueryWrapper.class));
+        verify(waitlistMapper, times(5)).selectActiveBySlot(anyLong(), any(), anyString());
+        verify(messageService, times(3)).send(anyLong(), anyLong(), anyInt(), anyString());
+        verify(messageService).send(eq(0L), eq(10L), eq(3),
+                contains("订单号：T20270101000001"));
+        verify(messageService).send(eq(0L), eq(10L), eq(3),
+                contains("订单不会自动取消"));
+        verify(messageService).send(eq(0L), eq(11L), eq(3),
+                contains("您的候补（" + today + " " + S1 + "）已取消"));
+        verify(messageService).send(eq(0L), eq(12L), eq(3),
+                contains("您的候补（" + today + " " + S1 + "）已取消"));
+    }
+
+    @Test
+    @DisplayName("重复保存相同模板：无新变为不可授课时段，不查订单/候补、不重复通知")
+    void saveMyAvailabilityRepeatSaveDoesNotNotifyAgain() {
+        LocalDate today = BookingRules.today();
+        int wd = today.getDayOfWeek().getValue();
+        List<TutorAvailabilityRuleEntity> rows = ruleRows(true);
+        List<TutorAvailabilitySaveDTO.RuleItem> items = validItems(true);
+        for (TutorAvailabilitySaveDTO.RuleItem item : items) {
+            if (item.getWeekday() == wd && S1.equals(item.getTimeSlot())) {
+                item.setEnabled(false);
+            }
+        }
+        for (TutorAvailabilityRuleEntity row : rows) {
+            if (row.getWeekday() == wd && S1.equals(row.getTimeSlot())) {
+                row.setEnabled(false);
+            }
+        }
+        stubBuildVOResult(rows, new ArrayList<>(), new ArrayList<>());
+
+        TutorAvailabilityVO vo = service.saveMyAvailability(TUTOR_ID, dto(items));
+
+        assertNotNull(vo);
+        verify(ruleMapper).delete(any(LambdaQueryWrapper.class));
+        verify(ruleMapper, times(28)).insert(any(TutorAvailabilityRuleEntity.class));
+        verifyNoInteractions(appointmentMapper, waitlistMapper, messageService);
+    }
+
+    @Test
+    @DisplayName("重新开放模板时段（false→true）：不属于新变为不可授课，不通知")
+    void saveMyAvailabilityReopenDoesNotNotify() {
+        LocalDate today = BookingRules.today();
+        int wd = today.getDayOfWeek().getValue();
+        List<TutorAvailabilityRuleEntity> oldRows = ruleRows(true);
+        for (TutorAvailabilityRuleEntity row : oldRows) {
+            if (row.getWeekday() == wd && S1.equals(row.getTimeSlot())) {
+                row.setEnabled(false);
+            }
+        }
+        List<TutorAvailabilityRuleEntity> newRows = ruleRows(true);
+        when(ruleMapper.selectList(any())).thenReturn(oldRows, newRows);
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+
+        service.saveMyAvailability(TUTOR_ID, dto(validItems(true)));
+
+        verify(ruleMapper, times(28)).insert(any(TutorAvailabilityRuleEntity.class));
+        verifyNoInteractions(appointmentMapper, waitlistMapper, messageService);
+    }
+
+    @Test
+    @DisplayName("保存模板：旧规则/例外查询返回 null 时按未配置默认处理，安全不通知")
+    void saveMyAvailabilityNullOldLists() {
+        when(ruleMapper.selectList(any())).thenReturn(null);
+        when(exceptionMapper.selectList(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(null);
+
+        TutorAvailabilityVO vo = service.saveMyAvailability(TUTOR_ID, dto(validItems(true)));
+
+        assertFalse(vo.getTemplateConfigured());
+        assertEquals(28, vo.getRules().size());
+        verify(ruleMapper, times(28)).insert(any(TutorAvailabilityRuleEntity.class));
+        verifyNoInteractions(appointmentMapper, waitlistMapper, messageService);
+    }
+
+    @Test
+    @DisplayName("保存停课例外：新变为不可授课的日期时段通知活跃订单并取消候补")
+    void saveExceptionNotifiesOrdersAndCancelsWaitlist() {
+        LocalDate date = BookingRules.today().plusDays(2);
+        when(ruleMapper.selectList(any())).thenReturn(ruleRows(true));
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectOne(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        AppointmentEntity activeOrder = order(2L, 20L, "T20270101000002", 0);
+        when(appointmentMapper.selectList(any())).thenReturn(List.of(activeOrder));
+        WaitlistEntity w = waitlistRow(200L, 21L, 0);
+        when(waitlistMapper.selectActiveBySlot(TUTOR_ID, date, S2)).thenReturn(List.of(w));
+        when(waitlistMapper.cancelIfActive(200L)).thenReturn(1);
+
+        service.saveException(TUTOR_ID, exceptionDto(date.toString(), S2, false, "出差"));
+
+        verify(exceptionMapper).insert(any(TutorScheduleExceptionEntity.class));
+        verify(messageService, times(2)).send(anyLong(), anyLong(), anyInt(), anyString());
+        verify(messageService).send(0L, 20L, 3,
+                "老师调整了可授课时间，您预约的订单号：T20270101000002（" + date + " " + S2
+                        + "）对应时段老师已暂停授课，订单不会自动取消，请尽快与老师沟通调课或联系平台处理。");
+        verify(messageService).send(0L, 21L, 3,
+                "老师调整了可授课时间，您的候补（" + date + " " + S2 + "）已取消，请选择其他老师或时段");
+    }
+
+    @Test
+    @DisplayName("保存例外重新开放(true)：不触发停课通知/候补清理")
+    void saveExceptionReopenDoesNotNotify() {
+        LocalDate date = BookingRules.today().plusDays(1);
+        TutorScheduleExceptionEntity oldEx = exceptionEntity(31L, date, S2, false, "旧停课");
+        when(ruleMapper.selectList(any())).thenReturn(ruleRows(true));
+        when(exceptionMapper.selectList(any())).thenReturn(List.of(oldEx));
+        when(exceptionMapper.selectOne(any())).thenReturn(oldEx);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+
+        service.saveException(TUTOR_ID, exceptionDto(date.toString(), S2, true, "恢复"));
+
+        verify(exceptionMapper).updateById(oldEx);
+        verifyNoInteractions(appointmentMapper, waitlistMapper, messageService);
+    }
+
+    @Test
+    @DisplayName("模板已关闭的时段再保存停课例外：旧生效已不可授课，不重复通知")
+    void saveExceptionOnAlreadyClosedSlotDoesNotNotify() {
+        LocalDate date = BookingRules.today().plusDays(3);
+        int wd = date.getDayOfWeek().getValue();
+        List<TutorAvailabilityRuleEntity> rows = ruleRows(true);
+        for (TutorAvailabilityRuleEntity row : rows) {
+            if (row.getWeekday() == wd && S2.equals(row.getTimeSlot())) {
+                row.setEnabled(false);
+            }
+        }
+        when(ruleMapper.selectList(any())).thenReturn(rows);
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectOne(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+
+        service.saveException(TUTOR_ID, exceptionDto(date.toString(), S2, false, "重复停课"));
+
+        verify(exceptionMapper).insert(any(TutorScheduleExceptionEntity.class));
+        verifyNoInteractions(appointmentMapper, waitlistMapper, messageService);
+    }
+
+    @Test
+    @DisplayName("例外优先于模板：旧例外把关闭时段加开，再保存停课例外属于新变为不可授课并通知")
+    void saveExceptionOverridesOpenExceptionToClosedNotifies() {
+        LocalDate date = BookingRules.today().plusDays(4);
+        int wd = date.getDayOfWeek().getValue();
+        List<TutorAvailabilityRuleEntity> rows = ruleRows(true);
+        for (TutorAvailabilityRuleEntity row : rows) {
+            if (row.getWeekday() == wd && S3.equals(row.getTimeSlot())) {
+                row.setEnabled(false);
+            }
+        }
+        TutorScheduleExceptionEntity oldEx = exceptionEntity(41L, date, S3, true, "加开");
+        when(ruleMapper.selectList(any())).thenReturn(rows);
+        when(exceptionMapper.selectList(any())).thenReturn(List.of(oldEx));
+        when(exceptionMapper.selectOne(any())).thenReturn(oldEx);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        AppointmentEntity activeOrder = order(3L, 30L, "T20270101000003", 2);
+        when(appointmentMapper.selectList(any())).thenReturn(List.of(activeOrder));
+
+        service.saveException(TUTOR_ID, exceptionDto(date.toString(), S3, false, "停课"));
+
+        verify(exceptionMapper).updateById(oldEx);
+        verify(waitlistMapper).selectActiveBySlot(TUTOR_ID, date, S3);
+        verify(messageService, times(1)).send(anyLong(), anyLong(), anyInt(), anyString());
+        verify(messageService).send(0L, 30L, 3,
+                "老师调整了可授课时间，您预约的订单号：T20270101000003（" + date + " " + S3
+                        + "）对应时段老师已暂停授课，订单不会自动取消，请尽快与老师沟通调课或联系平台处理。");
+    }
+
+    @Test
+    @DisplayName("通知发送异常不影响排班保存：逐条 try-catch，后续通知继续尝试")
+    void saveExceptionMessageFailureDoesNotBreakSave() {
+        LocalDate date = BookingRules.today().plusDays(5);
+        when(ruleMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectOne(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        AppointmentEntity activeOrder = order(4L, 40L, "T20270101000004", 1);
+        when(appointmentMapper.selectList(any())).thenReturn(List.of(activeOrder));
+        WaitlistEntity w = waitlistRow(400L, 41L, 1);
+        when(waitlistMapper.selectActiveBySlot(TUTOR_ID, date, S4)).thenReturn(List.of(w));
+        when(waitlistMapper.cancelIfActive(400L)).thenReturn(1);
+        doThrow(new RuntimeException("msg down")).doNothing()
+                .when(messageService).send(anyLong(), anyLong(), anyInt(), anyString());
+
+        TutorAvailabilityVO vo = service.saveException(TUTOR_ID, exceptionDto(date.toString(), S4, false, "停课"));
+
+        assertNotNull(vo);
+        verify(exceptionMapper).insert(any(TutorScheduleExceptionEntity.class));
+        verify(waitlistMapper).cancelIfActive(400L);
+        verify(messageService, times(2)).send(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
+    @DisplayName("事务同步：通知注册到 afterCommit，提交前不发消息，提交后才发送")
+    void notificationsSentOnlyAfterCommit() {
+        LocalDate date = BookingRules.today().plusDays(6);
+        when(ruleMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectOne(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        AppointmentEntity activeOrder = order(5L, 50L, "T20270101000005", 1);
+        when(appointmentMapper.selectList(any())).thenReturn(List.of(activeOrder));
+        when(waitlistMapper.selectActiveBySlot(TUTOR_ID, date, S1)).thenReturn(new ArrayList<>());
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.saveException(TUTOR_ID, exceptionDto(date.toString(), S1, false, null));
+            verifyNoInteractions(messageService);
+            List<TransactionSynchronization> syncs = TransactionSynchronizationManager.getSynchronizations();
+            assertEquals(1, syncs.size());
+            syncs.get(0).afterCommit();
+            verify(messageService).send(eq(0L), eq(50L), eq(3), contains("订单号：T20270101000005"));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("事务回滚：未执行 afterCommit 则不发任何消息")
+    void notificationsNotSentWhenTransactionRollsBack() {
+        LocalDate date = BookingRules.today().plusDays(6);
+        when(ruleMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectOne(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        AppointmentEntity activeOrder = order(6L, 60L, "T20270101000006", 1);
+        when(appointmentMapper.selectList(any())).thenReturn(List.of(activeOrder));
+        when(waitlistMapper.selectActiveBySlot(TUTOR_ID, date, S2)).thenReturn(new ArrayList<>());
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.saveException(TUTOR_ID, exceptionDto(date.toString(), S2, false, null));
+            verifyNoInteractions(messageService);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+        verifyNoInteractions(messageService);
+    }
+
+    @Test
+    @DisplayName("停课通知脏数据防御：null 元素/空学生跳过，cancelIfActive=0 不通知")
+    void saveExceptionDirtyRowsSkipped() {
+        LocalDate date = BookingRules.today().plusDays(7);
+        when(ruleMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectOne(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        AppointmentEntity nullStudent = order(7L, null, "T20270101000007", 1);
+        when(appointmentMapper.selectList(any())).thenReturn(java.util.Arrays.asList(null, nullStudent));
+        WaitlistEntity nullId = waitlistRow(null, 60L, 0);
+        WaitlistEntity nullStudentW = waitlistRow(601L, null, 0);
+        WaitlistEntity notCancelled = waitlistRow(602L, 62L, 0);
+        when(waitlistMapper.selectActiveBySlot(TUTOR_ID, date, S1))
+                .thenReturn(java.util.Arrays.asList(null, nullId, nullStudentW, notCancelled));
+        when(waitlistMapper.cancelIfActive(602L)).thenReturn(0);
+
+        service.saveException(TUTOR_ID, exceptionDto(date.toString(), S1, false, null));
+
+        verify(waitlistMapper).cancelIfActive(602L);
+        verify(waitlistMapper, never()).cancelIfActive(601L);
+        verifyNoInteractions(messageService);
+    }
+
+    @Test
+    @DisplayName("保存例外：旧例外含 null/空日期/空时段脏行时索引安全跳过，不误判为停课")
+    void saveExceptionIndexesDirtyOldExceptionsSafely() {
+        LocalDate date = BookingRules.today().plusDays(9);
+        TutorScheduleExceptionEntity nullDate = exceptionEntity(51L, null, S1, false, null);
+        TutorScheduleExceptionEntity nullSlot = exceptionEntity(52L, date, null, false, null);
+        TutorScheduleExceptionEntity valid = exceptionEntity(53L, date, S1, false, "旧停课");
+        when(ruleMapper.selectList(any())).thenReturn(new ArrayList<>());
+        when(exceptionMapper.selectList(any())).thenReturn(java.util.Arrays.asList(null, nullDate, nullSlot, valid));
+        when(exceptionMapper.selectOne(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(new ArrayList<>());
+        when(appointmentMapper.selectList(any())).thenReturn(null);
+        when(waitlistMapper.selectActiveBySlot(TUTOR_ID, date, S2)).thenReturn(null);
+
+        service.saveException(TUTOR_ID, exceptionDto(date.toString(), S2, false, "新停课"));
+
+        verify(exceptionMapper).insert(any(TutorScheduleExceptionEntity.class));
+        verify(appointmentMapper).selectList(any(LambdaQueryWrapper.class));
+        verifyNoInteractions(messageService);
+    }
+
+    @Test
+    @DisplayName("GET 例外排序：同一天多条例外按四档时段顺序稳定排序")
+    void getMyAvailabilitySortsSameDateExceptionsBySlot() {
+        LocalDate date = BookingRules.today().plusDays(2);
+        List<TutorScheduleExceptionEntity> exRows = new ArrayList<>();
+        exRows.add(exceptionEntity(62L, date, S4, false, "晚"));
+        exRows.add(exceptionEntity(61L, date, S1, false, "早"));
+        stubBuildVOResult(new ArrayList<>(), exRows, new ArrayList<>());
+
+        TutorAvailabilityVO vo = service.getMyAvailability(TUTOR_ID);
+
+        assertEquals(2, vo.getExceptions().size());
+        assertEquals(S1, vo.getExceptions().get(0).getTimeSlot());
+        assertEquals(S4, vo.getExceptions().get(1).getTimeSlot());
+    }
+
+    @Test
+    @DisplayName("停课通知列表查询返回 null：按空安全处理，不通知")
+    void saveExceptionNullDispatchLists() {
+        LocalDate date = BookingRules.today().plusDays(8);
+        when(ruleMapper.selectList(any())).thenReturn(null);
+        when(exceptionMapper.selectList(any())).thenReturn(null);
+        when(exceptionMapper.selectOne(any())).thenReturn(null);
+        when(exceptionMapper.countUpcomingActiveOrders(anyLong(), any(), any())).thenReturn(null);
+        when(appointmentMapper.selectList(any())).thenReturn(null);
+        when(waitlistMapper.selectActiveBySlot(TUTOR_ID, date, S2)).thenReturn(null);
+
+        service.saveException(TUTOR_ID, exceptionDto(date.toString(), S2, false, null));
+
+        verify(appointmentMapper).selectList(any(LambdaQueryWrapper.class));
+        verify(waitlistMapper).selectActiveBySlot(TUTOR_ID, date, S2);
+        verifyNoInteractions(messageService);
     }
 }

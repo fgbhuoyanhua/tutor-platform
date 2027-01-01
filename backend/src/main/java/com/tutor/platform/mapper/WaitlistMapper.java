@@ -30,6 +30,17 @@ public interface WaitlistMapper extends BaseMapper<WaitlistEntity> {
                                        @Param("date") LocalDate date,
                                        @Param("timeSlot") String timeSlot);
 
+    /** 某老师某时段仍活动的候补（等待中 0 / 已通知 1），用于老师停课后的候补清理 */
+    @Select("SELECT * FROM slot_waitlist WHERE tutor_id = #{tutorId} AND appoint_date = #{date} " +
+            "AND time_slot = #{timeSlot} AND status IN (0, 1) ORDER BY create_time ASC, id ASC")
+    List<WaitlistEntity> selectActiveBySlot(@Param("tutorId") Long tutorId,
+                                            @Param("date") LocalDate date,
+                                            @Param("timeSlot") String timeSlot);
+
+    /** 条件更新：仅当仍为活动候补(0/1)才标记为已取消(3)，并发/重复处理只成功一次 */
+    @Update("UPDATE slot_waitlist SET status = 3 WHERE id = #{id} AND status IN (0, 1)")
+    int cancelIfActive(@Param("id") Long id);
+
     /** 我的候补列表（全部状态，新加入在前） */
     @Select("SELECT * FROM slot_waitlist WHERE student_id = #{studentId} " +
             "ORDER BY create_time DESC, id DESC")

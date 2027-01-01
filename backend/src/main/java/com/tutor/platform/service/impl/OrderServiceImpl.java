@@ -27,6 +27,7 @@ import com.tutor.platform.service.GovernanceService;
 import com.tutor.platform.service.MessageService;
 import com.tutor.platform.service.WaitlistService;
 import com.tutor.platform.service.OrderService;
+import com.tutor.platform.service.TutorAvailabilityService;
 import com.tutor.platform.vo.IncomeVO;
 import com.tutor.platform.vo.MyStudentVO;
 import com.tutor.platform.vo.OrderVO;
@@ -79,6 +80,7 @@ public class OrderServiceImpl implements OrderService {
     private final CacheEvictor cacheEvictor;
     private final GovernanceService governanceService;
     private final WaitlistService waitlistService;
+    private final TutorAvailabilityService tutorAvailabilityService;
 
     @Override
     @Transactional
@@ -118,6 +120,10 @@ public class OrderServiceImpl implements OrderService {
         UserEntity tutorUser = userMapper.selectById(tutor.getUserId());
         if (tutorUser == null || tutorUser.getStatus() == null || tutorUser.getStatus() != 1) {
             throw new BizException(400, "该老师账号当前不可用，暂不可预约");
+        }
+        // 教师可授课时间（二期生效）：未配置排班默认全部可授课；不可授课时直接拒绝，不插入订单/不发通知
+        if (!tutorAvailabilityService.isAvailable(tutor.getUserId(), appointDate, timeSlot)) {
+            throw new BizException(400, "老师在该时段不可授课，请选择其他时间");
         }
         // 时段冲突校验：同一老师同一日期同一时间段仅允许一个有效预约
         if (appointmentMapper.countConflict(tutor.getUserId(), appointDate, timeSlot) > 0) {
@@ -833,6 +839,10 @@ public class OrderServiceImpl implements OrderService {
         if (parsedNewDate.equals(order.getAppointDate()) && parsedNewSlot.equals(order.getTimeSlot())) {
             throw new BizException("新时间与原上课时间相同，无需申请调课");
         }
+        // 教师可授课时间（二期生效）：目标日期时段不可授课时拒绝，不写调课申请、不发消息
+        if (!tutorAvailabilityService.isAvailable(order.getTutorId(), parsedNewDate, parsedNewSlot)) {
+            throw new BizException(400, "老师在该时段不可授课，请选择其他时间");
+        }
         // 申请时就校验目标时段冲突：老师已有其他课程 / 学生自己已有其他课程。
         // 同意时仍会在锁订单、锁学生、锁老师后再次校验，防止申请后到同意前时段被抢占。
         if (appointmentMapper.countConflict(order.getTutorId(), parsedNewDate, parsedNewSlot) > 0) {
@@ -889,6 +899,10 @@ public class OrderServiceImpl implements OrderService {
         userMapper.lockById(order.getStudentId());
         // 锁老师行：两个不同学生同时同意调课到同一老师同一时段时串行化冲突校验，避免并发穿透
         tutorMapper.lockByUserId(tutorId);
+        // 同意前重新检查可授课时间（申请时可用，同意前老师可能已停课）；不通过不改订单/不写CAS/不发消息
+        if (!tutorAvailabilityService.isAvailable(tutorId, newDate, newSlot)) {
+            throw new BizException(409, "老师在该时段已不可授课，请驳回并与学生重新协商");
+        }
         // 老师新时段冲突校验（排除当前订单本身）
         if (appointmentMapper.countConflict(tutorId, newDate, newSlot) > 0) {
             throw new BizException("新时段已被其他预约占用，请与学生协商其他时间");

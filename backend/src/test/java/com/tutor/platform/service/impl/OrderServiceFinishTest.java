@@ -57,7 +57,8 @@ class OrderServiceFinishTest {
                 appointmentMapper, mock(TutorMapper.class), mock(UserMapper.class), mock(SubjectMapper.class),
                 messageService, mock(RescheduleMapper.class),
                 mock(StringRedisTemplate.class), new ObjectMapper(),
-                mock(CacheEvictor.class), governanceService, waitlistService);
+                mock(CacheEvictor.class), governanceService, waitlistService,
+                mock(com.tutor.platform.service.TutorAvailabilityService.class));
     }
 
     private AppointmentEntity order(int status) {

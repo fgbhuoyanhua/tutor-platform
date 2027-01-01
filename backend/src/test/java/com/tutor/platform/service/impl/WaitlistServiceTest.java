@@ -35,6 +35,7 @@ class WaitlistServiceTest {
     private UserMapper userMapper;
     private SubjectMapper subjectMapper;
     private MessageService messageService;
+    private com.tutor.platform.service.TutorAvailabilityService tutorAvailabilityService;
     private WaitlistServiceImpl service;
 
     private static final Long STUDENT_ID = 4L;
@@ -49,9 +50,22 @@ class WaitlistServiceTest {
         userMapper = mock(UserMapper.class);
         subjectMapper = mock(SubjectMapper.class);
         messageService = mock(MessageService.class);
+        tutorAvailabilityService = mock(com.tutor.platform.service.TutorAvailabilityService.class);
+        lenient().when(tutorAvailabilityService.isAvailable(anyLong(), any(LocalDate.class), anyString())).thenReturn(true);
+        lenient().when(tutorAvailabilityService.getAvailableSlots(anyLong(), anyString(), anyString())).thenAnswer(inv -> {
+            LocalDate s = LocalDate.parse(inv.getArgument(1));
+            LocalDate e = LocalDate.parse(inv.getArgument(2));
+            List<com.tutor.platform.vo.TutorSlotVO> out = new java.util.ArrayList<>();
+            for (LocalDate d = s; !d.isAfter(e); d = d.plusDays(1)) {
+                for (String slot : com.tutor.platform.common.BookingRules.TIME_SLOTS) {
+                    out.add(com.tutor.platform.vo.TutorSlotVO.builder().date(d).timeSlot(slot).available(true).build());
+                }
+            }
+            return out;
+        });
         WaitlistProperties props = new WaitlistProperties();
         service = new WaitlistServiceImpl(waitlistMapper, appointmentMapper, tutorMapper,
-                userMapper, subjectMapper, messageService, props);
+                userMapper, subjectMapper, messageService, props, tutorAvailabilityService);
     }
 
     private TutorEntity tutor(int status) {
@@ -161,6 +175,65 @@ class WaitlistServiceTest {
 
         verify(waitlistMapper, never()).markNotifiedIfWaiting(eq(2L), any(LocalDateTime.class), any(LocalDateTime.class));
         verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
+    @DisplayName("老师在该时段不可授课：join 400 拒绝且不写候补")
+    void joinRejectsUnavailableSlot() {
+        WaitlistCreateDTO d = dto();
+        when(tutorMapper.selectById(TUTOR_ID)).thenReturn(tutor(1));
+        when(tutorAvailabilityService.isAvailable(TUTOR_USER_ID, d.getAppointDate(), "09:00-11:00"))
+                .thenReturn(false);
+
+        BizException e = assertThrows(BizException.class, () -> service.join(STUDENT_ID, d));
+
+        assertEquals(400, e.getCode());
+        assertEquals("老师在该时段不可授课，无法候补", e.getMessage());
+        verify(tutorAvailabilityService).isAvailable(TUTOR_USER_ID, d.getAppointDate(), "09:00-11:00");
+        verify(appointmentMapper, never()).countConflict(anyLong(), any(), anyString());
+        verify(waitlistMapper, never()).insert(any(WaitlistEntity.class));
+    }
+
+    @Test
+    @DisplayName("释放时段但老师已不可授课：不发释放通知，取消活动候补(0/1)并各通知一次")
+    void onSlotReleasedUnavailableCancelsActiveWaitlist() {
+        LocalDate date = LocalDate.now().plusDays(1);
+        when(tutorAvailabilityService.isAvailable(TUTOR_USER_ID, date, "09:00-11:00")).thenReturn(false);
+        WaitlistEntity w0 = new WaitlistEntity();
+        w0.setId(1L);
+        w0.setStudentId(10L);
+        w0.setStatus(0);
+        WaitlistEntity w1 = new WaitlistEntity();
+        w1.setId(2L);
+        w1.setStudentId(11L);
+        w1.setStatus(1);
+        when(waitlistMapper.selectActiveBySlot(TUTOR_USER_ID, date, "09:00-11:00"))
+                .thenReturn(List.of(w0, w1));
+        when(waitlistMapper.cancelIfActive(1L)).thenReturn(1);
+        when(waitlistMapper.cancelIfActive(2L)).thenReturn(1);
+
+        service.onSlotReleased(TUTOR_USER_ID, date, "09:00-11:00");
+
+        String expected = "老师调整了可授课时间，您的候补（" + date + " 09:00-11:00）已取消，请选择其他老师或时段";
+        verify(messageService).send(0L, 10L, 3, expected);
+        verify(messageService).send(0L, 11L, 3, expected);
+        verify(messageService, times(2)).send(anyLong(), anyLong(), anyInt(), anyString());
+        verify(waitlistMapper, never()).selectWaiting(anyLong(), any(), anyString());
+        verify(waitlistMapper, never()).markNotifiedIfWaiting(anyLong(), any(), any());
+        verify(appointmentMapper, never()).countConflict(anyLong(), any(), anyString());
+    }
+
+    @Test
+    @DisplayName("释放时段检查可授课异常：安全返回，不发通知/不改候补")
+    void onSlotReleasedAvailabilityErrorSkips() {
+        LocalDate date = LocalDate.now().plusDays(1);
+        when(tutorAvailabilityService.isAvailable(TUTOR_USER_ID, date, "09:00-11:00"))
+                .thenThrow(new RuntimeException("db down"));
+
+        service.onSlotReleased(TUTOR_USER_ID, date, "09:00-11:00");
+
+        verifyNoInteractions(waitlistMapper, messageService);
+        verify(appointmentMapper, never()).countConflict(anyLong(), any(), anyString());
     }
 
     @Test

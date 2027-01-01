@@ -16,7 +16,9 @@ import com.tutor.platform.mapper.TutorMapper;
 import com.tutor.platform.mapper.UserMapper;
 import com.tutor.platform.mapper.WaitlistMapper;
 import com.tutor.platform.service.MessageService;
+import com.tutor.platform.service.TutorAvailabilityService;
 import com.tutor.platform.service.WaitlistService;
+import com.tutor.platform.vo.TutorSlotVO;
 import com.tutor.platform.vo.WaitlistSlotVO;
 import com.tutor.platform.vo.WaitlistVO;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -60,6 +63,7 @@ public class WaitlistServiceImpl implements WaitlistService {
     private final SubjectMapper subjectMapper;
     private final MessageService messageService;
     private final WaitlistProperties props;
+    private final TutorAvailabilityService tutorAvailabilityService;
 
     @Override
     public Long join(Long studentId, WaitlistCreateDTO dto) {
@@ -75,6 +79,10 @@ public class WaitlistServiceImpl implements WaitlistService {
         }
         if (tutor.getUserId().equals(studentId)) {
             throw new BizException(400, "不能预约自己的家教信息");
+        }
+        // 教师可授课时间（二期生效）：不可授课时段不允许候补
+        if (!tutorAvailabilityService.isAvailable(tutor.getUserId(), appointDate, slot)) {
+            throw new BizException(400, "老师在该时段不可授课，无法候补");
         }
         // 只有时段已被占用（status 0/1/2/3）才允许候补；空闲时直接下单即可
         if (appointmentMapper.countConflict(tutor.getUserId(), appointDate, slot) <= 0) {
@@ -123,8 +131,19 @@ public class WaitlistServiceImpl implements WaitlistService {
         LocalDate to = from.plusDays(BookingRules.MAX_ADVANCE_DAYS);
         List<Map<String, Object>> rows = appointmentMapper.selectOccupiedSlots(tutor.getUserId(), from, to);
         List<WaitlistSlotVO> result = new ArrayList<>();
-        if (rows == null) {
+        if (rows == null || rows.isEmpty()) {
             return result;
+        }
+        // 批量取老师区间可授课时间，避免逐行调用 isAvailable 造成 N+1；不可授课时段从候补列表过滤掉
+        Map<String, Boolean> availability = new HashMap<>();
+        List<TutorSlotVO> slotList = tutorAvailabilityService.getAvailableSlots(
+                tutor.getUserId(), from.toString(), to.toString());
+        if (slotList != null) {
+            for (TutorSlotVO s : slotList) {
+                if (s != null && s.getDate() != null && s.getTimeSlot() != null) {
+                    availability.put(s.getDate() + "|" + s.getTimeSlot(), Boolean.TRUE.equals(s.getAvailable()));
+                }
+            }
         }
         for (Map<String, Object> row : rows) {
             LocalDate date = row.get("appointDate") == null ? null
@@ -134,6 +153,10 @@ public class WaitlistServiceImpl implements WaitlistService {
                 continue;
             }
             if (date.isBefore(from) || date.isAfter(to)) {
+                continue;
+            }
+            String trimmedSlot = slot.trim();
+            if (!Boolean.TRUE.equals(availability.get(date + "|" + trimmedSlot))) {
                 continue;
             }
             // 学生自己在该时段已有订单/课程则不可候补
@@ -258,6 +281,19 @@ public class WaitlistServiceImpl implements WaitlistService {
         if (tutorUserId == null || appointDate == null || timeSlot == null) {
             return;
         }
+        // 教师可授课时间（二期生效）：时段已不可授课时绝不能通知“有名额请下单”，
+        // 同时取消该时段仍活动的候补（等待中/已通知）并通知学生，避免永久卡死。
+        boolean available;
+        try {
+            available = tutorAvailabilityService.isAvailable(tutorUserId, appointDate, timeSlot);
+        } catch (Exception e) {
+            log.warn("[候补队列] 检查老师可授课时间失败，跳过释放通知: {}", e.getMessage());
+            return;
+        }
+        if (!available) {
+            cancelActiveForUnavailableSlot(tutorUserId, appointDate, timeSlot);
+            return;
+        }
         // 时段仍被其他有效订单占用时不通知（等待者继续排队，等真正释放时再通知）
         if (appointmentMapper.countConflict(tutorUserId, appointDate, timeSlot) > 0) {
             return;
@@ -347,6 +383,25 @@ public class WaitlistServiceImpl implements WaitlistService {
             messageService.send(0L, toId, 3, content);
         } catch (Exception e) {
             log.warn("[候补队列] 站内消息发送失败（不影响队列状态）: {}", e.getMessage());
+        }
+    }
+
+    /** 时段已不可授课：取消该时段仍活动的候补（0/1→3），每条只处理/通知一次 */
+    private void cancelActiveForUnavailableSlot(Long tutorUserId, LocalDate appointDate, String timeSlot) {
+        List<WaitlistEntity> active = waitlistMapper.selectActiveBySlot(tutorUserId, appointDate, timeSlot);
+        if (active == null || active.isEmpty()) {
+            return;
+        }
+        for (WaitlistEntity w : active) {
+            if (w == null || w.getId() == null || w.getStudentId() == null) {
+                continue;
+            }
+            if (waitlistMapper.cancelIfActive(w.getId()) == 1) {
+                safeSend(w.getStudentId(), "老师调整了可授课时间，您的候补（" + appointDate + " " + timeSlot
+                        + "）已取消，请选择其他老师或时段");
+                log.info("[候补队列] 老师停课取消候补 waitlistId={} studentId={} tutorUserId={} {} {}",
+                        w.getId(), w.getStudentId(), tutorUserId, appointDate, timeSlot);
+            }
         }
     }
 

@@ -72,7 +72,8 @@ class OrderCalendarExportTest {
                 appointmentMapper, mock(TutorMapper.class), userMapper, subjectMapper,
                 mock(MessageService.class), mock(RescheduleMapper.class),
                 mock(StringRedisTemplate.class), new ObjectMapper(),
-                mock(CacheEvictor.class), mock(GovernanceService.class), mock(WaitlistService.class));
+                mock(CacheEvictor.class), mock(GovernanceService.class), mock(WaitlistService.class),
+                mock(com.tutor.platform.service.TutorAvailabilityService.class));
     }
 
     @Test

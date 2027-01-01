@@ -60,6 +60,7 @@ class WaitlistCoverageTest {
     private SubjectMapper subjectMapper;
     private MessageService messageService;
     private WaitlistProperties props;
+    private com.tutor.platform.service.TutorAvailabilityService tutorAvailabilityService;
     private WaitlistServiceImpl service;
 
     @BeforeEach
@@ -70,10 +71,25 @@ class WaitlistCoverageTest {
         userMapper = mock(UserMapper.class);
         subjectMapper = mock(SubjectMapper.class);
         messageService = mock(MessageService.class);
+        tutorAvailabilityService = mock(com.tutor.platform.service.TutorAvailabilityService.class);
+        org.mockito.Mockito.lenient().when(
+                tutorAvailabilityService.isAvailable(anyLong(), any(LocalDate.class), anyString())).thenReturn(true);
+        org.mockito.Mockito.lenient().when(
+                tutorAvailabilityService.getAvailableSlots(anyLong(), anyString(), anyString())).thenAnswer(inv -> {
+            LocalDate s = LocalDate.parse(inv.getArgument(1));
+            LocalDate e = LocalDate.parse(inv.getArgument(2));
+            List<com.tutor.platform.vo.TutorSlotVO> out = new java.util.ArrayList<>();
+            for (LocalDate d = s; !d.isAfter(e); d = d.plusDays(1)) {
+                for (String slot : com.tutor.platform.common.BookingRules.TIME_SLOTS) {
+                    out.add(com.tutor.platform.vo.TutorSlotVO.builder().date(d).timeSlot(slot).available(true).build());
+                }
+            }
+            return out;
+        });
         props = new WaitlistProperties();
         props.setExpireMinutes(30);
         service = new WaitlistServiceImpl(waitlistMapper, appointmentMapper, tutorMapper,
-                userMapper, subjectMapper, messageService, props);
+                userMapper, subjectMapper, messageService, props, tutorAvailabilityService);
     }
 
     private TutorEntity tutor(Long id, Long userId, Integer status) {
@@ -210,6 +226,91 @@ class WaitlistCoverageTest {
         m.put("appointDate", date);
         m.put("timeSlot", slot);
         return m;
+    }
+
+    @Test
+    @DisplayName("availableSlots：一次批量取可授课时间过滤不可授课/缺失/脏项（无N+1），null 或全不可用返回空列表")
+    void availableSlotsFiltersUnavailableByBatch() {
+        LocalDate today = BookingRules.today();
+        LocalDate d = today.plusDays(2);
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(1L, 2L, 1));
+        List<Map<String, Object>> rows = List.of(
+                row(d.toString(), "09:00-11:00"),
+                row(d.toString(), "13:00-15:00"),
+                row(d.toString(), "16:00-18:00"));
+        when(appointmentMapper.selectOccupiedSlots(2L, today, today.plusDays(30))).thenReturn(rows);
+        List<com.tutor.platform.vo.TutorSlotVO> slots = new java.util.ArrayList<>();
+        slots.add(null);
+        slots.add(com.tutor.platform.vo.TutorSlotVO.builder().date(null).timeSlot("09:00-11:00").available(true).build());
+        slots.add(com.tutor.platform.vo.TutorSlotVO.builder().date(d).timeSlot(null).available(true).build());
+        slots.add(com.tutor.platform.vo.TutorSlotVO.builder().date(d).timeSlot("09:00-11:00").available(false).build());
+        slots.add(com.tutor.platform.vo.TutorSlotVO.builder().date(d).timeSlot("13:00-15:00").available(true).build());
+        // 16:00-18:00 在返回中缺失 → 视为不可授课
+        when(tutorAvailabilityService.getAvailableSlots(2L, today.toString(), today.plusDays(30).toString()))
+                .thenReturn(slots);
+        when(appointmentMapper.countStudentConflict(4L, d, "13:00-15:00", null)).thenReturn(0L);
+        when(waitlistMapper.countActive(4L, 2L, d, "13:00-15:00")).thenReturn(0L);
+        when(waitlistMapper.countActiveBySlot(2L, d, "13:00-15:00")).thenReturn(2L);
+
+        List<WaitlistSlotVO> result = service.availableSlots(4L, 1L);
+
+        assertEquals(1, result.size());
+        assertEquals("13:00-15:00", result.get(0).getTimeSlot());
+        assertEquals(2L, result.get(0).getQueueLength());
+        verify(tutorAvailabilityService, times(1))
+                .getAvailableSlots(2L, today.toString(), today.plusDays(30).toString());
+        verify(tutorAvailabilityService, never()).isAvailable(anyLong(), any(LocalDate.class), anyString());
+        verify(appointmentMapper, never()).countStudentConflict(4L, d, "09:00-11:00", null);
+        verify(appointmentMapper, never()).countStudentConflict(4L, d, "16:00-18:00", null);
+
+        // getAvailableSlots 返回 null：全部按不可授课处理，返回空列表且不抛异常
+        when(tutorAvailabilityService.getAvailableSlots(2L, today.toString(), today.plusDays(30).toString()))
+                .thenReturn(null);
+        assertTrue(service.availableSlots(4L, 1L).isEmpty());
+
+        // 占用行为空时提前返回，不调用可授课查询
+        when(appointmentMapper.selectOccupiedSlots(2L, today, today.plusDays(30))).thenReturn(List.of());
+        assertTrue(service.availableSlots(4L, 1L).isEmpty());
+        verify(tutorAvailabilityService, times(2))
+                .getAvailableSlots(2L, today.toString(), today.plusDays(30).toString());
+    }
+
+    @Test
+    @DisplayName("onSlotReleased 不可授课：活动候补 null/空/脏行/cancelIfActive=0 安全跳过，仅成功取消才通知")
+    void onSlotReleasedUnavailableDirtyBranches() {
+        LocalDate date = LocalDate.now().plusDays(1);
+        when(tutorAvailabilityService.isAvailable(2L, date, "09:00-11:00")).thenReturn(false);
+        when(waitlistMapper.selectActiveBySlot(2L, date, "09:00-11:00")).thenReturn(null);
+        service.onSlotReleased(2L, date, "09:00-11:00");
+        when(waitlistMapper.selectActiveBySlot(2L, date, "09:00-11:00")).thenReturn(List.of());
+        service.onSlotReleased(2L, date, "09:00-11:00");
+        verifyNoInteractions(messageService);
+
+        WaitlistEntity nullId = new WaitlistEntity();
+        nullId.setStudentId(10L);
+        WaitlistEntity nullStudent = new WaitlistEntity();
+        nullStudent.setId(2L);
+        WaitlistEntity notCancelled = new WaitlistEntity();
+        notCancelled.setId(3L);
+        notCancelled.setStudentId(12L);
+        WaitlistEntity cancelled = new WaitlistEntity();
+        cancelled.setId(4L);
+        cancelled.setStudentId(13L);
+        when(waitlistMapper.selectActiveBySlot(2L, date, "09:00-11:00"))
+                .thenReturn(Arrays.asList(null, nullId, nullStudent, notCancelled, cancelled));
+        when(waitlistMapper.cancelIfActive(3L)).thenReturn(0);
+        when(waitlistMapper.cancelIfActive(4L)).thenReturn(1);
+        doThrow(new RuntimeException("send fail"))
+                .when(messageService).send(anyLong(), anyLong(), anyInt(), anyString());
+
+        service.onSlotReleased(2L, date, "09:00-11:00");
+
+        verify(waitlistMapper).cancelIfActive(3L);
+        verify(waitlistMapper).cancelIfActive(4L);
+        verify(waitlistMapper, never()).cancelIfActive(2L);
+        verify(messageService, times(1)).send(eq(0L), eq(13L), eq(3),
+                org.mockito.ArgumentMatchers.contains("已取消"));
+        verify(waitlistMapper, never()).selectWaiting(anyLong(), any(), anyString());
     }
 
     @Test

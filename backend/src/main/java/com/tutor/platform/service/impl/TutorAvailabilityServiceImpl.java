@@ -6,12 +6,17 @@ import com.tutor.platform.common.BookingRules;
 import com.tutor.platform.common.UserContext;
 import com.tutor.platform.dto.TutorAvailabilityExceptionDTO;
 import com.tutor.platform.dto.TutorAvailabilitySaveDTO;
+import com.tutor.platform.entity.AppointmentEntity;
 import com.tutor.platform.entity.TutorAvailabilityRuleEntity;
 import com.tutor.platform.entity.TutorScheduleExceptionEntity;
 import com.tutor.platform.entity.UserEntity;
+import com.tutor.platform.entity.WaitlistEntity;
+import com.tutor.platform.mapper.AppointmentMapper;
 import com.tutor.platform.mapper.TutorAvailabilityRuleMapper;
 import com.tutor.platform.mapper.TutorScheduleExceptionMapper;
 import com.tutor.platform.mapper.UserMapper;
+import com.tutor.platform.mapper.WaitlistMapper;
+import com.tutor.platform.service.MessageService;
 import com.tutor.platform.service.TutorAvailabilityService;
 import com.tutor.platform.vo.TutorAvailabilityExceptionVO;
 import com.tutor.platform.vo.TutorAvailabilityRuleVO;
@@ -19,17 +24,22 @@ import com.tutor.platform.vo.TutorAvailabilityVO;
 import com.tutor.platform.vo.TutorSlotVO;
 import com.tutor.platform.vo.TutorUpcomingActiveOrderVO;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,6 +48,7 @@ import java.util.Set;
  * 教师可授课时间管理（一期）实现
  * 规则优先级：日期例外 > 周模板（存在任意模板行=已配置） > 默认全部可授课(true)
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TutorAvailabilityServiceImpl implements TutorAvailabilityService {
@@ -45,10 +56,14 @@ public class TutorAvailabilityServiceImpl implements TutorAvailabilityService {
     private static final int RULE_COUNT = 28;
     private static final int MAX_NOTE_LENGTH = 100;
     private static final int MAX_RANGE_DAYS = BookingRules.MAX_ADVANCE_DAYS;
+    private static final List<Integer> ACTIVE_ORDER_STATUS = Arrays.asList(0, 1, 2);
 
     private final TutorAvailabilityRuleMapper ruleMapper;
     private final TutorScheduleExceptionMapper exceptionMapper;
     private final UserMapper userMapper;
+    private final AppointmentMapper appointmentMapper;
+    private final WaitlistMapper waitlistMapper;
+    private final MessageService messageService;
 
     @Override
     public TutorAvailabilityVO getMyAvailability(Long tutorUserId) {
@@ -59,15 +74,30 @@ public class TutorAvailabilityServiceImpl implements TutorAvailabilityService {
     @Transactional(rollbackFor = Exception.class)
     public TutorAvailabilityVO saveMyAvailability(Long tutorUserId, TutorAvailabilitySaveDTO dto) {
         List<TutorAvailabilityRuleEntity> entities = validateAndBuildRules(tutorUserId, dto);
+        LocalDate today = BookingRules.today();
+        LocalDate max = today.plusDays(MAX_RANGE_DAYS);
+        // 保存前先算旧生效结果（周模板 + 例外覆盖），用于识别“本次新变成不可授课”的时段
+        List<TutorAvailabilityRuleEntity> oldRules = safeList(ruleMapper.selectList(new LambdaQueryWrapper<TutorAvailabilityRuleEntity>()
+                .eq(TutorAvailabilityRuleEntity::getTutorId, tutorUserId)));
+        List<TutorScheduleExceptionEntity> exRows = safeList(exceptionMapper.selectList(new LambdaQueryWrapper<TutorScheduleExceptionEntity>()
+                .eq(TutorScheduleExceptionEntity::getTutorId, tutorUserId)
+                .between(TutorScheduleExceptionEntity::getExceptionDate, today, max)));
+        Map<String, Boolean> exceptionMap = indexExceptions(exRows);
+        Map<String, Boolean> oldEffective = computeEffective(today, max, indexRules(oldRules), !oldRules.isEmpty(), exceptionMap);
         ruleMapper.delete(new LambdaQueryWrapper<TutorAvailabilityRuleEntity>()
                 .eq(TutorAvailabilityRuleEntity::getTutorId, tutorUserId));
+        Map<String, Boolean> newRuleMap = new HashMap<>();
         for (TutorAvailabilityRuleEntity entity : entities) {
             ruleMapper.insert(entity);
+            newRuleMap.put(entity.getWeekday() + "|" + entity.getTimeSlot(), Boolean.TRUE.equals(entity.getEnabled()));
         }
+        Map<String, Boolean> newEffective = computeEffective(today, max, newRuleMap, true, exceptionMap);
+        dispatchScheduleChange(tutorUserId, diffNewlyUnavailable(oldEffective, newEffective));
         return buildVO(tutorUserId);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public TutorAvailabilityVO saveException(Long tutorUserId, TutorAvailabilityExceptionDTO dto) {
         if (dto == null) {
             throw new BizException(400, "请求参数不能为空");
@@ -78,6 +108,17 @@ public class TutorAvailabilityServiceImpl implements TutorAvailabilityService {
             throw new BizException(400, "available不能为空");
         }
         String note = normalizeNote(dto.getNote());
+        LocalDate today = BookingRules.today();
+        LocalDate max = today.plusDays(MAX_RANGE_DAYS);
+        List<TutorAvailabilityRuleEntity> ruleRows = safeList(ruleMapper.selectList(new LambdaQueryWrapper<TutorAvailabilityRuleEntity>()
+                .eq(TutorAvailabilityRuleEntity::getTutorId, tutorUserId)));
+        List<TutorScheduleExceptionEntity> exRows = safeList(exceptionMapper.selectList(new LambdaQueryWrapper<TutorScheduleExceptionEntity>()
+                .eq(TutorScheduleExceptionEntity::getTutorId, tutorUserId)
+                .between(TutorScheduleExceptionEntity::getExceptionDate, today, max)));
+        Map<String, Boolean> ruleMap = indexRules(ruleRows);
+        boolean configured = !ruleRows.isEmpty();
+        Map<String, Boolean> oldExMap = indexExceptions(exRows);
+        Map<String, Boolean> oldEffective = computeEffective(today, max, ruleMap, configured, oldExMap);
         TutorScheduleExceptionEntity existing = findException(tutorUserId, date, slot);
         if (existing != null) {
             existing.setAvailable(dto.getAvailable());
@@ -103,6 +144,10 @@ public class TutorAvailabilityServiceImpl implements TutorAvailabilityService {
                 exceptionMapper.updateById(concurrent);
             }
         }
+        Map<String, Boolean> newExMap = new HashMap<>(oldExMap);
+        newExMap.put(date + "|" + slot, dto.getAvailable());
+        Map<String, Boolean> newEffective = computeEffective(today, max, ruleMap, configured, newExMap);
+        dispatchScheduleChange(tutorUserId, diffNewlyUnavailable(oldEffective, newEffective));
         return buildVO(tutorUserId);
     }
 
@@ -369,5 +414,121 @@ public class TutorAvailabilityServiceImpl implements TutorAvailabilityService {
     private int slotIndex(String slot) {
         int idx = BookingRules.TIME_SLOTS.indexOf(slot);
         return idx >= 0 ? idx : Integer.MAX_VALUE;
+    }
+
+    private <T> List<T> safeList(List<T> list) {
+        return list == null ? new ArrayList<>() : list;
+    }
+
+    /** 计算区间内每天×四档的最终可授课结果（例外 > 周模板（已配置时） > 默认 true） */
+    private Map<String, Boolean> computeEffective(LocalDate start, LocalDate end, Map<String, Boolean> ruleMap,
+                                                  boolean configured, Map<String, Boolean> exceptionMap) {
+        Map<String, Boolean> map = new LinkedHashMap<>();
+        for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+            int weekday = d.getDayOfWeek().getValue();
+            for (String slot : BookingRules.TIME_SLOTS) {
+                String key = d + "|" + slot;
+                boolean available;
+                if (exceptionMap.containsKey(key)) {
+                    available = Boolean.TRUE.equals(exceptionMap.get(key));
+                } else if (configured) {
+                    available = Boolean.TRUE.equals(ruleMap.get(weekday + "|" + slot));
+                } else {
+                    available = true;
+                }
+                map.put(key, available);
+            }
+        }
+        return map;
+    }
+
+    /** 本次变更中从“可授课”变为“不可授课”的日期时段（仅这些需要通知/清理） */
+    private List<String[]> diffNewlyUnavailable(Map<String, Boolean> oldEffective, Map<String, Boolean> newEffective) {
+        List<String[]> out = new ArrayList<>();
+        for (Map.Entry<String, Boolean> entry : oldEffective.entrySet()) {
+            boolean was = Boolean.TRUE.equals(entry.getValue());
+            boolean now = Boolean.TRUE.equals(newEffective.get(entry.getKey()));
+            if (was && !now) {
+                String[] parts = entry.getKey().split("\\|", 2);
+                out.add(new String[]{parts[0], parts[1]});
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 老师排班变更导致时段新变为不可授课：
+     * 1) 未完成有效订单（0/1/2）不自动取消/改期，给每笔订单学生发一条含订单号的通知；
+     * 2) 仍活动候补（0/1）条件更新为已取消(3)，成功取消的给学生发通知；
+     * 3) 通知在事务提交后逐条 best-effort 发送，发送失败不影响排班保存；事务回滚不会发送。
+     */
+    private void dispatchScheduleChange(Long tutorUserId, List<String[]> newlyUnavailable) {
+        if (newlyUnavailable.isEmpty()) {
+            return;
+        }
+        List<PendingNotice> notices = new ArrayList<>();
+        for (String[] slotKey : newlyUnavailable) {
+            LocalDate date = LocalDate.parse(slotKey[0]);
+            String slot = slotKey[1];
+            List<AppointmentEntity> orders = safeList(appointmentMapper.selectList(new LambdaQueryWrapper<AppointmentEntity>()
+                    .eq(AppointmentEntity::getTutorId, tutorUserId)
+                    .eq(AppointmentEntity::getAppointDate, date)
+                    .eq(AppointmentEntity::getTimeSlot, slot)
+                    .in(AppointmentEntity::getStatus, ACTIVE_ORDER_STATUS)));
+            for (AppointmentEntity order : orders) {
+                if (order == null || order.getStudentId() == null) {
+                    continue;
+                }
+                notices.add(new PendingNotice(order.getStudentId(),
+                        "老师调整了可授课时间，您预约的订单号：" + order.getOrderNo() + "（" + slotKey[0] + " " + slot
+                                + "）对应时段老师已暂停授课，订单不会自动取消，请尽快与老师沟通调课或联系平台处理。"));
+            }
+            List<WaitlistEntity> waitlists = safeList(waitlistMapper.selectActiveBySlot(tutorUserId, date, slot));
+            for (WaitlistEntity w : waitlists) {
+                if (w == null || w.getId() == null || w.getStudentId() == null) {
+                    continue;
+                }
+                if (waitlistMapper.cancelIfActive(w.getId()) == 1) {
+                    notices.add(new PendingNotice(w.getStudentId(),
+                            "老师调整了可授课时间，您的候补（" + slotKey[0] + " " + slot + "）已取消，请选择其他老师或时段"));
+                }
+            }
+        }
+        if (notices.isEmpty()) {
+            return;
+        }
+        runAfterCommit(() -> {
+            for (PendingNotice notice : notices) {
+                try {
+                    messageService.send(0L, notice.toUserId, 3, notice.content);
+                } catch (Exception e) {
+                    log.warn("[教师排班] 站内通知发送失败（不影响排班保存）toUserId={} err={}",
+                            notice.toUserId, e.getMessage());
+                }
+            }
+        });
+    }
+
+    private void runAfterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
+    private static class PendingNotice {
+        private final Long toUserId;
+        private final String content;
+
+        private PendingNotice(Long toUserId, String content) {
+            this.toUserId = toUserId;
+            this.content = content;
+        }
     }
 }

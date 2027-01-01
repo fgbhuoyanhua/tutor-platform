@@ -32,9 +32,14 @@ class WaitlistGapTest {
         AppointmentMapper appointmentMapper = mock(AppointmentMapper.class);
         UserMapper userMapper = mock(UserMapper.class);
         MessageService messageService = mock(MessageService.class);
+        com.tutor.platform.service.TutorAvailabilityService tutorAvailabilityService =
+                mock(com.tutor.platform.service.TutorAvailabilityService.class);
+        org.mockito.Mockito.lenient().when(tutorAvailabilityService.isAvailable(
+                org.mockito.ArgumentMatchers.anyLong(), any(LocalDate.class),
+                org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
         WaitlistServiceImpl service = new WaitlistServiceImpl(waitlistMapper, appointmentMapper,
                 mock(TutorMapper.class), userMapper, mock(SubjectMapper.class), messageService,
-                new com.tutor.platform.config.WaitlistProperties());
+                new com.tutor.platform.config.WaitlistProperties(), tutorAvailabilityService);
 
         LocalDate date = LocalDate.now().plusDays(1);
         WaitlistEntity notified = new WaitlistEntity();

@@ -85,6 +85,7 @@ class OrderServiceCoverageTest {
     private CacheEvictor cacheEvictor;
     private GovernanceService governanceService;
     private WaitlistService waitlistService;
+    private com.tutor.platform.service.TutorAvailabilityService tutorAvailabilityService;
     private ObjectMapper objectMapper;
     private OrderServiceImpl service;
 
@@ -119,11 +120,14 @@ class OrderServiceCoverageTest {
         cacheEvictor = mock(CacheEvictor.class);
         governanceService = mock(GovernanceService.class);
         waitlistService = mock(WaitlistService.class);
+        tutorAvailabilityService = mock(com.tutor.platform.service.TutorAvailabilityService.class);
+        org.mockito.Mockito.lenient().when(
+                tutorAvailabilityService.isAvailable(anyLong(), any(LocalDate.class), anyString())).thenReturn(true);
         objectMapper = new ObjectMapper();
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         service = new OrderServiceImpl(appointmentMapper, tutorMapper, userMapper, subjectMapper,
                 messageService, rescheduleMapper, redisTemplate, objectMapper,
-                cacheEvictor, governanceService, waitlistService);
+                cacheEvictor, governanceService, waitlistService, tutorAvailabilityService);
     }
 
     // ==================== helpers ====================

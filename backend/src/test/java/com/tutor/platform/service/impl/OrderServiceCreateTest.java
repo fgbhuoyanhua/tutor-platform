@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -50,6 +51,8 @@ class OrderServiceCreateTest {
     private MessageService messageService;
     private RescheduleMapper rescheduleMapper;
     private GovernanceService governanceService;
+    private com.tutor.platform.service.WaitlistService waitlistService;
+    private com.tutor.platform.service.TutorAvailabilityService tutorAvailabilityService;
     private OrderServiceImpl orderService;
 
     @BeforeEach
@@ -61,11 +64,17 @@ class OrderServiceCreateTest {
         messageService = mock(MessageService.class);
         rescheduleMapper = mock(RescheduleMapper.class);
         governanceService = mock(GovernanceService.class);
+        waitlistService = mock(com.tutor.platform.service.WaitlistService.class);
+        tutorAvailabilityService = mock(com.tutor.platform.service.TutorAvailabilityService.class);
+        // 默认老师可授课（未配置排班默认 true）；不可授课分支由专门用例覆盖
+        org.mockito.Mockito.lenient().when(
+                tutorAvailabilityService.isAvailable(anyLong(), any(LocalDate.class), anyString())).thenReturn(true);
         orderService = new OrderServiceImpl(
                 appointmentMapper, tutorMapper, userMapper, subjectMapper,
                 messageService, rescheduleMapper,
                 mock(StringRedisTemplate.class), new ObjectMapper(),
-                mock(CacheEvictor.class), governanceService, mock(com.tutor.platform.service.WaitlistService.class));
+                mock(CacheEvictor.class), governanceService, waitlistService,
+                tutorAvailabilityService);
         // 默认老师账号正常：各用例只关心 tutor.status / 冲突等分支，
         // 需要验证账号异常的用例再覆盖 userMapper.selectById 的返回值
         when(userMapper.selectById(anyLong())).thenReturn(user(2L, 1));
@@ -252,6 +261,40 @@ class OrderServiceCreateTest {
 
         assertEquals(400, e.getCode());
         assertEquals("该老师账号当前不可用，暂不可预约", e.getMessage());
+    }
+
+    @Test
+    @DisplayName("教师可授课时间（二期）：不可授课时段拒绝下单400，不插入订单/不转化候补/不发通知")
+    void rejectWhenTutorUnavailable() {
+        AppointmentCreateDTO d = dto();
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, 1));
+        when(tutorAvailabilityService.isAvailable(2L, d.getAppointDate(), "09:00-11:00")).thenReturn(false);
+
+        BizException e = assertThrows(BizException.class, () -> orderService.create(10L, d));
+
+        assertEquals(400, e.getCode());
+        assertEquals("老师在该时段不可授课，请选择其他时间", e.getMessage());
+        // 使用老师 user.id（2L）而不是 tutor 表主键（1L）校验
+        verify(tutorAvailabilityService).isAvailable(2L, d.getAppointDate(), "09:00-11:00");
+        verify(appointmentMapper, never()).countConflict(anyLong(), any(), anyString());
+        verify(appointmentMapper, never()).insert(any(AppointmentEntity.class));
+        verify(waitlistService, never()).onOrderCreated(anyLong(), anyLong(), any(), anyString());
+        verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
+    @DisplayName("教师可授课时间（二期）：可用 true 时继续原下单流程并通知老师")
+    void allowWhenTutorAvailable() {
+        AppointmentCreateDTO d = dto();
+        when(tutorMapper.selectById(1L)).thenReturn(tutor(2L, 1));
+        when(tutorAvailabilityService.isAvailable(2L, d.getAppointDate(), "09:00-11:00")).thenReturn(true);
+        when(appointmentMapper.countConflict(2L, d.getAppointDate(), "09:00-11:00")).thenReturn(0L);
+
+        orderService.create(10L, d);
+
+        verify(tutorAvailabilityService).isAvailable(2L, d.getAppointDate(), "09:00-11:00");
+        verify(appointmentMapper).insert(any(AppointmentEntity.class));
+        verify(messageService).send(eq(10L), eq(2L), eq(1), anyString());
     }
 
     @Test

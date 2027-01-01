@@ -54,6 +54,7 @@ class OrderServiceRescheduleTest {
     private CacheEvictor cacheEvictor;
     private com.tutor.platform.mapper.UserMapper userMapper;
     private TutorMapper tutorMapper;
+    private com.tutor.platform.service.TutorAvailabilityService tutorAvailabilityService;
     private OrderServiceImpl orderService;
 
     private static final Long ORDER_ID = 1L;
@@ -81,6 +82,10 @@ class OrderServiceRescheduleTest {
         cacheEvictor = mock(CacheEvictor.class);
         userMapper = mock(com.tutor.platform.mapper.UserMapper.class);
         tutorMapper = mock(TutorMapper.class);
+        tutorAvailabilityService = mock(com.tutor.platform.service.TutorAvailabilityService.class);
+        // 默认目标时段可授课；不可授课分支由专门用例覆盖
+        org.mockito.Mockito.lenient().when(
+                tutorAvailabilityService.isAvailable(anyLong(), any(LocalDate.class), anyString())).thenReturn(true);
         orderService = new OrderServiceImpl(
                 appointmentMapper,
                 tutorMapper,
@@ -92,7 +97,8 @@ class OrderServiceRescheduleTest {
                 new ObjectMapper(),
                 cacheEvictor,
                 mock(GovernanceService.class),
-                mock(com.tutor.platform.service.WaitlistService.class));
+                mock(com.tutor.platform.service.WaitlistService.class),
+                tutorAvailabilityService);
     }
 
     private AppointmentEntity order(int status) {
@@ -193,6 +199,22 @@ class OrderServiceRescheduleTest {
                 () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, OLD_DATE.toString(), OLD_SLOT));
 
         verify(rescheduleMapper, never()).insert(any(RescheduleEntity.class));
+    }
+
+    @Test
+    @DisplayName("学生申请调课：目标时段老师不可授课 → 400 且不写调课申请、不发消息")
+    void requestRejectsTutorUnavailableSlot() {
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(order(1));
+        when(tutorAvailabilityService.isAvailable(TUTOR_ID, NEW_DATE, NEW_SLOT)).thenReturn(false);
+
+        BizException e = assertBiz("老师在该时段不可授课，请选择其他时间",
+                () -> orderService.rescheduleRequest(ORDER_ID, STUDENT_ID, NEW_DATE_STR, NEW_SLOT));
+
+        assertEquals(400, e.getCode());
+        verify(tutorAvailabilityService).isAvailable(TUTOR_ID, NEW_DATE, NEW_SLOT);
+        verify(appointmentMapper, never()).countConflict(anyLong(), any(), anyString());
+        verify(rescheduleMapper, never()).insert(any(RescheduleEntity.class));
+        verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
     }
 
     @Test
@@ -337,6 +359,30 @@ class OrderServiceRescheduleTest {
         verify(appointmentMapper, never()).updateById(any(AppointmentEntity.class));
         verify(rescheduleMapper, never()).updateById(any(RescheduleEntity.class));
         verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
+    }
+
+    @Test
+    @DisplayName("老师同意调课：目标时段申请后已不可授课 → 409 拒绝，不CAS/不改订单/不发消息/不清缓存")
+    void acceptRejectsTutorUnavailableSlot() {
+        AppointmentEntity o = order(1);
+        RescheduleEntity r = pending();
+        when(appointmentMapper.selectById(ORDER_ID)).thenReturn(o);
+        when(rescheduleMapper.selectOne(any())).thenReturn(r);
+        when(tutorAvailabilityService.isAvailable(TUTOR_ID, r.getNewDate(), r.getNewSlot())).thenReturn(false);
+
+        BizException e = assertBiz("老师在该时段已不可授课，请驳回并与学生重新协商",
+                () -> orderService.rescheduleAccept(ORDER_ID, TUTOR_ID));
+
+        assertEquals(409, e.getCode());
+        verify(tutorAvailabilityService).isAvailable(TUTOR_ID, r.getNewDate(), r.getNewSlot());
+        verify(rescheduleMapper, never()).handleIfPending(anyLong(), anyInt(), any(), any());
+        verify(rescheduleMapper, never()).updateById(any(RescheduleEntity.class));
+        verify(appointmentMapper, never()).updateById(any(AppointmentEntity.class));
+        verify(messageService, never()).send(anyLong(), anyLong(), anyInt(), anyString());
+        verify(cacheEvictor, never()).evictDashboard(anyLong());
+        assertEquals(OLD_DATE, o.getAppointDate());
+        assertEquals(OLD_SLOT, o.getTimeSlot());
+        assertEquals(0, r.getStatus());
     }
 
     @Test
