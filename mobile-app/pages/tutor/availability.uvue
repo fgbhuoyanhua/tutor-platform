@@ -51,7 +51,53 @@
 
       <view class="card">
         <view class="card-head">
+          <text class="card-title">批量节假日 / 连续停课</text>
+        </view>
+        <text class="range-tip">区间内所选时段统一停课或加开；停课同样通知学生并取消候补</text>
+        <view class="form-row">
+          <text class="form-label">开始日期</text>
+          <picker mode="date" :value="batchStartDate" :start="todayStr" :end="maxDateStr" @change="onBatchStartChange">
+            <view class="picker-box">{{ batchStartDate }}</view>
+          </picker>
+        </view>
+        <view class="form-row">
+          <text class="form-label">结束日期</text>
+          <picker mode="date" :value="batchEndDate" :start="todayStr" :end="maxDateStr" @change="onBatchEndChange">
+            <view class="picker-box">{{ batchEndDate }}</view>
+          </picker>
+        </view>
+        <view class="form-row">
+          <text class="form-label">时段</text>
+          <view class="chip-wrap">
+            <text
+              v-for="(slot: string, si: number) in slots"
+              :key="si"
+              :class="['chip', isBatchSlotSelected(slot) ? 'chip-on' : '']"
+              @click="toggleBatchSlot(slot)"
+            >{{ slot }}</text>
+          </view>
+        </view>
+        <text class="range-tip">已选 {{ batchSlots.length }} 档（不选任何时段时默认四档全部）</text>
+        <view class="form-row">
+          <text class="form-label">类型</text>
+          <view class="chip-wrap">
+            <text :class="['chip', !batchAvailable ? 'chip-on' : '']" @click="setBatchAvailable(false)">停课</text>
+            <text :class="['chip', batchAvailable ? 'chip-on' : '']" @click="setBatchAvailable(true)">临时加开</text>
+          </view>
+        </view>
+        <view class="form-row">
+          <text class="form-label">备注</text>
+          <input class="note-input" v-model="batchNote" maxlength="100" placeholder="选填，如：国庆假期 / 期末考试周" />
+        </view>
+        <button class="btn-primary" :disabled="savingBatch || loading" @click="submitBatch">
+          {{ savingBatch ? '提交中...' : '批量设置' }}
+        </button>
+      </view>
+
+      <view class="card">
+        <view class="card-head">
           <text class="card-title">日期例外（未来30天）</text>
+          <text class="op-btn" @click="cleanupExpired">{{ cleaning ? '清理中...' : '清理过期例外' }}</text>
         </view>
         <text class="range-tip">可选范围：{{ todayStr }} ~ {{ maxDateStr }}</text>
 
@@ -111,6 +157,8 @@ import {
   getMyAvailability,
   saveMyAvailability,
   saveAvailabilityException,
+  saveAvailabilityExceptionBatch,
+  cleanupExpiredAvailabilityExceptions,
   deleteAvailabilityException,
 } from '../../api/tutor'
 
@@ -124,6 +172,8 @@ export default {
       loadError: '',
       saving: false,
       savingException: false,
+      savingBatch: false,
+      cleaning: false,
       deletingKey: '',
       templateConfigured: false,
       dirty: false,
@@ -137,6 +187,11 @@ export default {
       exSlot: '09:00-11:00',
       exAvailable: false,
       exNote: '',
+      batchStartDate: '',
+      batchEndDate: '',
+      batchSlots: ['09:00-11:00', '13:00-15:00', '16:00-18:00', '19:00-21:00'] as string[],
+      batchAvailable: false,
+      batchNote: '',
       weekLabels: WEEK_LABELS,
       slots: SLOTS
     }
@@ -154,6 +209,18 @@ export default {
     }
     if (this.exDate > this.maxDateStr) {
       this.exDate = this.maxDateStr
+    }
+    if (this.batchStartDate == '' || this.batchStartDate < this.todayStr) {
+      this.batchStartDate = this.todayStr
+    }
+    if (this.batchStartDate > this.maxDateStr) {
+      this.batchStartDate = this.maxDateStr
+    }
+    if (this.batchEndDate == '' || this.batchEndDate < this.batchStartDate) {
+      this.batchEndDate = this.batchStartDate
+    }
+    if (this.batchEndDate > this.maxDateStr) {
+      this.batchEndDate = this.maxDateStr
     }
     this.load()
   },
@@ -443,6 +510,124 @@ export default {
         uni.showToast({ title: msg, icon: 'none', duration: 3000 })
       } finally {
         this.savingException = false
+      }
+    },
+    isBatchSlotSelected(slot: string): boolean {
+      for (let i = 0; i < this.batchSlots.length; i++) {
+        if (this.batchSlots[i] == slot) return true
+      }
+      return false
+    },
+    toggleBatchSlot(slot: string) {
+      const next: string[] = []
+      let found = false
+      for (let i = 0; i < this.batchSlots.length; i++) {
+        if (this.batchSlots[i] == slot) {
+          found = true
+        } else {
+          next.push(this.batchSlots[i])
+        }
+      }
+      if (!found) next.push(slot)
+      this.batchSlots = next
+    },
+    onBatchStartChange(e: UniPickerChangeEvent) {
+      this.batchStartDate = e.detail.value as string
+    },
+    onBatchEndChange(e: UniPickerChangeEvent) {
+      this.batchEndDate = e.detail.value as string
+    },
+    setBatchAvailable(v: boolean) {
+      this.batchAvailable = v
+    },
+    batchAffectedOrders(start: string, end: string, slots: string[]): number {
+      let total = 0
+      for (let i = 0; i < this.upcoming.length; i++) {
+        const o = this.upcoming[i]
+        const d = o['date'] as string
+        const slot = o['timeSlot'] as string
+        let slotHit = slots.length == 0
+        for (let j = 0; j < slots.length; j++) {
+          if (slots[j] == slot) {
+            slotHit = true
+            break
+          }
+        }
+        if (d >= start && d <= end && slotHit) {
+          const c = o['count']
+          if (c != null) total += c as number
+        }
+      }
+      return total
+    },
+    async submitBatch() {
+      if (this.savingBatch || this.loading) return
+      if (this.batchStartDate == '' || this.batchEndDate == '') {
+        uni.showToast({ title: '请选择开始日期与结束日期', icon: 'none' })
+        return
+      }
+      if (this.batchStartDate < this.todayStr || this.batchStartDate > this.maxDateStr
+        || this.batchEndDate < this.todayStr || this.batchEndDate > this.maxDateStr) {
+        uni.showToast({ title: '日期必须在 ' + this.todayStr + ' ~ ' + this.maxDateStr + ' 之间', icon: 'none' })
+        return
+      }
+      if (this.batchStartDate > this.batchEndDate) {
+        uni.showToast({ title: '开始日期不能晚于结束日期', icon: 'none' })
+        return
+      }
+      const note = this.batchNote.trim()
+      if (note.length > 100) {
+        uni.showToast({ title: '备注不能超过100字', icon: 'none' })
+        return
+      }
+      if (!this.batchAvailable) {
+        const affected = this.batchAffectedOrders(this.batchStartDate, this.batchEndDate, this.batchSlots)
+        if (affected > 0) {
+          const ok = await this.confirmBox(
+            '已有未完成订单提示',
+            '该批量停课涉及 ' + affected + ' 笔未完成订单，不会自动取消或修改订单状态；保存后会向相关学生发送站内通知协商调课，并自动取消受影响时段的候补。是否继续批量设置？'
+          )
+          if (!ok) return
+        }
+      }
+      this.savingBatch = true
+      try {
+        const vo = await saveAvailabilityExceptionBatch(
+          this.batchStartDate,
+          this.batchEndDate,
+          this.batchSlots,
+          this.batchAvailable,
+          note
+        )
+        this.applyVO(vo)
+        this.batchNote = ''
+        uni.showToast({ title: this.batchAvailable ? '已批量设置临时加开' : '已批量设置停课', icon: 'success' })
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '批量设置日期例外失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 3000 })
+      } finally {
+        this.savingBatch = false
+      }
+    },
+    async cleanupExpired() {
+      if (this.cleaning) return
+      const ok = await this.confirmBox(
+        '清理过期例外确认',
+        '确定清理今天之前的过期日期例外吗？仅删除历史过期记录，不影响今天及未来的排班与例外。'
+      )
+      if (!ok) return
+      this.cleaning = true
+      try {
+        const res = await cleanupExpiredAvailabilityExceptions()
+        const nVal = res['data']
+        const n = nVal == null ? 0 : (nVal as number)
+        uni.showToast({ title: '已清理 ' + n + ' 条过期例外', icon: 'none' })
+        await this.load()
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '清理过期例外失败'
+        uni.showToast({ title: msg, icon: 'none', duration: 3000 })
+      } finally {
+        this.cleaning = false
       }
     },
     exceptionKey(e: UTSJSONObject): string {

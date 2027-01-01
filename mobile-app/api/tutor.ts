@@ -157,6 +157,28 @@ export function saveAvailabilityException(
   return put('/tutors/availability/exceptions', body)
 }
 
+/** 教师可授课时间（二期扩展）：批量设置日期例外（批量节假日/连续停课；timeSlots 为空=四档全部） */
+export function saveAvailabilityExceptionBatch(
+  startDate: string,
+  endDate: string,
+  timeSlots: string[],
+  available: boolean,
+  note: string
+): Promise<UTSJSONObject> {
+  const body = new Map<string, any>()
+  body.set('startDate', startDate)
+  body.set('endDate', endDate)
+  if (timeSlots.length > 0) body.set('timeSlots', timeSlots)
+  body.set('available', available)
+  if (note != '') body.set('note', note)
+  return put('/tutors/availability/exceptions/batch', body)
+}
+
+/** 教师可授课时间（二期扩展）：清理自己的过期日期例外，返回 data 为删除条数 */
+export function cleanupExpiredAvailabilityExceptions(): Promise<UTSJSONObject> {
+  return del('/tutors/availability/exceptions/expired')
+}
+
 /** 教师可授课时间（一期）：删除日期例外（不存在后端返回404） */
 export function deleteAvailabilityException(date: string, timeSlot: string): Promise<UTSJSONObject> {
   return del(
