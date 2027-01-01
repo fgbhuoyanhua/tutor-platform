@@ -76,6 +76,12 @@ const router = createRouter({
           meta: { title: '授课日历', roles: [2] },
         },
         {
+          path: 'tutor/availability',
+          name: 'tutorAvailability',
+          component: () => import('@/views/tutor/TutorAvailability.vue'),
+          meta: { title: '授课时间', roles: [2] },
+        },
+        {
           path: 'tutor/students',
           name: 'tutorStudents',
           component: () => import('@/views/tutor/MyStudents.vue'),

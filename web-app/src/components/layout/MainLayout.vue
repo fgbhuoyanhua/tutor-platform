@@ -44,6 +44,10 @@
             <el-icon><Calendar /></el-icon>
             <span>授课日历</span>
           </el-menu-item>
+          <el-menu-item index="/tutor/availability">
+            <el-icon><Clock /></el-icon>
+            <span>授课时间</span>
+          </el-menu-item>
           <el-menu-item index="/tutor/students">
             <el-icon><UserFilled /></el-icon>
             <span>我的学生</span>
@@ -305,6 +309,7 @@ import {
   Picture,
   ChatLineSquare,
   Collection,
+  Clock,
 } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
