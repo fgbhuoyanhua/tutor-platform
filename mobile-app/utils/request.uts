@@ -9,6 +9,15 @@ const ENV_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | null) ?? ''
 const BASE_URL = ENV_BASE_URL != '' ? ENV_BASE_URL : DEFAULT_BASE_URL
 const TOKEN_KEY = 'tutor_platform_token'
 
+/** 带业务码的接口错误：保留原有 e.message 用法，同时让调用方（如实时取票）能识别 401/403 */
+export class ApiError extends Error {
+  code: number
+  constructor(message: string, code: number) {
+    super(message)
+    this.code = code
+  }
+}
+
 function getToken(): string {
   const v = uni.getStorageSync(TOKEN_KEY)
   return v == null || v == '' ? '' : (v as string)
@@ -98,11 +107,11 @@ export function request(
           }
         } else {
           const msg = body['message'] as string
-          reject(new Error(msg))
+          reject(new ApiError(msg, code))
         }
       },
       fail: (err) => {
-        reject(new Error('网络异常: ' + err.errMsg))
+        reject(new ApiError('网络异常: ' + err.errMsg, -1))
       }
     })
   })

@@ -1,5 +1,8 @@
 ﻿<template>
   <view class="page">
+    <view v-if="rtHint != ''" class="rt-bar">
+      <text class="rt-bar-text">{{ rtHint }}</text>
+    </view>
     <scroll-view class="chat-list" scroll-y="true" :scroll-top="scrollTop">
       <view
         v-for="(m: UTSJSONObject, i: number) in list"
@@ -137,6 +140,7 @@ import { getConversation, sendMessage, recallMessage, deleteMessage, getPeerProf
 import { getProfile } from '../../api/user'
 import { avatarSrc } from '../../utils/request'
 import { getUser } from '../../utils/storage'
+import { startRealtime, subscribeRealtimeEvent, subscribeRealtimeStatus, unsubscribeRealtime, getRealtimeStatus, RealtimeEvent } from '../../utils/realtime'
 
 export default {
   data() {
@@ -177,12 +181,26 @@ export default {
       pfGradeLevel: '',
       pfIntroduce: '',
       quickOpen: false,
-      quickPhrases: [] as string[]
+      quickPhrases: [] as string[],
+      visible: false,
+      rtStatus: '',
+      rtConnected: false,
+      eventSubId: 0,
+      statusSubId: 0,
+      reloadTimer: 0,
+      reloadPending: false,
+      reloadPendingError: false
     }
   },
   computed: {
     quickToggleText(): string {
       return this.quickOpen ? '收起快捷回复' : '快捷回复'
+    },
+    rtHint(): string {
+      if (this.rtStatus == 'connecting') return '实时通知连接中…'
+      if (this.rtStatus == 'reconnecting') return '实时连接已断开，自动重试中（当前使用轮询）'
+      if (this.rtStatus == 'disconnected') return '实时通知未连接，使用轮询'
+      return ''
     }
   },
   onLoad(query: OnLoadOptions) {
@@ -207,16 +225,32 @@ export default {
     this.quickPhrases = this.buildQuickPhrases(this.myRole)
   },
   onShow() {
+    this.visible = true
     this.syncMyProfile()
     this.loadPeerInfo()
+    this.rtStatus = getRealtimeStatus()
+    this.rtConnected = this.rtStatus == 'connected'
+    this.eventSubId = subscribeRealtimeEvent((ev: RealtimeEvent) => {
+      this.onRealtimeEvent(ev)
+    })
+    this.statusSubId = subscribeRealtimeStatus((st: string) => {
+      this.onRealtimeStatus(st)
+    })
+    startRealtime()
     this.load(true)
     this.startTimer()
   },
   onHide() {
+    this.visible = false
     this.stopTimer()
+    this.clearReloadTimer()
+    this.unsubscribeRealtimeSubs()
   },
   onUnload() {
+    this.visible = false
     this.stopTimer()
+    this.clearReloadTimer()
+    this.unsubscribeRealtimeSubs()
   },
   methods: {
     buildQuickPhrases(role: number): string[] {
@@ -357,15 +391,83 @@ export default {
     },
     startTimer() {
       this.stopTimer()
+      if (!this.visible) return
+      // 实时已连接时降为 60 秒安全补偿；断线/重连期间恢复 5 秒轮询
+      const interval = this.rtConnected ? 60000 : 5000
       this.timer = setInterval(() => {
+        if (!this.visible) return
         this.load(false)
-      }, 5000)
+      }, interval)
     },
     stopTimer() {
       if (this.timer != 0) {
         clearInterval(this.timer)
         this.timer = 0
       }
+    },
+    unsubscribeRealtimeSubs() {
+      if (this.eventSubId > 0) {
+        unsubscribeRealtime(this.eventSubId)
+        this.eventSubId = 0
+      }
+      if (this.statusSubId > 0) {
+        unsubscribeRealtime(this.statusSubId)
+        this.statusSubId = 0
+      }
+    },
+    onRealtimeEvent(ev: RealtimeEvent) {
+      if (!this.visible) return
+      if (ev.type == 'message' && ev.category == 'private') {
+        // 仅当前会话立即刷新；非当前会话不调用会自动标已读的会话接口，只由全局角标提示
+        if (ev.fromId == this.otherId) {
+          this.reloadCurrentSoon()
+        }
+        return
+      }
+      if (ev.type == 'conversation' && ev.action == 'recall') {
+        if (ev.peerId == this.otherId) {
+          this.reloadCurrentSoon()
+        }
+      }
+    },
+    onRealtimeStatus(st: string) {
+      const wasConnected = this.rtConnected
+      const nowConnected = st == 'connected'
+      const prevStatus = this.rtStatus
+      this.rtStatus = st
+      this.rtConnected = nowConnected
+      if (wasConnected != nowConnected) {
+        this.startTimer()
+      }
+      if (nowConnected && !wasConnected && (prevStatus == 'reconnecting' || prevStatus == 'disconnected')) {
+        // 重连成功：补拉当前会话，避免断线期间漏消息
+        this.requestLoad(false)
+      }
+    },
+    reloadCurrentSoon() {
+      if (this.reloadTimer != 0) {
+        clearTimeout(this.reloadTimer)
+        this.reloadTimer = 0
+      }
+      this.reloadTimer = setTimeout(() => {
+        this.reloadTimer = 0
+        this.requestLoad(false)
+      }, 150)
+    },
+    clearReloadTimer() {
+      if (this.reloadTimer != 0) {
+        clearTimeout(this.reloadTimer)
+        this.reloadTimer = 0
+      }
+    },
+    requestLoad(showError: boolean) {
+      if (!this.visible) return
+      if (this.polling) {
+        this.reloadPending = true
+        if (showError) this.reloadPendingError = true
+        return
+      }
+      this.load(showError)
     },
     async load(showError: boolean) {
       if (this.polling) return
@@ -404,6 +506,14 @@ export default {
         }
       } finally {
         this.polling = false
+        if (this.reloadPending) {
+          const se = this.reloadPendingError
+          this.reloadPending = false
+          this.reloadPendingError = false
+          if (this.visible) {
+            this.load(se)
+          }
+        }
       }
     },
     scrollToBottom() {
@@ -519,6 +629,18 @@ export default {
   height: 0;
   padding: 20rpx;
   box-sizing: border-box;
+}
+.rt-bar {
+  background: #fff7e6;
+  padding-top: 10rpx;
+  padding-bottom: 10rpx;
+  padding-left: 20rpx;
+  padding-right: 20rpx;
+  flex-shrink: 0;
+}
+.rt-bar-text {
+  font-size: 22rpx;
+  color: #b45309;
 }
 .msg-row {
   display: flex;

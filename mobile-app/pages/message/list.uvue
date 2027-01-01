@@ -16,6 +16,10 @@
           <text v-if="annUnread > 0" class="tab-badge">{{ annUnread > 99 ? '99+' : annUnread }}</text>
         </view>
       </view>
+      <view v-if="rtHint != ''" class="rt-row">
+        <text :class="['rt-dot', rtConnected ? 'rt-dot-on' : 'rt-dot-off']"></text>
+        <text class="rt-text">{{ rtHint }}</text>
+      </view>
     </view>
 
     <!-- 通知 -->
@@ -117,6 +121,7 @@ import { avatarSrc } from '../../utils/request'
 import { getUser } from '../../utils/storage'
 import { MESSAGE_TYPE_FN } from '../../constants'
 import { updateMessageBadge } from '../../utils/badge'
+import { startRealtime, subscribeRealtimeEvent, subscribeRealtimeStatus, unsubscribeRealtime, getRealtimeStatus, RealtimeEvent } from '../../utils/realtime'
 
 export default {
   data() {
@@ -139,7 +144,14 @@ export default {
       detailContent: '',
       role: 0,
       timer: 0,
-      polling: false
+      polling: false,
+      visible: false,
+      rtStatus: '',
+      rtConnected: false,
+      eventSubId: 0,
+      statusSubId: 0,
+      reloadTimer: 0,
+      reloadPending: false
     }
   },
   computed: {
@@ -152,20 +164,43 @@ export default {
     },
     canJumpOrder(): boolean {
       return this.detailOrderNo != '' && (this.role == 1 || this.role == 2)
+    },
+    rtHint(): string {
+      if (this.rtStatus == 'connected') return '实时通知已连接'
+      if (this.rtStatus == 'connecting') return '实时通知连接中…'
+      if (this.rtStatus == 'reconnecting') return '实时连接已断开，自动重试中（当前使用轮询）'
+      if (this.rtStatus == 'disconnected') return '实时通知未连接，使用轮询'
+      return ''
     }
   },
   onShow() {
+    this.visible = true
     const u = getUser()
     const r = u == null ? null : u['role']
     this.role = r == null ? 0 : (r as number)
+    this.rtStatus = getRealtimeStatus()
+    this.rtConnected = this.rtStatus == 'connected'
+    this.eventSubId = subscribeRealtimeEvent((ev: RealtimeEvent) => {
+      this.onRealtimeEvent(ev)
+    })
+    this.statusSubId = subscribeRealtimeStatus((st: string) => {
+      this.onRealtimeStatus(st)
+    })
+    startRealtime()
     this.loadAll()
     this.startTimer()
   },
   onHide() {
+    this.visible = false
     this.stopTimer()
+    this.clearReloadTimer()
+    this.unsubscribeRealtimeSubs()
   },
   onUnload() {
+    this.visible = false
     this.stopTimer()
+    this.clearReloadTimer()
+    this.unsubscribeRealtimeSubs()
   },
   methods: {
     avatarUrl(path: string): string {
@@ -179,15 +214,75 @@ export default {
     noop() {},
     startTimer() {
       this.stopTimer()
+      if (!this.visible) return
+      // 实时已连接时降为 60 秒安全补偿；断线/重连期间恢复 5 秒轮询
+      const interval = this.rtConnected ? 60000 : 5000
       this.timer = setInterval(() => {
+        if (!this.visible) return
         this.loadAll()
-      }, 5000)
+      }, interval)
     },
     stopTimer() {
       if (this.timer != 0) {
         clearInterval(this.timer)
         this.timer = 0
       }
+    },
+    unsubscribeRealtimeSubs() {
+      if (this.eventSubId > 0) {
+        unsubscribeRealtime(this.eventSubId)
+        this.eventSubId = 0
+      }
+      if (this.statusSubId > 0) {
+        unsubscribeRealtime(this.statusSubId)
+        this.statusSubId = 0
+      }
+    },
+    onRealtimeEvent(ev: RealtimeEvent) {
+      if (!this.visible) return
+      if (ev.type == 'message' || ev.type == 'announcement') {
+        this.reloadSoon()
+      } else if (ev.type == 'conversation' && ev.action == 'recall') {
+        this.reloadSoon()
+      }
+    },
+    onRealtimeStatus(st: string) {
+      const wasConnected = this.rtConnected
+      const nowConnected = st == 'connected'
+      const prevStatus = this.rtStatus
+      this.rtStatus = st
+      this.rtConnected = nowConnected
+      if (wasConnected != nowConnected) {
+        this.startTimer()
+      }
+      if (nowConnected && !wasConnected && (prevStatus == 'reconnecting' || prevStatus == 'disconnected')) {
+        // 重连成功：补拉一次，避免断线期间漏掉事件
+        this.requestReload()
+      }
+    },
+    reloadSoon() {
+      if (this.reloadTimer != 0) {
+        clearTimeout(this.reloadTimer)
+        this.reloadTimer = 0
+      }
+      this.reloadTimer = setTimeout(() => {
+        this.reloadTimer = 0
+        this.requestReload()
+      }, 200)
+    },
+    clearReloadTimer() {
+      if (this.reloadTimer != 0) {
+        clearTimeout(this.reloadTimer)
+        this.reloadTimer = 0
+      }
+    },
+    requestReload() {
+      if (!this.visible) return
+      if (this.polling) {
+        this.reloadPending = true
+        return
+      }
+      this.loadAll()
     },
     switchTab(t: string) {
       this.tab = t
@@ -268,6 +363,12 @@ export default {
         uni.showToast({ title: msg, icon: 'none', duration: 4000 })
       } finally {
         this.polling = false
+        if (this.reloadPending) {
+          this.reloadPending = false
+          if (this.visible) {
+            this.loadAll()
+          }
+        }
       }
     },
     loadMoreNotices() {
@@ -419,6 +520,31 @@ export default {
 .tab-text-on {
   color: #4f6ef7;
   font-weight: 600;
+}
+.rt-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12rpx;
+  padding-top: 10rpx;
+  border-top: 1px solid #f3f4f6;
+}
+.rt-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 6rpx;
+  margin-right: 8rpx;
+}
+.rt-dot-on {
+  background: #22c55e;
+}
+.rt-dot-off {
+  background: #f59e0b;
+}
+.rt-text {
+  font-size: 22rpx;
+  color: #909399;
 }
 .tab-badge {
   background: #f56c6c;

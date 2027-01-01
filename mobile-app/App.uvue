@@ -1,6 +1,7 @@
 <script>
 import { login } from './api/auth'
 import { setToken, setUser, getToken } from './utils/storage'
+import { startRealtime } from './utils/realtime'
 
 export default {
   onLaunch() {
@@ -12,9 +13,12 @@ export default {
         setToken(res['token'] as string)
         setUser(res)
         console.log('自动登录成功')
+        startRealtime()
       }).catch((e) => {
         console.log('自动登录失败：请检查 utils/request.uts 里的 BASE_URL 是否为本机当前 IP')
       })
+    } else {
+      startRealtime()
     }
   }
 }

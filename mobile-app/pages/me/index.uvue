@@ -99,6 +99,7 @@ import { getAdminContact } from '../../api/auth'
 import { avatarSrc } from '../../utils/request'
 import { ROLE_LABELS_FN } from '../../constants'
 import { updateMessageBadge } from '../../utils/badge'
+import { stopRealtime } from '../../utils/realtime'
 
 export default {
   data() {
@@ -295,6 +296,7 @@ export default {
       uni.navigateTo({ url: '/pages/student/complaint' })
     },
     logout() {
+      stopRealtime()
       clearToken()
       uni.reLaunch({ url: '/pages/auth/login' })
     }

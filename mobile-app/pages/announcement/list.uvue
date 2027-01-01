@@ -21,19 +21,60 @@
 <script lang="uts">
 import { pageAnnouncements } from '../../api/waitlist'
 import { updateMessageBadge } from '../../utils/badge'
+import { startRealtime, subscribeRealtimeEvent, unsubscribeRealtime, RealtimeEvent } from '../../utils/realtime'
 
 export default {
   data() {
     return {
       list: [] as UTSJSONObject[],
-      loading: false
+      loading: false,
+      visible: false,
+      eventSubId: 0,
+      reloadTimer: 0
     }
   },
   onShow() {
+    this.visible = true
+    this.eventSubId = subscribeRealtimeEvent((ev: RealtimeEvent) => {
+      this.onRealtimeEvent(ev)
+    })
+    startRealtime()
     this.load()
     updateMessageBadge()
   },
+  onHide() {
+    this.visible = false
+    this.clearReloadTimer()
+    this.unsubscribeRealtimeSub()
+  },
+  onUnload() {
+    this.visible = false
+    this.clearReloadTimer()
+    this.unsubscribeRealtimeSub()
+  },
   methods: {
+    unsubscribeRealtimeSub() {
+      if (this.eventSubId > 0) {
+        unsubscribeRealtime(this.eventSubId)
+        this.eventSubId = 0
+      }
+    },
+    clearReloadTimer() {
+      if (this.reloadTimer != 0) {
+        clearTimeout(this.reloadTimer)
+        this.reloadTimer = 0
+      }
+    },
+    onRealtimeEvent(ev: RealtimeEvent) {
+      if (!this.visible || ev.type != 'announcement') return
+      this.clearReloadTimer()
+      this.reloadTimer = setTimeout(() => {
+        this.reloadTimer = 0
+        if (this.visible) {
+          this.load()
+        }
+      }, 200)
+    },
     isUnread(a: UTSJSONObject): boolean {
       const r = a['isRead']
       return r == null || !(r as boolean)

@@ -1,0 +1,447 @@
+import { getRealtimeTicket } from '../api/realtime'
+import { ApiError, getBaseUrl } from './request'
+import { getToken } from './storage'
+import { updateMessageBadge } from './badge'
+
+/**
+ * 小程序端实时消息客户端（模块级单例，uni.connectSocket + SocketTask，不新增任何依赖）。
+ *
+ * 职责：
+ * - 登录后取一次性票据并连接由 getBaseUrl() 派生的 /ws/realtime；每次重连都重新取票（票据一次性）
+ * - 以服务端 ready 作为连接成功标志；每 25 秒发 {"type":"ping"}，75 秒无 pong 视为半开连接主动断开重连
+ * - 断线退避重连（1s→2s→4s…最大 30s，带抖动）；票据 401/403 或 close code 4001 停止重试回退轮询
+ * - 事件与连接状态可订阅/注销；事件到达后全局去抖刷新 TabBar 消息角标
+ * - 只使用票据 query 鉴权，JWT 不进入 URL 或日志
+ */
+
+const STATUS_IDLE = 'idle'
+const STATUS_CONNECTING = 'connecting'
+const STATUS_CONNECTED = 'connected'
+const STATUS_RECONNECTING = 'reconnecting'
+const STATUS_DISCONNECTED = 'disconnected'
+
+const HEARTBEAT_INTERVAL_MS = 25000
+const HEARTBEAT_TIMEOUT_MS = 75000
+const CONNECT_TIMEOUT_MS = 10000
+const RECONNECT_BASE_MS = 1000
+const RECONNECT_MAX_MS = 30000
+const BADGE_DEBOUNCE_MS = 300
+
+/** 实时事件（轻量提示，不含消息正文）：字段逐项兼容解析 */
+export class RealtimeEvent {
+  type: string = ''
+  category: string = ''
+  action: string = ''
+  fromId: number = 0
+  messageId: number = 0
+  announcementId: number = 0
+  peerId: number = 0
+  occurredAt: string = ''
+
+  constructor() {}
+}
+
+export type RealtimeEventCallback = (event: RealtimeEvent) => void
+export type RealtimeStatusCallback = (status: string) => void
+
+let status: string = STATUS_IDLE
+let running = false
+let attempt = 0
+let seq = 0
+let socket: SocketTask | null = null
+let reconnectTimer = 0
+let heartbeatTimer = 0
+let readyTimer = 0
+let lastPongAt = 0
+let badgeTimer = 0
+let nextListenerId = 1
+let eventIds: number[] = []
+let eventCallbacks: RealtimeEventCallback[] = []
+let statusIds: number[] = []
+let statusCallbacks: RealtimeStatusCallback[] = []
+
+/** 当前连接状态：idle / connecting / connected / reconnecting / disconnected */
+export function getRealtimeStatus(): string {
+  return status
+}
+
+/** 订阅实时事件，返回订阅 id（页面 onShow 订阅、onHide/onUnload 注销） */
+export function subscribeRealtimeEvent(callback: RealtimeEventCallback): number {
+  const id = nextListenerId
+  nextListenerId += 1
+  eventIds.push(id)
+  eventCallbacks.push(callback)
+  return id
+}
+
+/** 订阅连接状态：订阅时立即同步一次当前状态，避免页面晚挂载漏状态 */
+export function subscribeRealtimeStatus(callback: RealtimeStatusCallback): number {
+  const id = nextListenerId
+  nextListenerId += 1
+  statusIds.push(id)
+  statusCallbacks.push(callback)
+  try {
+    callback(status)
+  } catch (e) {}
+  return id
+}
+
+/** 注销订阅（事件/状态共用 id） */
+export function unsubscribeRealtime(id: number): void {
+  if (id <= 0) return
+  const nextEventIds: number[] = []
+  const nextEventCallbacks: RealtimeEventCallback[] = []
+  for (let i = 0; i < eventIds.length; i++) {
+    if (eventIds[i] != id) {
+      nextEventIds.push(eventIds[i])
+      nextEventCallbacks.push(eventCallbacks[i])
+    }
+  }
+  eventIds = nextEventIds
+  eventCallbacks = nextEventCallbacks
+  const nextStatusIds: number[] = []
+  const nextStatusCallbacks: RealtimeStatusCallback[] = []
+  for (let i = 0; i < statusIds.length; i++) {
+    if (statusIds[i] != id) {
+      nextStatusIds.push(statusIds[i])
+      nextStatusCallbacks.push(statusCallbacks[i])
+    }
+  }
+  statusIds = nextStatusIds
+  statusCallbacks = nextStatusCallbacks
+}
+
+/** 登录后启动（幂等，重复调用不会重复建连；未登录/无 token 安全 no-op） */
+export function startRealtime(): void {
+  if (getToken() == '') return
+  if (running) return
+  running = true
+  attempt = 0
+  setStatus(STATUS_CONNECTING)
+  connect()
+}
+
+/** 退出登录 / 清 token 时调用：关闭连接并清理全部定时器，不再重连 */
+export function stopRealtime(): void {
+  running = false
+  seq += 1
+  attempt = 0
+  lastPongAt = 0
+  clearReconnectTimer()
+  stopHeartbeat()
+  clearReadyTimer()
+  clearBadgeTimer()
+  closeSocket()
+  setStatus(STATUS_IDLE)
+}
+
+function connect(): void {
+  if (!running) return
+  clearReconnectTimer()
+  stopHeartbeat()
+  clearReadyTimer()
+  closeSocket()
+  seq += 1
+  const mySeq = seq
+  if (getToken() == '') {
+    running = false
+    setStatus(STATUS_DISCONNECTED)
+    return
+  }
+  getRealtimeTicket().then((res) => {
+    if (!running || mySeq != seq) return
+    const tv = res['ticket']
+    const ticket = tv == null ? '' : ('' + tv)
+    if (ticket == '') {
+      scheduleReconnect()
+      return
+    }
+    openSocket(ticket, mySeq)
+  }).catch((e: any) => {
+    if (!running || mySeq != seq) return
+    // 登录失效/账号禁用：停止重试回退轮询，由既有 HTTP 鉴权流程处理
+    if (e != null && e instanceof ApiError) {
+      const ae = e as ApiError
+      if (ae.code == 401 || ae.code == 403) {
+        running = false
+        setStatus(STATUS_DISCONNECTED)
+        return
+      }
+    }
+    scheduleReconnect()
+  })
+}
+
+function openSocket(ticket: string, mySeq: number): void {
+  let task: SocketTask | null = null
+  try {
+    // 必须传 complete 回调：mp-weixin 下 uni.connectSocket 不传回调会被 promisify 成 Promise，
+    // 拿不到原生 SocketTask（onOpen/onMessage 等）；传回调后返回 SocketTask
+    task = uni.connectSocket({
+      url: buildRealtimeUrl(ticket),
+      complete: (res) => {}
+    })
+  } catch (e) {
+    scheduleReconnect()
+    return
+  }
+  if (task == null) {
+    scheduleReconnect()
+    return
+  }
+  const current = task
+  socket = current
+  lastPongAt = Date.now()
+  clearReadyTimer()
+  readyTimer = setTimeout(() => {
+    readyTimer = 0
+    if (socket == current && status != STATUS_CONNECTED) {
+      // 握手/ready 超时：主动断开进入退避重连，避免停在假连接
+      dropAndReconnect(current)
+    }
+  }, CONNECT_TIMEOUT_MS)
+
+  current.onOpen((res) => {
+    // 连接打开后仍需等待服务端 ready 才视为实时可用
+  })
+  current.onMessage((res) => {
+    if (mySeq != seq || socket != current) return
+    handleMessage(res.data)
+  })
+  current.onClose((res) => {
+    if (mySeq != seq || socket != current) return
+    socket = null
+    clearReadyTimer()
+    stopHeartbeat()
+    if (!running) return
+    let code = 0
+    const raw: any = res
+    if (raw != null) {
+      const c: any = raw['code']
+      if (c != null) code = parseInt('' + c)
+    }
+    if (code == 4001) {
+      // 服务端判定账号状态/tokenVersion 失效：停止重连，由既有鉴权流程处理
+      running = false
+      setStatus(STATUS_DISCONNECTED)
+      return
+    }
+    scheduleReconnect()
+  })
+  current.onError((err) => {
+    if (mySeq != seq || socket != current) return
+    // 连接错误：统一走退避重连（onClose 若随后触发会因 socket 已变更被忽略）
+    dropAndReconnect(current)
+  })
+}
+
+function handleMessage(rawData: any): void {
+  if (typeof rawData != 'string') return
+  const text = rawData as string
+  if (text == '' || text.length > 4096) return
+  let obj: UTSJSONObject | null = null
+  try {
+    obj = JSON.parse(text) as UTSJSONObject | null
+  } catch (e) {
+    return
+  }
+  if (obj == null) return
+  const tv = obj['type']
+  if (tv == null || typeof tv != 'string') return
+  const type = tv as string
+  if (type == 'pong') {
+    lastPongAt = Date.now()
+    return
+  }
+  if (type == 'ready') {
+    clearReadyTimer()
+    attempt = 0
+    lastPongAt = Date.now()
+    setStatus(STATUS_CONNECTED)
+    startHeartbeat()
+    emitEvent(parseEvent(obj))
+    return
+  }
+  emitEvent(parseEvent(obj))
+}
+
+function parseEvent(obj: UTSJSONObject): RealtimeEvent {
+  const ev = new RealtimeEvent()
+  ev.type = strOf(obj['type'])
+  ev.category = strOf(obj['category'])
+  ev.action = strOf(obj['action'])
+  ev.fromId = numOf(obj['fromId'])
+  ev.messageId = numOf(obj['messageId'])
+  ev.announcementId = numOf(obj['announcementId'])
+  ev.peerId = numOf(obj['peerId'])
+  ev.occurredAt = strOf(obj['occurredAt'])
+  return ev
+}
+
+function strOf(v: any | null): string {
+  if (v == null) return ''
+  return '' + v
+}
+
+function numOf(v: any | null): number {
+  if (v == null) return 0
+  if (typeof v == 'number') return v as number
+  if (typeof v == 'string') {
+    const n = parseInt(v as string)
+    if (n != n) return 0
+    return n
+  }
+  return 0
+}
+
+function buildRealtimeUrl(ticket: string): string {
+  let base = getBaseUrl().trim()
+  while (base.length > 0 && base.substring(base.length - 1) == '/') {
+    base = base.substring(0, base.length - 1)
+  }
+  let wsBase = ''
+  const lower = base.toLowerCase()
+  if (lower.length >= 7 && lower.substring(0, 7) == 'http://') {
+    wsBase = 'ws://' + base.substring(7)
+  } else if (lower.length >= 8 && lower.substring(0, 8) == 'https://') {
+    wsBase = 'wss://' + base.substring(8)
+  } else if (lower.length >= 5 && lower.substring(0, 5) == 'ws://') {
+    wsBase = base
+  } else if (lower.length >= 6 && lower.substring(0, 6) == 'wss://') {
+    wsBase = base
+  } else {
+    wsBase = 'ws://' + base
+  }
+  if (wsBase.length >= 4 && wsBase.substring(wsBase.length - 4).toLowerCase() == '/api') {
+    wsBase = wsBase.substring(0, wsBase.length - 4)
+  }
+  while (wsBase.length > 0 && wsBase.substring(wsBase.length - 1) == '/') {
+    wsBase = wsBase.substring(0, wsBase.length - 1)
+  }
+  return wsBase + '/ws/realtime?ticket=' + encodeURIComponent(ticket)
+}
+
+function scheduleReconnect(): void {
+  if (!running) return
+  if (getToken() == '') {
+    running = false
+    setStatus(STATUS_DISCONNECTED)
+    return
+  }
+  closeSocket()
+  stopHeartbeat()
+  clearReadyTimer()
+  setStatus(STATUS_RECONNECTING)
+  const base = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * Math.pow(2, attempt))
+  attempt += 1
+  const jittered = Math.round(base * (0.8 + Math.random() * 0.4))
+  const delay = Math.min(RECONNECT_MAX_MS, Math.max(RECONNECT_BASE_MS, jittered))
+  clearReconnectTimer()
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = 0
+    connect()
+  }, delay)
+}
+
+function startHeartbeat(): void {
+  stopHeartbeat()
+  heartbeatTimer = setInterval(() => {
+    const task = socket
+    if (task == null || status != STATUS_CONNECTED) return
+    if (Date.now() - lastPongAt > HEARTBEAT_TIMEOUT_MS) {
+      // 长时间未收到 pong：视为半开连接，主动断开触发退避重连
+      dropAndReconnect(task)
+      return
+    }
+    try {
+      task.send({ data: '{"type":"ping"}' })
+    } catch (e) {}
+  }, HEARTBEAT_INTERVAL_MS)
+}
+
+function dropAndReconnect(task: SocketTask): void {
+  if (socket == task) {
+    socket = null
+  }
+  clearReadyTimer()
+  stopHeartbeat()
+  closeTask(task)
+  if (running) {
+    scheduleReconnect()
+  }
+}
+
+function emitEvent(ev: RealtimeEvent): void {
+  if (ev.type != 'ready' && ev.type != 'pong') {
+    scheduleBadgeRefresh()
+  }
+  const callbacks = eventCallbacks.slice()
+  for (let i = 0; i < callbacks.length; i++) {
+    try {
+      callbacks[i](ev)
+    } catch (e) {}
+  }
+}
+
+function setStatus(next: string): void {
+  if (status == next) return
+  status = next
+  const callbacks = statusCallbacks.slice()
+  for (let i = 0; i < callbacks.length; i++) {
+    try {
+      callbacks[i](next)
+    } catch (e) {}
+  }
+}
+
+function scheduleBadgeRefresh(): void {
+  clearBadgeTimer()
+  badgeTimer = setTimeout(() => {
+    badgeTimer = 0
+    if (getToken() == '') return
+    updateMessageBadge()
+  }, BADGE_DEBOUNCE_MS)
+}
+
+function clearBadgeTimer(): void {
+  if (badgeTimer != 0) {
+    clearTimeout(badgeTimer)
+    badgeTimer = 0
+  }
+}
+
+function clearReconnectTimer(): void {
+  if (reconnectTimer != 0) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = 0
+  }
+}
+
+function clearReadyTimer(): void {
+  if (readyTimer != 0) {
+    clearTimeout(readyTimer)
+    readyTimer = 0
+  }
+}
+
+function stopHeartbeat(): void {
+  if (heartbeatTimer != 0) {
+    clearInterval(heartbeatTimer)
+    heartbeatTimer = 0
+  }
+}
+
+function closeSocket(): void {
+  const task = socket
+  socket = null
+  clearReadyTimer()
+  if (task != null) {
+    closeTask(task)
+  }
+}
+
+function closeTask(task: SocketTask): void {
+  try {
+    task.close({ code: 1000, reason: 'client close' })
+  } catch (e) {}
+}

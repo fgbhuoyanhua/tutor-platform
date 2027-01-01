@@ -41,6 +41,7 @@
 <script lang="uts">
 import { login } from '../../api/auth'
 import { setToken, setUser } from '../../utils/storage'
+import { startRealtime } from '../../utils/realtime'
 
 export default {
   data() {
@@ -62,6 +63,7 @@ export default {
         const token = res['token'] as string
         setToken(token)
         setUser(res)
+        startRealtime()
         uni.showToast({ title: '登录成功', icon: 'success' })
         setTimeout(() => {
           uni.switchTab({ url: '/pages/home/index' })
