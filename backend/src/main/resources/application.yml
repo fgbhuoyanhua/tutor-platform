@@ -89,12 +89,13 @@ app:
       ip-limit: 20
       username-limit: 20
       window: 60
-  # 实时消息与通知（WebSocket 一期）：票据 TTL 60 秒，仅原生 WebSocket；可整体关闭
+  # 实时消息与通知：票据 TTL 60 秒，仅原生 WebSocket；可整体关闭
+  # 开发默认放行 Vite 5173 与微信开发者工具实测来源 http://127.0.0.1:8080；
   # 生产环境需通过 REALTIME_ALLOWED_ORIGINS 配置实际 Web 来源，并确保反向代理支持 WebSocket Upgrade
   realtime:
     enabled: ${REALTIME_ENABLED:true}
     ticket-ttl-seconds: 60
-    allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:8080}
   # 时段候补队列：被通知后 expire-minutes 分钟内未下单则过期并顺延下一位
   waitlist:
     enabled: true

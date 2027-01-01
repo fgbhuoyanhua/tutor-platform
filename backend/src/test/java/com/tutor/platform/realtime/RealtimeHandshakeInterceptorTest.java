@@ -251,4 +251,51 @@ class RealtimeHandshakeInterceptorTest {
         assertFalse(interceptor.beforeHandshake(request, response, wsHandler, new HashMap<>()));
         verifyNoInteractions(ticketService);
     }
+
+    @Test
+    @DisplayName("微信开发者工具实测来源 http://127.0.0.1:8080 在白名单内：通过")
+    void wechatDevToolsOriginAllowed() {
+        properties.setAllowedOrigins(List.of("http://localhost:5173", "http://127.0.0.1:5173", "http://127.0.0.1:8080"));
+        stubValidTicket("t1", 4L, 0);
+        Result r = handshake("ticket=t1", "http://127.0.0.1:8080");
+        assertTrue(r.passed());
+        assertEquals(200, r.status());
+        assertEquals(4L, r.attributes().get(RealtimeHandshakeInterceptor.ATTR_UID));
+    }
+
+    @Test
+    @DisplayName("逗号拼接 Origin（含 undefined/null/空段/空白）：存在允许来源即通过")
+    void commaJoinedOriginWithAllowedSegmentPasses() {
+        properties.setAllowedOrigins(List.of("http://localhost:5173", "http://127.0.0.1:8080"));
+        stubValidTicket("t1", 4L, 1);
+        Result r1 = handshake("ticket=t1", "http://127.0.0.1:8080,undefined");
+        assertTrue(r1.passed());
+        Result r2 = handshake("ticket=t1", "undefined, http://localhost:5173 ");
+        assertTrue(r2.passed());
+        Result r3 = handshake("ticket=t1", "null,, http://127.0.0.1:8080 ,");
+        assertTrue(r3.passed());
+    }
+
+    @Test
+    @DisplayName("逗号拼接但无允许来源（仅 undefined/null/空段或非白名单）：403 拒绝且不消费票据")
+    void commaJoinedOriginWithoutAllowedSegmentRejected() {
+        properties.setAllowedOrigins(List.of("http://localhost:5173", "http://127.0.0.1:8080"));
+        assertEquals(403, handshake("ticket=t1", "undefined").status());
+        assertEquals(403, handshake("ticket=t1", "null").status());
+        assertEquals(403, handshake("ticket=t1", " , undefined , null ").status());
+        assertEquals(403, handshake("ticket=t1", "http://evil.example,undefined").status());
+        assertEquals(403, handshake("ticket=t1", "http://127.0.0.1:8080.evil.example,http://localhost:5173.evil").status());
+        verifyNoInteractions(ticketService, userStatusCache);
+    }
+
+    @Test
+    @DisplayName("超长含换行 Origin 仍 403 拒绝（日志安全截断）")
+    void longOriginRejectedSafely() {
+        properties.setAllowedOrigins(List.of("http://localhost:5173"));
+        String longOrigin = "http://evil.example/" + "a".repeat(250) + "\r\nX-Injected: 1";
+        Result r = handshake("ticket=t1", longOrigin);
+        assertFalse(r.passed());
+        assertEquals(403, r.status());
+        verifyNoInteractions(ticketService, userStatusCache);
+    }
 }

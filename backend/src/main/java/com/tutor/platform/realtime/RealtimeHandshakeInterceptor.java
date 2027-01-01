@@ -93,7 +93,31 @@ public class RealtimeHandshakeInterceptor implements HandshakeInterceptor {
             return true;
         }
         List<String> allowed = properties.getAllowedOrigins();
-        return allowed != null && allowed.contains(origin);
+        if (allowed == null || allowed.isEmpty()) {
+            return false;
+        }
+        // 微信小程序/开发者工具可能发送逗号拼接的 Origin（如 "http://host:port,undefined"）：
+        // 拆分去空白、忽略空段与字面量 undefined/null，只要存在匹配的允许来源即放行
+        String[] parts = origin.split(",");
+        for (String part : parts) {
+            String candidate = part.trim();
+            if (candidate.isEmpty() || "undefined".equalsIgnoreCase(candidate)
+                    || "null".equalsIgnoreCase(candidate)) {
+                continue;
+            }
+            if (allowed.contains(candidate)) {
+                return true;
+            }
+        }
+        log.warn("实时握手 Origin 不在白名单，已拒绝: origin={}, hasComma={}",
+                safeOrigin(origin), origin.indexOf(',') >= 0);
+        return false;
+    }
+
+    /** 仅用于安全日志：去掉换行并限制长度，不打印票据/JWT */
+    private String safeOrigin(String origin) {
+        String cleaned = origin.replaceAll("[\\r\\n]", " ");
+        return cleaned.length() > 200 ? cleaned.substring(0, 200) : cleaned;
     }
 
     private String extractTicket(ServerHttpRequest request) {
