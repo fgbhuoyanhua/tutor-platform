@@ -27,6 +27,85 @@
       <text class="last-line">最近上课日期：{{ statLastDate == '' ? '—' : statLastDate }}</text>
     </view>
 
+    <!-- 学习档案 / 成长汇总 -->
+    <view class="card">
+      <view class="arch-head">
+        <text class="arch-title">学习档案 / 成长汇总</text>
+        <text v-if="archiveLoading" class="arch-loading">加载中...</text>
+      </view>
+      <view v-if="archiveError != ''" class="arch-error">
+        <text class="arch-error-text">{{ archiveError }}</text>
+        <button class="btn-sm btn-primary" @click="loadArchive">重试</button>
+      </view>
+      <view v-else-if="archive != null">
+        <view class="stats arch-stats">
+          <view class="stat">
+            <text class="num">{{ archiveHours() }}</text>
+            <text class="label">完成课时(小时)</text>
+          </view>
+          <view class="stat">
+            <text class="num num-small">{{ archiveAmount() }}</text>
+            <text class="label">累计完成金额</text>
+          </view>
+          <view class="stat">
+            <text class="num num-small">{{ archiveAvg() }}</text>
+            <text class="label">评价均分({{ archiveEvalCount() }}条)</text>
+          </view>
+        </view>
+
+        <text class="arch-sub">学科学时（仅已完成订单）</text>
+        <text v-if="subjectHours().length == 0" class="arch-empty">暂无已完成课程</text>
+        <view v-for="(s: UTSJSONObject, si: number) in subjectHours()" :key="si" class="subj-row">
+          <view class="subj-head">
+            <text class="subj-name">{{ s['subjectName'] }}</text>
+            <text class="subj-meta">{{ s['finishedCount'] }} 次 · {{ s['hours'] }} 课时 · ¥{{ amountText(s['amount']) }}</text>
+          </view>
+          <view class="subj-track">
+            <view class="subj-fill" :style="{ width: subjectWidth(s['hours']) }"></view>
+          </view>
+        </view>
+
+        <text class="arch-sub">近 6 个月学习趋势</text>
+        <view class="trend-row">
+          <view v-for="(m: UTSJSONObject, mi: number) in monthlyTrend()" :key="mi" class="trend-col">
+            <text class="trend-num">{{ m['finishedCount'] }} 次</text>
+            <view class="trend-bar-wrap">
+              <view class="trend-bar" :class="trendZeroClass(m['finishedCount'])" :style="{ height: trendHeight(m['finishedCount']) }"></view>
+            </view>
+            <text class="trend-month">{{ monthLabel(m['month']) }}</text>
+            <text class="trend-hours">{{ m['hours'] }} 课时</text>
+          </view>
+        </view>
+
+        <text class="arch-sub">学习报告（{{ archiveReportCount() }} 份）</text>
+        <text v-if="archiveReports().length == 0" class="arch-empty">暂无学习报告</text>
+        <view v-for="(r: UTSJSONObject, ri: number) in archiveReports()" :key="ri" class="arch-report">
+          <view class="arch-report-main">
+            <text class="arch-report-title">{{ r['subjectName'] }} · {{ r['appointDate'] }} {{ r['timeSlot'] }}</text>
+            <text class="arch-report-sub">订单号：{{ orderNoText(r['orderNo']) }}</text>
+          </view>
+          <button class="btn-sm btn-primary" @click="toggleArchiveReport(r)">{{ isReportOpen(r) ? '收起' : '查看' }}</button>
+          <view v-if="isReportOpen(r)" class="report-panel arch-report-panel">
+            <text v-for="(line: string, li: number) in archiveReportLines" :key="li" class="report-line">{{ line }}</text>
+          </view>
+        </view>
+
+        <text class="arch-sub">评价记录（{{ archiveEvalCount() }} 条）</text>
+        <text v-if="archiveEvaluations().length == 0" class="arch-empty">暂无评价</text>
+        <view v-for="(e: UTSJSONObject, ei: number) in archiveEvaluations()" :key="ei" class="arch-eval">
+          <view class="arch-eval-head">
+            <text class="arch-stars">{{ starText(e['score']) }}</text>
+            <text class="arch-eval-score">{{ e['score'] }} 分</text>
+            <text class="arch-eval-time">{{ dateTimeText(e['createTime']) }}</text>
+          </view>
+          <text class="arch-eval-sub">{{ e['subjectName'] }} · 订单号：{{ orderNoText(e['orderNo']) }}</text>
+          <text class="arch-eval-content">{{ evalContent(e['content']) }}</text>
+          <text v-if="evalReply(e['reply']) != ''" class="arch-eval-reply">老师回复：{{ evalReply(e['reply']) }}</text>
+        </view>
+      </view>
+      <text v-else-if="!archiveLoading" class="arch-empty">暂无学习档案</text>
+    </view>
+
     <text class="section-title">与该学生的全部订单记录（{{ totalCount }}）</text>
     <text v-if="!loading && list.length == 0" class="empty">暂无订单记录</text>
 
@@ -80,7 +159,7 @@
 </template>
 
 <script lang="uts">
-import { getStudentOrders, getReport, getMyStudentSummary } from '../../api/tutor'
+import { getStudentOrders, getReport, getMyStudentSummary, getStudentArchive } from '../../api/tutor'
 import { orderStatusLabel } from '../../constants'
 
 export default {
@@ -102,13 +181,22 @@ export default {
       reportTargetId: -1,
       reportContent: '',
       reportLoading: false,
-      reportMissing: false
+      reportMissing: false,
+      archive: null as UTSJSONObject | null,
+      archiveLoading: false,
+      archiveError: '',
+      archiveReportTargetId: -1,
+      archiveReportContent: ''
     }
   },
   computed: {
     reportLines(): string[] {
       if (this.reportContent == '') return [] as string[]
       return this.reportContent.split('\n')
+    },
+    archiveReportLines(): string[] {
+      if (this.archiveReportContent == '') return [] as string[]
+      return this.archiveReportContent.split('\n')
     }
   },
   onLoad(query: OnLoadOptions) {
@@ -188,8 +276,181 @@ export default {
       this.list = [] as UTSJSONObject[]
       this.totalCount = 0
       this.hasMore = true
+      this.archiveReportTargetId = -1
+      this.archiveReportContent = ''
       this.loadSummary()
+      this.loadArchive()
       this.load(false)
+    },
+    async loadArchive() {
+      if (this.studentId <= 0) return
+      this.archiveLoading = true
+      this.archiveError = ''
+      try {
+        const res = await getStudentArchive(this.studentId)
+        this.archive = res
+      } catch (e: any) {
+        const msg = (e != null && e.message != null) ? (e.message as string) : '学习档案加载失败'
+        this.archive = null
+        this.archiveError = msg
+        uni.showToast({ title: msg, icon: 'none', duration: 4000 })
+      } finally {
+        this.archiveLoading = false
+      }
+    },
+    archiveHours(): number {
+      if (this.archive == null) return 0
+      const v = this.archive!['finishedHours']
+      return v == null ? 0 : (v as number)
+    },
+    archiveAmount(): string {
+      if (this.archive == null) return '¥0.00'
+      const v = this.archive!['totalAmount']
+      if (v == null) return '¥0.00'
+      const n = v as number
+      if (isNaN(n)) return '¥0.00'
+      return '¥' + n.toFixed(2)
+    },
+    archiveEvalCount(): number {
+      if (this.archive == null) return 0
+      const v = this.archive!['evaluationCount']
+      return v == null ? 0 : (v as number)
+    },
+    archiveAvg(): string {
+      if (this.archive == null) return '暂无评价'
+      if (this.archiveEvalCount() <= 0) return '暂无评价'
+      const v = this.archive!['averageScore']
+      if (v == null) return '暂无评价'
+      const n = v as number
+      if (isNaN(n)) return '暂无评价'
+      return n.toFixed(2) + ' 分'
+    },
+    archiveReportCount(): number {
+      if (this.archive == null) return 0
+      const v = this.archive!['reportCount']
+      return v == null ? 0 : (v as number)
+    },
+    subjectHours(): UTSJSONObject[] {
+      if (this.archive == null) return [] as UTSJSONObject[]
+      const arr = this.archive!['subjectHours']
+      return arr == null ? [] as UTSJSONObject[] : (arr as UTSJSONObject[])
+    },
+    monthlyTrend(): UTSJSONObject[] {
+      if (this.archive == null) return [] as UTSJSONObject[]
+      const arr = this.archive!['monthlyTrend']
+      return arr == null ? [] as UTSJSONObject[] : (arr as UTSJSONObject[])
+    },
+    archiveReports(): UTSJSONObject[] {
+      if (this.archive == null) return [] as UTSJSONObject[]
+      const arr = this.archive!['reports']
+      return arr == null ? [] as UTSJSONObject[] : (arr as UTSJSONObject[])
+    },
+    archiveEvaluations(): UTSJSONObject[] {
+      if (this.archive == null) return [] as UTSJSONObject[]
+      const arr = this.archive!['evaluations']
+      return arr == null ? [] as UTSJSONObject[] : (arr as UTSJSONObject[])
+    },
+    maxSubjectHours(): number {
+      const arr = this.subjectHours()
+      let mx = 1
+      for (let i = 0; i < arr.length; i++) {
+        const h = arr[i]['hours']
+        if (h != null && (h as number) > mx) mx = h as number
+      }
+      return mx
+    },
+    subjectWidth(h: any | null): string {
+      let val = 0
+      if (h != null) {
+        const n = h as number
+        if (!isNaN(n)) val = n
+      }
+      const pct = Math.round((val / this.maxSubjectHours()) * 100)
+      return '' + Math.max(4, Math.min(100, pct)) + '%'
+    },
+    maxMonthlyCount(): number {
+      const arr = this.monthlyTrend()
+      let mx = 1
+      for (let i = 0; i < arr.length; i++) {
+        const c = arr[i]['finishedCount']
+        if (c != null && (c as number) > mx) mx = c as number
+      }
+      return mx
+    },
+    trendHeight(c: any | null): string {
+      let val = 0
+      if (c != null) {
+        const n = c as number
+        if (!isNaN(n)) val = n
+      }
+      const h = Math.round((val / this.maxMonthlyCount()) * 110)
+      return '' + Math.max(4, h) + 'px'
+    },
+    trendZeroClass(c: any | null): string {
+      if (c == null) return 'trend-bar-zero'
+      return (c as number) == 0 ? 'trend-bar-zero' : ''
+    },
+    monthLabel(m: any | null): string {
+      if (m == null) return ''
+      const s = '' + m
+      if (s.length >= 7) return s.substring(5, 7) + '月'
+      return s
+    },
+    amountText(v: any | null): string {
+      if (v == null) return '0.00'
+      const n = v as number
+      if (isNaN(n)) return '0.00'
+      return n.toFixed(2)
+    },
+    dateTimeText(v: any | null): string {
+      if (v == null) return ''
+      const s = '' + v
+      if (s.length >= 19 && s.substring(10, 11) == 'T') {
+        return s.substring(0, 10) + ' ' + s.substring(11, 16)
+      }
+      if (s.length >= 16) return s.substring(0, 16)
+      return s
+    },
+    starText(score: any | null): string {
+      let n = 0
+      if (score != null) n = score as number
+      let s = ''
+      for (let i = 1; i <= 5; i++) {
+        s += i <= n ? '★' : '☆'
+      }
+      return s
+    },
+    orderNoText(v: any | null): string {
+      if (v == null) return '—'
+      const s = '' + v
+      return s == '' ? '—' : s
+    },
+    evalContent(c: any | null): string {
+      if (c == null) return '（无文字评价）'
+      const s = c as string
+      return s == '' ? '（无文字评价）' : s
+    },
+    evalReply(r: any | null): string {
+      if (r == null) return ''
+      return r as string
+    },
+    isReportOpen(r: UTSJSONObject): boolean {
+      const oid = r['orderId']
+      if (oid == null) return false
+      return this.archiveReportTargetId == (oid as number)
+    },
+    toggleArchiveReport(r: UTSJSONObject) {
+      const oid = r['orderId']
+      if (oid == null) return
+      const id = oid as number
+      if (this.archiveReportTargetId == id) {
+        this.archiveReportTargetId = -1
+        this.archiveReportContent = ''
+        return
+      }
+      this.archiveReportTargetId = id
+      const c = r['content']
+      this.archiveReportContent = c == null ? '' : (c as string)
     },
     async loadSummary() {
       try {
@@ -500,5 +761,202 @@ export default {
   color: #c0c4cc;
   font-size: 24rpx;
   padding: 16rpx 0;
+}
+.arch-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.arch-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1a1b1c;
+}
+.arch-loading {
+  font-size: 22rpx;
+  color: #909399;
+}
+.arch-error {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+.arch-error-text {
+  flex: 1;
+  font-size: 24rpx;
+  color: #f56c6c;
+  margin-right: 16rpx;
+}
+.arch-stats {
+  margin-top: 16rpx;
+  border-top-width: 1px;
+  border-top-color: #ebeef5;
+  padding-top: 14rpx;
+}
+.num-small {
+  font-size: 28rpx;
+}
+.arch-sub {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #606266;
+  margin-top: 24rpx;
+  margin-bottom: 12rpx;
+}
+.arch-empty {
+  display: block;
+  font-size: 24rpx;
+  color: #909399;
+  padding: 12rpx 0;
+}
+.subj-row {
+  margin-bottom: 14rpx;
+}
+.subj-head {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+.subj-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #303133;
+}
+.subj-meta {
+  font-size: 22rpx;
+  color: #909399;
+}
+.subj-track {
+  height: 14rpx;
+  background: #f0f2f5;
+  border-radius: 7rpx;
+  overflow: hidden;
+}
+.subj-fill {
+  height: 14rpx;
+  background: #4f6ef7;
+  border-radius: 7rpx;
+}
+.trend-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  padding: 8rpx 0 12rpx;
+  border-bottom-width: 1px;
+  border-bottom-color: #ebeef5;
+}
+.trend-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.trend-num {
+  font-size: 20rpx;
+  color: #606266;
+}
+.trend-bar-wrap {
+  height: 124rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.trend-bar {
+  width: 32rpx;
+  border-radius: 6rpx 6rpx 0 0;
+  background: #4f6ef7;
+}
+.trend-bar-zero {
+  background: #e4e7ed;
+}
+.trend-month {
+  font-size: 20rpx;
+  color: #909399;
+  margin-top: 6rpx;
+}
+.trend-hours {
+  font-size: 20rpx;
+  color: #c0c4cc;
+}
+.arch-report {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 14rpx;
+  background: #f8fafc;
+  border-radius: 10rpx;
+  margin-bottom: 12rpx;
+}
+.arch-report-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.arch-report-title {
+  font-size: 26rpx;
+  color: #303133;
+  font-weight: 600;
+}
+.arch-report-sub {
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 4rpx;
+}
+.arch-report-panel {
+  width: 100%;
+}
+.arch-eval {
+  padding: 14rpx;
+  background: #f8fafc;
+  border-radius: 10rpx;
+  margin-bottom: 12rpx;
+}
+.arch-eval-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.arch-stars {
+  font-size: 24rpx;
+  color: #f59e0b;
+}
+.arch-eval-score {
+  font-size: 24rpx;
+  color: #f59e0b;
+  font-weight: 600;
+  margin-left: 10rpx;
+}
+.arch-eval-time {
+  flex: 1;
+  text-align: right;
+  font-size: 22rpx;
+  color: #909399;
+}
+.arch-eval-sub {
+  display: block;
+  font-size: 22rpx;
+  color: #909399;
+  margin-top: 6rpx;
+}
+.arch-eval-content {
+  display: block;
+  font-size: 25rpx;
+  color: #374151;
+  margin-top: 8rpx;
+  line-height: 38rpx;
+}
+.arch-eval-reply {
+  display: block;
+  font-size: 23rpx;
+  color: #4f6ef7;
+  margin-top: 6rpx;
 }
 </style>

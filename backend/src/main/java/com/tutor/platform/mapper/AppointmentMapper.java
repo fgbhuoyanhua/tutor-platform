@@ -2,6 +2,7 @@ package com.tutor.platform.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.tutor.platform.entity.AppointmentEntity;
+import com.tutor.platform.vo.StudentArchiveVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -232,4 +233,53 @@ public interface AppointmentMapper extends BaseMapper<AppointmentEntity> {
             "WHERE tutor_id = #{tutorId} AND student_id = #{studentId} AND status IN (1,2,3) " +
             "GROUP BY student_id")
     Map<String, Object> myStudentSummary(@Param("tutorId") Long tutorId, @Param("studentId") Long studentId);
+
+    // ==================== 学生学习档案 / 成长汇总（仅老师本人 + 本人学生；完成类仅 status=3） ====================
+
+    /** 学习档案：该老师与该学生已完成订单按科目聚合（完成次数、金额） */
+    @Select("SELECT a.subject_id AS subjectId, s.name AS subjectName, " +
+            "COUNT(*) AS finishedCount, COALESCE(SUM(a.total_price), 0) AS amount " +
+            "FROM appointment a LEFT JOIN subject s ON a.subject_id = s.id " +
+            "WHERE a.tutor_id = #{tutorId} AND a.student_id = #{studentId} AND a.status = 3 " +
+            "GROUP BY a.subject_id, s.name " +
+            "ORDER BY finishedCount DESC, amount DESC, a.subject_id ASC")
+    List<StudentArchiveVO.SubjectHoursVO> studentArchiveSubjectHours(@Param("tutorId") Long tutorId,
+                                                                      @Param("studentId") Long studentId);
+
+    /** 学习档案：该老师与该学生已完成订单在指定日期区间内按自然月聚合完成数 */
+    @Select("SELECT DATE_FORMAT(appoint_date, '%Y-%m') AS month, COUNT(*) AS finishedCount " +
+            "FROM appointment " +
+            "WHERE tutor_id = #{tutorId} AND student_id = #{studentId} AND status = 3 " +
+            "AND appoint_date BETWEEN #{from} AND #{to} " +
+            "GROUP BY DATE_FORMAT(appoint_date, '%Y-%m') " +
+            "ORDER BY month")
+    List<Map<String, Object>> studentArchiveMonthlyCounts(@Param("tutorId") Long tutorId,
+                                                           @Param("studentId") Long studentId,
+                                                           @Param("from") LocalDate from,
+                                                           @Param("to") LocalDate to);
+
+    /** 学习档案：该老师为该学生已完成订单填写的学习报告（不泄露其他老师/学生报告） */
+    @Select("SELECT r.id AS id, r.order_id AS orderId, a.order_no AS orderNo, s.name AS subjectName, " +
+            "a.appoint_date AS appointDate, a.time_slot AS timeSlot, r.content AS content, " +
+            "r.create_time AS createTime, r.update_time AS updateTime " +
+            "FROM study_report r " +
+            "JOIN appointment a ON r.order_id = a.id " +
+            "LEFT JOIN subject s ON a.subject_id = s.id " +
+            "WHERE a.tutor_id = #{tutorId} AND a.student_id = #{studentId} AND a.status = 3 " +
+            "AND r.teacher_id = #{tutorId} AND r.student_id = #{studentId} " +
+            "ORDER BY a.appoint_date DESC, a.time_slot DESC, r.id DESC")
+    List<StudentArchiveVO.ReportItemVO> studentArchiveReports(@Param("tutorId") Long tutorId,
+                                                              @Param("studentId") Long studentId);
+
+    /** 学习档案：该学生对该老师已完成订单提交的评价（不混用老师全站评价） */
+    @Select("SELECT e.id AS id, e.order_id AS orderId, a.order_no AS orderNo, s.name AS subjectName, " +
+            "e.score AS score, e.content AS content, e.reply AS reply, e.create_time AS createTime " +
+            "FROM evaluation e " +
+            "JOIN appointment a ON e.order_id = a.id " +
+            "LEFT JOIN subject s ON a.subject_id = s.id " +
+            "WHERE e.tutor_id = #{tutorId} AND e.student_id = #{studentId} " +
+            "AND a.tutor_id = #{tutorId} AND a.student_id = #{studentId} AND a.status = 3 " +
+            "ORDER BY e.create_time DESC, e.id DESC")
+    List<StudentArchiveVO.EvaluationItemVO> studentArchiveEvaluations(@Param("tutorId") Long tutorId,
+                                                                      @Param("studentId") Long studentId);
 }

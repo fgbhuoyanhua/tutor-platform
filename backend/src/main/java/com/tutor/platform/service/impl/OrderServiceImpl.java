@@ -31,6 +31,7 @@ import com.tutor.platform.service.TutorAvailabilityService;
 import com.tutor.platform.vo.IncomeVO;
 import com.tutor.platform.vo.MyStudentVO;
 import com.tutor.platform.vo.OrderVO;
+import com.tutor.platform.vo.StudentArchiveVO;
 import com.tutor.platform.vo.TutorDashboardVO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -681,6 +682,138 @@ public class OrderServiceImpl implements OrderService {
                 .finishedCount(finished)
                 .waitingCount(waiting)
                 .lastDate(lastDate == null ? null : lastDate.toString())
+                .build();
+    }
+
+    @Override
+    public StudentArchiveVO studentArchive(Long tutorId, Long studentId) {
+        if (studentId == null) {
+            throw new BizException(400, "学生ID不能为空");
+        }
+        // 与 myStudents 列表同一关系口径：与该老师存在有效订单（1/2/3）的学生；否则 404 且不查询任何明细
+        Map<String, Object> row = appointmentMapper.myStudentSummary(tutorId, studentId);
+        if (row == null) {
+            throw new BizException(404, "学生不存在或不是您的学生");
+        }
+        UserEntity stu = userMapper.selectById(studentId);
+        long orderCount = row.get("order_count") == null ? 0 : ((Number) row.get("order_count")).longValue();
+        long finishedCount = row.get("finished_count") == null ? 0 : ((Number) row.get("finished_count")).longValue();
+        long waitingCount = row.get("waiting_count") == null ? 0 : ((Number) row.get("waiting_count")).longValue();
+        Object lastDate = row.get("last_date");
+
+        // 学科学时（仅 status=3）：按科目聚合，完成次数/课时从高到低；累计金额为各科目金额之和
+        List<StudentArchiveVO.SubjectHoursVO> subjectRows =
+                appointmentMapper.studentArchiveSubjectHours(tutorId, studentId);
+        List<StudentArchiveVO.SubjectHoursVO> subjectHours = new ArrayList<>();
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        if (subjectRows != null) {
+            for (StudentArchiveVO.SubjectHoursVO r : subjectRows) {
+                if (r == null) {
+                    continue;
+                }
+                long cnt = r.getFinishedCount() == null ? 0 : r.getFinishedCount();
+                if (cnt <= 0) {
+                    continue;
+                }
+                BigDecimal amount = r.getAmount() == null ? BigDecimal.ZERO : r.getAmount();
+                totalAmount = totalAmount.add(amount);
+                subjectHours.add(StudentArchiveVO.SubjectHoursVO.builder()
+                        .subjectId(r.getSubjectId())
+                        .subjectName(r.getSubjectName() == null || r.getSubjectName().isBlank()
+                                ? "未知科目" : r.getSubjectName())
+                        .finishedCount(cnt)
+                        .hours(cnt * 2)
+                        .amount(amount.setScale(2, RoundingMode.HALF_UP))
+                        .build());
+            }
+        }
+        subjectHours.sort(Comparator.comparingLong(StudentArchiveVO.SubjectHoursVO::getFinishedCount).reversed()
+                .thenComparing(StudentArchiveVO.SubjectHoursVO::getSubjectId,
+                        Comparator.nullsLast(Long::compareTo)));
+        totalAmount = totalAmount.setScale(2, RoundingMode.HALF_UP);
+        long finishedHours = finishedCount * 2;
+
+        // 近 6 个月趋势：以当前月（Asia/Shanghai）为最后一个月，往前连续 6 个自然月，无课月份补 0
+        LocalDate today = BookingRules.today();
+        YearMonth currentMonth = YearMonth.from(today);
+        YearMonth startMonth = currentMonth.minusMonths(5);
+        List<Map<String, Object>> monthlyRows = appointmentMapper.studentArchiveMonthlyCounts(
+                tutorId, studentId, startMonth.atDay(1), currentMonth.atEndOfMonth());
+        Map<String, Long> countByMonth = new HashMap<>();
+        if (monthlyRows != null) {
+            for (Map<String, Object> mr : monthlyRows) {
+                if (mr == null || mr.get("month") == null) {
+                    continue;
+                }
+                long cnt = mr.get("finishedCount") == null ? 0 : ((Number) mr.get("finishedCount")).longValue();
+                countByMonth.put(mr.get("month").toString(), cnt);
+            }
+        }
+        DateTimeFormatter monthFmt = DateTimeFormatter.ofPattern("yyyy-MM");
+        List<StudentArchiveVO.MonthlyTrendVO> monthlyTrend = new ArrayList<>();
+        for (int i = 5; i >= 0; i--) {
+            YearMonth ym = currentMonth.minusMonths(i);
+            String key = ym.format(monthFmt);
+            long cnt = countByMonth.getOrDefault(key, 0L);
+            monthlyTrend.add(StudentArchiveVO.MonthlyTrendVO.builder()
+                    .month(key).finishedCount(cnt).hours(cnt * 2).build());
+        }
+
+        // 学习报告（该老师为该学生已完成订单填写，原样返回，不重新生成）
+        List<StudentArchiveVO.ReportItemVO> reports = new ArrayList<>();
+        List<StudentArchiveVO.ReportItemVO> reportRows = appointmentMapper.studentArchiveReports(tutorId, studentId);
+        if (reportRows != null) {
+            for (StudentArchiveVO.ReportItemVO r : reportRows) {
+                if (r == null) {
+                    continue;
+                }
+                if (r.getSubjectName() == null || r.getSubjectName().isBlank()) {
+                    r.setSubjectName("未知科目");
+                }
+                reports.add(r);
+            }
+        }
+
+        // 评价记录（该学生给本老师已完成订单的评价；均分仅按这些评价计算，不混用全站评价）
+        List<StudentArchiveVO.EvaluationItemVO> evaluations = new ArrayList<>();
+        List<StudentArchiveVO.EvaluationItemVO> evalRows =
+                appointmentMapper.studentArchiveEvaluations(tutorId, studentId);
+        int scoreSum = 0;
+        int scoreCount = 0;
+        if (evalRows != null) {
+            for (StudentArchiveVO.EvaluationItemVO e : evalRows) {
+                if (e == null) {
+                    continue;
+                }
+                if (e.getSubjectName() == null || e.getSubjectName().isBlank()) {
+                    e.setSubjectName("未知科目");
+                }
+                evaluations.add(e);
+                if (e.getScore() != null) {
+                    scoreSum += e.getScore();
+                    scoreCount++;
+                }
+            }
+        }
+        BigDecimal averageScore = scoreCount == 0 ? null
+                : BigDecimal.valueOf(scoreSum).divide(BigDecimal.valueOf(scoreCount), 2, RoundingMode.HALF_UP);
+
+        return StudentArchiveVO.builder()
+                .studentId(studentId)
+                .studentName(stu == null ? "未知" : stu.getRealName())
+                .orderCount(orderCount)
+                .finishedCount(finishedCount)
+                .waitingCount(waitingCount)
+                .lastDate(lastDate == null ? null : lastDate.toString())
+                .finishedHours(finishedHours)
+                .totalAmount(totalAmount)
+                .subjectHours(subjectHours)
+                .monthlyTrend(monthlyTrend)
+                .reportCount((long) reports.size())
+                .reports(reports)
+                .evaluationCount((long) evaluations.size())
+                .averageScore(averageScore)
+                .evaluations(evaluations)
                 .build();
     }
 

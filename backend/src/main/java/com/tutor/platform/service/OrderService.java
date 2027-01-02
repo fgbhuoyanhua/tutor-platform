@@ -5,6 +5,7 @@ import com.tutor.platform.dto.AppointmentCreateDTO;
 import com.tutor.platform.vo.IncomeVO;
 import com.tutor.platform.vo.MyStudentVO;
 import com.tutor.platform.vo.OrderVO;
+import com.tutor.platform.vo.StudentArchiveVO;
 import com.tutor.platform.vo.TutorDashboardVO;
 
 import java.time.LocalDate;
@@ -62,6 +63,13 @@ public interface OrderService {
 
     /** 老师"我的学生"单人聚合统计（与列表同口径） */
     MyStudentVO myStudentSummary(Long tutorId, Long studentId);
+
+    /**
+     * 老师视角：单个学生的学习档案 / 成长汇总（概览、完成课时/金额、学科学时、近 6 个月趋势、
+     * 学习报告、评价记录）；仅统计 tutor_id=当前老师 user.id 且 student_id=该学生的订单，
+     * 完成类聚合仅 status=3；非本人学生抛 404 不泄露任何数据。
+     */
+    StudentArchiveVO studentArchive(Long tutorId, Long studentId);
 
     /** 管理员：全量订单分页查询（可按状态筛选） */
     IPage<OrderVO> adminPage(Integer status, long page, long size);

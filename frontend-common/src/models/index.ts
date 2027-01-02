@@ -386,6 +386,71 @@ export interface MyStudentVO {
   lastDate: string | null;
 }
 
+/** 学习档案：学科学时（仅已完成订单） */
+export interface StudentArchiveSubjectHoursVO {
+  subjectId: number | null;
+  subjectName: string;
+  finishedCount: number;
+  /** 课时数 = 完成次数 × 2 */
+  hours: number;
+  amount: number;
+}
+
+/** 学习档案：近 6 个月每月趋势（无课月份补 0） */
+export interface StudentArchiveMonthlyTrendVO {
+  /** YYYY-MM */
+  month: string;
+  finishedCount: number;
+  hours: number;
+}
+
+/** 学习档案：学习报告条目（原样返回，不重新生成） */
+export interface StudentArchiveReportVO {
+  id: number;
+  orderId: number;
+  orderNo: string | null;
+  subjectName: string;
+  appointDate: string;
+  timeSlot: string;
+  content: string;
+  createTime: string | null;
+  updateTime?: string | null;
+}
+
+/** 学习档案：学生给本老师的评价条目 */
+export interface StudentArchiveEvaluationVO {
+  id: number;
+  orderId: number;
+  orderNo: string | null;
+  subjectName: string;
+  score: number;
+  content: string | null;
+  reply: string | null;
+  createTime: string | null;
+}
+
+/** 老师视角：单个学生学习档案 / 成长汇总 */
+export interface StudentArchiveVO {
+  studentId: number;
+  studentName: string;
+  orderCount: number;
+  finishedCount: number;
+  waitingCount: number;
+  lastDate: string | null;
+  /** 完成课时（小时）= 已完成订单数 × 2 */
+  finishedHours: number;
+  /** 累计完成金额（订单快照求和，仅展示） */
+  totalAmount: number;
+  subjectHours: StudentArchiveSubjectHoursVO[];
+  monthlyTrend: StudentArchiveMonthlyTrendVO[];
+  reportCount: number;
+  reports: StudentArchiveReportVO[];
+  evaluationCount: number;
+  /** 评价均分（2 位小数；无评价为 null） */
+  averageScore: number | null;
+  evaluations: StudentArchiveEvaluationVO[];
+}
+
 /** 用户信息（管理员用户管理用） */
 export interface UserEntity {
   id: number;

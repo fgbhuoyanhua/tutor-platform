@@ -6,6 +6,7 @@ import type {
   IncomeVO,
   MyStudentVO,
   PageResult,
+  StudentArchiveVO,
   RecommendWeights,
   TutorRankingVO,
   TutorDashboardVO,
@@ -100,6 +101,11 @@ export function getMyStudents(): Promise<MyStudentVO[]> {
 /** 我的学生：单个学生聚合统计（总预约/已完成/待上/最近上课） */
 export function getMyStudentSummary(studentId: number): Promise<MyStudentVO> {
   return get<MyStudentVO>(`/tutors/my-students/${studentId}`);
+}
+
+/** 我的学生：学习档案 / 成长汇总（概览、完成课时金额、学科学时、近6个月趋势、报告、评价） */
+export function getStudentArchive(studentId: number): Promise<StudentArchiveVO> {
+  return get<StudentArchiveVO>(`/tutors/my-students/${studentId}/archive`);
 }
 
 /** 智能推荐老师 */

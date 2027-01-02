@@ -63,6 +63,86 @@
           </div>
         </div>
 
+        <div class="sec-title">学习档案 / 成长汇总</div>
+        <div v-loading="archiveLoading" class="archive-box">
+          <el-alert v-if="archiveError" :title="archiveError" type="error" :closable="false" show-icon class="archive-alert">
+            <template #default>
+              <el-button size="small" type="primary" plain @click="retryArchive">重新加载</el-button>
+            </template>
+          </el-alert>
+          <template v-else-if="archive">
+            <div class="archive-grid">
+              <div class="arch-box">
+                <b>{{ archive.finishedHours }}</b>
+                <span>完成课时（小时）</span>
+              </div>
+              <div class="arch-box">
+                <b>{{ formatPrice(archive.totalAmount) }}</b>
+                <span>累计完成金额（订单快照）</span>
+              </div>
+              <div class="arch-box">
+                <b v-if="archive.evaluationCount > 0 && archive.averageScore !== null">{{ Number(archive.averageScore).toFixed(2) }} 分</b>
+                <b v-else class="muted">暂无评价</b>
+                <span>评价均分（{{ archive.evaluationCount }} 条）</span>
+              </div>
+            </div>
+
+            <div class="arch-sub">学科学时（仅已完成订单）</div>
+            <el-empty v-if="archive.subjectHours.length === 0" description="暂无已完成课程" :image-size="50" />
+            <div v-else class="subject-list">
+              <div v-for="s in archive.subjectHours" :key="`${s.subjectId ?? s.subjectName}`" class="subject-row">
+                <div class="subject-head">
+                  <span class="subject-name">{{ s.subjectName }}</span>
+                  <span class="subject-meta">{{ s.finishedCount }} 次 · {{ s.hours }} 课时 · {{ formatPrice(s.amount) }}</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" :style="{ width: subjectBarWidth(s.hours) }"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="arch-sub">近 6 个月学习趋势（完成订单数 / 课时）</div>
+            <div class="trend-chart">
+              <div v-for="m in archive.monthlyTrend" :key="m.month" class="trend-col">
+                <div class="trend-num">{{ m.finishedCount }} 次</div>
+                <div class="trend-bar-wrap">
+                  <div class="trend-bar" :class="{ zero: m.finishedCount === 0 }" :style="{ height: trendBarHeight(m.finishedCount) }"></div>
+                </div>
+                <div class="trend-month">{{ m.month.slice(5) }}月</div>
+                <div class="trend-hours">{{ m.hours }} 课时</div>
+              </div>
+            </div>
+
+            <div class="arch-sub">学习报告（{{ archive.reportCount }} 份）</div>
+            <el-empty v-if="archive.reports.length === 0" description="暂无学习报告" :image-size="50" />
+            <div v-else class="report-list">
+              <div v-for="r in archive.reports" :key="r.id" class="archive-report-item">
+                <div class="ari-main">
+                  <div class="ari-title">{{ r.subjectName }} · {{ r.appointDate }} {{ r.timeSlot }}</div>
+                  <div class="ari-sub">订单号：{{ r.orderNo || '—' }}</div>
+                </div>
+                <el-button link type="primary" size="small" @click="openArchiveReport(r)">查看</el-button>
+              </div>
+            </div>
+
+            <div class="arch-sub">评价记录（{{ archive.evaluationCount }} 条）</div>
+            <el-empty v-if="archive.evaluations.length === 0" description="暂无评价" :image-size="50" />
+            <div v-else class="eval-list">
+              <div v-for="e in archive.evaluations" :key="e.id" class="archive-eval-item">
+                <div class="aei-head">
+                  <el-rate :model-value="e.score" disabled size="small" />
+                  <span class="aei-score">{{ e.score }} 分</span>
+                  <span class="aei-time">{{ formatDateTime(e.createTime || '') }}</span>
+                </div>
+                <div class="aei-sub">{{ e.subjectName }} · 订单号：{{ e.orderNo || '—' }}</div>
+                <div class="aei-content">{{ e.content || '（无文字评价）' }}</div>
+                <div v-if="e.reply" class="aei-reply">老师回复：{{ e.reply }}</div>
+              </div>
+            </div>
+          </template>
+          <el-empty v-else-if="!archiveLoading" description="暂无学习档案" :image-size="50" />
+        </div>
+
         <div class="sec-title">与该学生的订单（{{ orders.length }} 笔）</div>
         <el-table :data="orders" v-loading="ordersLoading" stripe size="small" max-height="420">
           <el-table-column label="日期 / 时段" min-width="125">
@@ -103,18 +183,22 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
   getMyStudents,
   getMyStudentSummary,
+  getStudentArchive,
   pageOrders,
   getReport,
   orderStatusLabel,
   formatPrice,
+  formatDateTime,
   type MyStudentVO,
   type OrderVO,
+  type StudentArchiveVO,
+  type StudentArchiveReportVO,
 } from '@tutor-platform/frontend-common';
 
 const router = useRouter();
@@ -126,6 +210,16 @@ const current = ref<MyStudentVO | null>(null);
 const summary = ref<MyStudentVO | null>(null);
 const orders = ref<OrderVO[]>([]);
 const ordersLoading = ref(false);
+
+const archive = ref<StudentArchiveVO | null>(null);
+const archiveLoading = ref(false);
+const archiveError = ref('');
+const maxSubjectHours = computed(() =>
+  Math.max(1, ...((archive.value?.subjectHours || []).map((s) => s.hours || 0)))
+);
+const maxMonthlyCount = computed(() =>
+  Math.max(1, ...((archive.value?.monthlyTrend || []).map((m) => m.finishedCount || 0)))
+);
 
 const reportVisible = ref(false);
 const reportLoading = ref(false);
@@ -175,7 +269,10 @@ async function openDetail(s: MyStudentVO) {
   summary.value = s;
   drawerVisible.value = true;
   orders.value = [];
+  archive.value = null;
+  archiveError.value = '';
   ordersLoading.value = true;
+  const archiveTask = loadArchive(s.studentId);
   try {
     const [sum, allOrders] = await Promise.all([
       getMyStudentSummary(s.studentId).catch(() => s),
@@ -188,6 +285,48 @@ async function openDetail(s: MyStudentVO) {
   } finally {
     ordersLoading.value = false;
   }
+  await archiveTask;
+}
+
+async function loadArchive(studentId: number) {
+  archiveLoading.value = true;
+  archiveError.value = '';
+  try {
+    const res = await getStudentArchive(studentId);
+    if (current.value && current.value.studentId === studentId) {
+      archive.value = res;
+    }
+  } catch (e) {
+    const msg = (e as Error).message || '学习档案加载失败';
+    if (current.value && current.value.studentId === studentId) {
+      archive.value = null;
+      archiveError.value = msg;
+    }
+    ElMessage.error(msg);
+  } finally {
+    archiveLoading.value = false;
+  }
+}
+
+function retryArchive() {
+  if (current.value) loadArchive(current.value.studentId);
+}
+
+function subjectBarWidth(hours: number): string {
+  const pct = Math.round(((hours || 0) / maxSubjectHours.value) * 100);
+  return `${Math.max(4, Math.min(100, pct))}%`;
+}
+
+function trendBarHeight(count: number): string {
+  const h = Math.round(((count || 0) / maxMonthlyCount.value) * 64);
+  return `${Math.max(2, h)}px`;
+}
+
+function openArchiveReport(r: StudentArchiveReportVO) {
+  reportTitle.value = `学习报告 · ${r.appointDate} ${r.timeSlot}`;
+  reportContent.value = r.content || '';
+  reportVisible.value = true;
+  reportLoading.value = false;
 }
 
 function chatWithStudent() {
@@ -241,4 +380,37 @@ async function openReport(row: OrderVO) {
 .sub { font-size: 12px; color: #909399; }
 .report-box { min-height: 120px; }
 .report-content { white-space: pre-wrap; line-height: 1.8; color: #374151; font-size: 14px; }
+.archive-box { min-height: 80px; }
+.archive-alert { margin-bottom: 10px; }
+.archive-grid { display: flex; gap: 10px; margin-bottom: 12px; }
+.arch-box { flex: 1; background: #f0f7ff; border-radius: 10px; padding: 12px 6px; text-align: center; }
+.arch-box b { display: block; font-size: 18px; color: #409eff; }
+.arch-box b.muted { color: #909399; font-size: 14px; line-height: 25px; }
+.arch-box span { font-size: 12px; color: #909399; }
+.arch-sub { font-weight: 600; font-size: 13px; color: #606266; margin: 14px 0 8px; }
+.subject-row { margin-bottom: 8px; }
+.subject-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+.subject-name { color: #303133; font-weight: 600; }
+.subject-meta { color: #909399; }
+.bar-track { height: 8px; background: #f0f2f5; border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 8px; background: linear-gradient(90deg, #409eff, #79bbff); border-radius: 4px; }
+.trend-chart { display: flex; align-items: flex-end; gap: 8px; padding: 8px 4px 0; border-bottom: 1px solid #ebeef5; }
+.trend-col { flex: 1; text-align: center; }
+.trend-num { font-size: 11px; color: #606266; }
+.trend-bar-wrap { height: 68px; display: flex; align-items: flex-end; justify-content: center; }
+.trend-bar { width: 22px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #409eff, #a0cfff); }
+.trend-bar.zero { background: #e4e7ed; }
+.trend-month { font-size: 11px; color: #909399; margin-top: 4px; }
+.trend-hours { font-size: 11px; color: #c0c4cc; margin-bottom: 6px; }
+.report-list, .eval-list { display: flex; flex-direction: column; gap: 8px; }
+.archive-report-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: #f8fafc; border-radius: 8px; }
+.ari-title { font-size: 13px; color: #303133; }
+.ari-sub { font-size: 12px; color: #909399; margin-top: 2px; }
+.archive-eval-item { padding: 8px 10px; background: #f8fafc; border-radius: 8px; }
+.aei-head { display: flex; align-items: center; gap: 8px; }
+.aei-score { font-size: 12px; color: #e6a23c; font-weight: 600; }
+.aei-time { margin-left: auto; font-size: 12px; color: #909399; }
+.aei-sub { font-size: 12px; color: #909399; margin-top: 2px; }
+.aei-content { font-size: 13px; color: #374151; margin-top: 4px; white-space: pre-wrap; }
+.aei-reply { font-size: 12px; color: #409eff; margin-top: 4px; }
 </style>

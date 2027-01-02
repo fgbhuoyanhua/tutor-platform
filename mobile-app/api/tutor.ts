@@ -33,6 +33,11 @@ export function getMyStudentSummary(studentId: number): Promise<UTSJSONObject> {
   return get('/tutors/my-students/' + studentId, null)
 }
 
+/** 我的学生：学习档案 / 成长汇总（概览、完成课时金额、学科学时、近6个月趋势、报告、评价） */
+export function getStudentArchive(studentId: number): Promise<UTSJSONObject> {
+  return get('/tutors/my-students/' + studentId + '/archive', null)
+}
+
 export function recommendTutors(subjectId: number, limit: number): Promise<UTSJSONObject> {
   const params = new Map<string, any>()
   if (subjectId != 0) params.set('subjectId', subjectId)

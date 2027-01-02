@@ -10,6 +10,7 @@ import com.tutor.platform.service.OrderService;
 import com.tutor.platform.service.TutorService;
 import com.tutor.platform.vo.IncomeVO;
 import com.tutor.platform.vo.MyStudentVO;
+import com.tutor.platform.vo.StudentArchiveVO;
 import com.tutor.platform.vo.TutorDashboardVO;
 import com.tutor.platform.vo.TutorVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -99,6 +100,13 @@ public class TutorController {
     @RequireRole({UserContext.ROLE_TUTOR})
     public ApiResponse<MyStudentVO> myStudentSummary(@PathVariable Long studentId) {
         return ApiResponse.ok(orderService.myStudentSummary(UserContext.getUid(), studentId));
+    }
+
+    @Operation(summary = "我的学生：学习档案 / 成长汇总（概览、课时金额、学科学时、近6个月趋势、报告、评价）")
+    @GetMapping("/my-students/{studentId}/archive")
+    @RequireRole({UserContext.ROLE_TUTOR})
+    public ApiResponse<StudentArchiveVO> studentArchive(@PathVariable Long studentId) {
+        return ApiResponse.ok(orderService.studentArchive(UserContext.getUid(), studentId));
     }
 
     @Operation(summary = "智能推荐老师（按科目+价格+评分）")
