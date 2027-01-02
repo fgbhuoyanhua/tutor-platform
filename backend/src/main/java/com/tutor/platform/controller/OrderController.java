@@ -138,4 +138,17 @@ public class OrderController {
                 .contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))
                 .body(ics.getBytes(StandardCharsets.UTF_8));
     }
+
+    @Operation(summary = "老师导出指定月份授课日历（iCalendar .ics）")
+    @GetMapping("/teaching-calendar/export")
+    @RequireRole({UserContext.ROLE_TUTOR})
+    public ResponseEntity<byte[]> exportTeachingCalendar(@RequestParam(required = false) String month) {
+        Long uid = UserContext.getUid();
+        String ics = orderService.exportTeachingCalendarIcs(uid, month);
+        String name = "teaching-courses-" + uid + "-" + month + ".ics";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "\"")
+                .contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))
+                .body(ics.getBytes(StandardCharsets.UTF_8));
+    }
 }

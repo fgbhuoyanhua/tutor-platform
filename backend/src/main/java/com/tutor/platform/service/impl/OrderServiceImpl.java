@@ -986,25 +986,7 @@ public class OrderServiceImpl implements OrderService {
                 .eq(AppointmentEntity::getStudentId, studentId)
                 .between(AppointmentEntity::getAppointDate, ym.atDay(1), ym.atEndOfMonth())
                 .in(AppointmentEntity::getStatus, 1, 2, 3));
-        if (orders == null) {
-            orders = new ArrayList<>();
-        }
-        List<CalendarEntry> entries = new ArrayList<>();
-        for (AppointmentEntity o : orders) {
-            Integer st = o.getStatus();
-            if (st == null || (st != 1 && st != 2 && st != 3)) {
-                continue;
-            }
-            Instant[] range = IcsUtil.parseSlot(o.getAppointDate(), o.getTimeSlot());
-            if (o.getId() == null || range == null) {
-                log.warn("导出课程表跳过无效订单: orderId={}, appointDate={}, timeSlot={}",
-                        o.getId(), o.getAppointDate(), o.getTimeSlot());
-                continue;
-            }
-            entries.add(new CalendarEntry(o, range[0], range[1]));
-        }
-        entries.sort(Comparator.comparing((CalendarEntry e) -> e.start)
-                .thenComparingLong(e -> e.order.getId()));
+        List<CalendarEntry> entries = collectCalendarEntries(orders, "课程表");
         Map<Long, UserEntity> userMap = BatchLoader.load(
                 entries.stream().map(e -> e.order.getTutorId()).filter(Objects::nonNull).distinct().toList(),
                 userMapper::selectBatchIds, UserEntity::getId);
@@ -1014,10 +996,8 @@ public class OrderServiceImpl implements OrderService {
         List<IcsUtil.Event> events = new ArrayList<>();
         for (CalendarEntry e : entries) {
             AppointmentEntity o = e.order;
-            SubjectEntity subject = subjectMap.get(o.getSubjectId());
-            String subjectName = subject == null || subject.getName() == null || subject.getName().isBlank()
-                    ? "未知科目" : subject.getName();
-            String tutorName = resolveCalendarTutorName(userMap.get(o.getTutorId()));
+            String subjectName = resolveCalendarSubjectName(subjectMap.get(o.getSubjectId()));
+            String tutorName = resolveCalendarName(userMap.get(o.getTutorId()), "老师");
             StringBuilder desc = new StringBuilder();
             desc.append("订单号：").append(o.getOrderNo() == null ? "-" : o.getOrderNo())
                     .append("\n状态：").append(OrderDomain.statusText(o.getStatus()))
@@ -1031,6 +1011,65 @@ public class OrderServiceImpl implements OrderService {
                     desc.toString()));
         }
         return IcsUtil.buildCalendar(events, Instant.now());
+    }
+
+    @Override
+    public String exportTeachingCalendarIcs(Long tutorId, String month) {
+        YearMonth ym = parseCalendarMonth(month);
+        List<AppointmentEntity> orders = appointmentMapper.selectList(new LambdaQueryWrapper<AppointmentEntity>()
+                .eq(AppointmentEntity::getTutorId, tutorId)
+                .between(AppointmentEntity::getAppointDate, ym.atDay(1), ym.atEndOfMonth())
+                .in(AppointmentEntity::getStatus, 1, 2, 3));
+        List<CalendarEntry> entries = collectCalendarEntries(orders, "授课日历");
+        Map<Long, UserEntity> studentMap = BatchLoader.load(
+                entries.stream().map(e -> e.order.getStudentId()).filter(Objects::nonNull).distinct().toList(),
+                userMapper::selectBatchIds, UserEntity::getId);
+        Map<Long, SubjectEntity> subjectMap = BatchLoader.load(
+                entries.stream().map(e -> e.order.getSubjectId()).filter(Objects::nonNull).distinct().toList(),
+                subjectMapper::selectBatchIds, SubjectEntity::getId);
+        List<IcsUtil.Event> events = new ArrayList<>();
+        for (CalendarEntry e : entries) {
+            AppointmentEntity o = e.order;
+            String subjectName = resolveCalendarSubjectName(subjectMap.get(o.getSubjectId()));
+            String studentName = resolveCalendarName(studentMap.get(o.getStudentId()), "（未知）");
+            StringBuilder desc = new StringBuilder();
+            desc.append("订单号：").append(o.getOrderNo() == null ? "-" : o.getOrderNo())
+                    .append("\n状态：").append(OrderDomain.statusText(o.getStatus()))
+                    .append("\n时间：").append(o.getAppointDate()).append(" ").append(o.getTimeSlot());
+            if (o.getTotalPrice() != null) {
+                desc.append("\n金额：¥").append(o.getTotalPrice().setScale(2, RoundingMode.HALF_UP).toPlainString());
+            }
+            desc.append("\n学生：").append(studentName);
+            events.add(new IcsUtil.Event("tutor-teaching-" + o.getId() + "@tutor-platform",
+                    e.start, e.end,
+                    "家教授课：" + subjectName + " · 学生" + studentName,
+                    desc.toString()));
+        }
+        return IcsUtil.buildCalendar(events, Instant.now());
+    }
+
+    /** 过滤有效状态、跳过无效时段/空 ID，并按开始时间→订单 ID 稳定排序 */
+    private List<CalendarEntry> collectCalendarEntries(List<AppointmentEntity> orders, String scene) {
+        List<CalendarEntry> entries = new ArrayList<>();
+        if (orders == null) {
+            return entries;
+        }
+        for (AppointmentEntity o : orders) {
+            Integer st = o.getStatus();
+            if (st == null || (st != 1 && st != 2 && st != 3)) {
+                continue;
+            }
+            Instant[] range = IcsUtil.parseSlot(o.getAppointDate(), o.getTimeSlot());
+            if (o.getId() == null || range == null) {
+                log.warn("导出{}跳过无效订单: orderId={}, appointDate={}, timeSlot={}",
+                        scene, o.getId(), o.getAppointDate(), o.getTimeSlot());
+                continue;
+            }
+            entries.add(new CalendarEntry(o, range[0], range[1]));
+        }
+        entries.sort(Comparator.comparing((CalendarEntry e) -> e.start)
+                .thenComparingLong(e -> e.order.getId()));
+        return entries;
     }
 
     /** 严格校验导出月份 YYYY-MM：缺失/格式非法/月份不存在均返回 400 */
@@ -1048,16 +1087,21 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private String resolveCalendarTutorName(UserEntity tutor) {
-        if (tutor != null) {
-            if (tutor.getRealName() != null && !tutor.getRealName().isBlank()) {
-                return tutor.getRealName();
+    private String resolveCalendarSubjectName(SubjectEntity subject) {
+        return subject == null || subject.getName() == null || subject.getName().isBlank()
+                ? "未知科目" : subject.getName();
+    }
+
+    private String resolveCalendarName(UserEntity user, String fallback) {
+        if (user != null) {
+            if (user.getRealName() != null && !user.getRealName().isBlank()) {
+                return user.getRealName();
             }
-            if (tutor.getUsername() != null && !tutor.getUsername().isBlank()) {
-                return tutor.getUsername();
+            if (user.getUsername() != null && !user.getUsername().isBlank()) {
+                return user.getUsername();
             }
         }
-        return "老师";
+        return fallback;
     }
 
     /** 导出时保留订单与已换算的起止时间，便于按开始时间排序 */

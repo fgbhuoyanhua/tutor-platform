@@ -27,6 +27,9 @@
           <el-button size="small" @click="shiftWeek(-1)">上一周</el-button>
           <el-button size="small" @click="shiftWeek(0)">本周</el-button>
           <el-button size="small" @click="shiftWeek(1)">下一周</el-button>
+          <el-button type="primary" size="small" :loading="exporting" @click="exportIcs">
+            导出 .ics
+          </el-button>
         </div>
       </div>
     </template>
@@ -58,9 +61,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { pageOrders, type OrderVO } from '@tutor-platform/frontend-common';
+import { exportTeachingCalendarIcs, pageOrders, type OrderVO } from '@tutor-platform/frontend-common';
 
 const loading = ref(false);
+const exporting = ref(false);
 const allOrders = ref<OrderVO[]>([]);
 const cursor = ref(startOfWeek(new Date()));
 const monthValue = ref(fmt(new Date()).slice(0, 7));
@@ -196,6 +200,29 @@ function onDateJump() {
   cursor.value = startOfWeek(d);
   monthValue.value = fmt(d).slice(0, 7);
   loadWeek();
+}
+
+/** 导出当前月份选择框对应的整月授课日历（.ics，标准 iCalendar，可导入手机/电脑日历） */
+async function exportIcs() {
+  if (exporting.value) return;
+  const ym = monthValue.value || fmt(new Date()).slice(0, 7);
+  exporting.value = true;
+  try {
+    const { blob, filename } = await exportTeachingCalendarIcs(ym);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || `teaching-courses-${ym}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    ElMessage.success(`已导出 ${ym} 授课日历：${a.download}`);
+  } catch (e) {
+    ElMessage.error((e as Error).message || '导出失败');
+  } finally {
+    exporting.value = false;
+  }
 }
 
 onMounted(loadWeek);

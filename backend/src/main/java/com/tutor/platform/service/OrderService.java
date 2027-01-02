@@ -90,4 +90,11 @@ public interface OrderService {
      * 仅当前学生本人、预约日期在该月、状态为已预约/授课中/已完成的订单，按日期与开始时间升序。
      */
     String exportCalendarIcs(Long studentId, String month);
+
+    /**
+     * 老师导出指定自然月（YYYY-MM）授课日历为 iCalendar 文本：
+     * 仅当前老师本人（appointment.tutor_id = 老师 user.id）、预约日期在该月、
+     * 状态为已预约/授课中/已完成的订单，按日期与开始时间升序。
+     */
+    String exportTeachingCalendarIcs(Long tutorId, String month);
 }

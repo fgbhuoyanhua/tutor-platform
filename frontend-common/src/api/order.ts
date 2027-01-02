@@ -70,13 +70,17 @@ export interface CalendarExportResult {
 }
 
 /**
- * 学生导出指定月份（YYYY-MM）课程表 .ics：
+ * 导出 .ics 日历附件公共实现：
  * 后端返回 text/calendar 附件；错误响应体是 JSON（responseType=blob 时需读文本再解析 message）。
  */
-export async function exportCalendarIcs(month: string): Promise<CalendarExportResult> {
+async function downloadCalendarIcs(
+  url: string,
+  month: string,
+  fallbackFilename: string
+): Promise<CalendarExportResult> {
   const token = getToken();
   try {
-    const res = await axios.get<Blob>('/api/appointments/calendar/export', {
+    const res = await axios.get<Blob>(url, {
       params: { month },
       responseType: 'blob',
       timeout: 15000,
@@ -87,7 +91,7 @@ export async function exportCalendarIcs(month: string): Promise<CalendarExportRe
     const match = /filename="?([^";]+)"?/.exec(disposition);
     return {
       blob: res.data,
-      filename: match ? match[1] : `courses-${month}.ics`,
+      filename: match ? match[1] : fallbackFilename,
     };
   } catch (err) {
     const e = err as { message?: string; response?: { data?: unknown; status?: number } };
@@ -111,4 +115,18 @@ export async function exportCalendarIcs(month: string): Promise<CalendarExportRe
     }
     throw new Error(message);
   }
+}
+
+/** 学生导出指定月份（YYYY-MM）课程表 .ics */
+export function exportCalendarIcs(month: string): Promise<CalendarExportResult> {
+  return downloadCalendarIcs('/api/appointments/calendar/export', month, `courses-${month}.ics`);
+}
+
+/** 老师导出指定月份（YYYY-MM）授课日历 .ics */
+export function exportTeachingCalendarIcs(month: string): Promise<CalendarExportResult> {
+  return downloadCalendarIcs(
+    '/api/appointments/teaching-calendar/export',
+    month,
+    `teaching-courses-${month}.ics`
+  );
 }
