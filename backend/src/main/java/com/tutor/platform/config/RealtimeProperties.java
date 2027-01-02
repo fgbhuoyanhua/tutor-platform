@@ -23,4 +23,7 @@ public class RealtimeProperties {
 
     /** 允许的浏览器 Origin 白名单（开发环境为 Vite 地址，生产通过环境变量配置） */
     private List<String> allowedOrigins = new ArrayList<>();
+
+    /** Redis Pub/Sub 跨实例广播通道名（多实例部署时所有实例需配置为同一通道；Redis Pub/Sub 不按 db 隔离） */
+    private String clusterChannel = "realtime:events";
 }

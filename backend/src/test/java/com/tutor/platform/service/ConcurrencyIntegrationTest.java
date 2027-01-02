@@ -37,7 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 "order.timeout.enabled=false",
                 "order.teach-timeout.enabled=false",
                 "spring.task.scheduling.enabled=false",
-                "app.waitlist.enabled=false"
+                "app.waitlist.enabled=false",
+                "app.realtime.enabled=false"
         })
 class ConcurrencyIntegrationTest {
 

@@ -96,6 +96,8 @@ app:
     enabled: ${REALTIME_ENABLED:true}
     ticket-ttl-seconds: 60
     allowed-origins: ${REALTIME_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:8080}
+    # 多实例跨实例广播（Redis Pub/Sub）：所有实例需配置同一通道；Redis Pub/Sub 为全局通道、不按 db 隔离，隔离测试请显式指定独立通道
+    cluster-channel: ${REALTIME_CLUSTER_CHANNEL:realtime:events}
   # 时段候补队列：被通知后 expire-minutes 分钟内未下单则过期并顺延下一位
   waitlist:
     enabled: true

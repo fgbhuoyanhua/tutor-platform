@@ -42,7 +42,8 @@ import static org.mockito.Mockito.mock;
                 "order.timeout.enabled=false",
                 "order.teach-timeout.enabled=false",
                 "order.timeout.batch-size=1",
-                "spring.task.scheduling.enabled=false"
+                "spring.task.scheduling.enabled=false",
+                "app.realtime.enabled=false"
         })
 @Transactional
 class OrderTimeoutSlotReleaseTest {

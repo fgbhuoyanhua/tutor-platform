@@ -25,7 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
         properties = {
                 "order.timeout.enabled=false",
                 "order.teach-timeout.enabled=false",
-                "spring.task.scheduling.enabled=false"
+                "spring.task.scheduling.enabled=false",
+                "app.realtime.enabled=false"
         })
 @Transactional
 class AppointmentMapperStudentConflictTest {

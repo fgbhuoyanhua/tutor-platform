@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -30,13 +31,15 @@ class RealtimeEventPublisherTest {
 
     private RealtimeProperties properties;
     private RealtimeSessionRegistry registry;
+    private RealtimeClusterPublisher clusterPublisher;
     private RealtimeEventPublisher publisher;
 
     @BeforeEach
     void setUp() {
         properties = new RealtimeProperties();
         registry = mock(RealtimeSessionRegistry.class);
-        publisher = new RealtimeEventPublisher(properties, registry);
+        clusterPublisher = mock(RealtimeClusterPublisher.class);
+        publisher = new RealtimeEventPublisher(properties, registry, clusterPublisher);
     }
 
     @AfterEach
@@ -49,12 +52,19 @@ class RealtimeEventPublisherTest {
     @SuppressWarnings("unchecked")
     private Map<String, Object> captureSendEvent(long uid) {
         ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(registry).sendToUser(org.mockito.ArgumentMatchers.eq(uid), captor.capture());
+        verify(registry).sendToUser(eq(uid), captor.capture());
+        return captor.getValue();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> captureClusterUserEvent(long uid) {
+        ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+        verify(clusterPublisher).publishToUser(eq(uid), captor.capture());
         return captor.getValue();
     }
 
     @Test
-    @DisplayName("publishMessage：私信(type=4) 立即推送 private 事件，接收人只取 toId")
+    @DisplayName("publishMessage：私信(type=4) 立即推送 private 事件，接收人只取 toId，并广播到其他实例")
     void publishPrivateMessageImmediately() {
         LocalDateTime at = LocalDateTime.of(2027, 1, 2, 21, 10, 0);
         publisher.publishMessage(5L, 4, 123L, 4L, at);
@@ -65,6 +75,9 @@ class RealtimeEventPublisherTest {
         assertEquals(123L, event.get("messageId"));
         assertEquals(4L, event.get("fromId"));
         assertEquals("2027-01-02T21:10:00", event.get("occurredAt"));
+
+        Map<String, Object> clusterEvent = captureClusterUserEvent(5L);
+        assertEquals(event, clusterEvent);
     }
 
     @Test
@@ -77,7 +90,8 @@ class RealtimeEventPublisherTest {
         publisher.publishMessage(5L, null, 4L, null, null);
 
         ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(registry, times(4)).sendToUser(org.mockito.ArgumentMatchers.eq(5L), captor.capture());
+        verify(registry, times(4)).sendToUser(eq(5L), captor.capture());
+        verify(clusterPublisher, times(4)).publishToUser(eq(5L), anyMap());
         List<Map<String, Object>> events = captor.getAllValues();
         for (int i = 0; i < 3; i++) {
             assertEquals("message", events.get(i).get("type"));
@@ -90,15 +104,15 @@ class RealtimeEventPublisherTest {
     }
 
     @Test
-    @DisplayName("publishMessage：不把自己的消息推给自己，空接收人 no-op")
+    @DisplayName("publishMessage：不把自己的消息推给自己，空接收人 no-op（本地与跨实例均不推送）")
     void publishMessageSkipsSelfAndNullReceiver() {
         publisher.publishMessage(5L, 4, 1L, 5L, LocalDateTime.now());
         publisher.publishMessage(null, 4, 1L, 5L, LocalDateTime.now());
-        verifyNoInteractions(registry);
+        verifyNoInteractions(registry, clusterPublisher);
     }
 
     @Test
-    @DisplayName("publishRecall：向对端推送 conversation/recall 与 peerId")
+    @DisplayName("publishRecall：向对端推送 conversation/recall 与 peerId，并广播到其他实例")
     void publishRecallEvent() {
         LocalDateTime at = LocalDateTime.of(2027, 1, 2, 21, 10, 0);
         publisher.publishRecall(5L, 4L, at);
@@ -108,13 +122,15 @@ class RealtimeEventPublisherTest {
         assertEquals("recall", event.get("action"));
         assertEquals(4L, event.get("peerId"));
         assertEquals("2027-01-02T21:10:00", event.get("occurredAt"));
+        assertEquals(event, captureClusterUserEvent(5L));
 
         publisher.publishRecall(null, 4L, at);
         verify(registry, times(1)).sendToUser(anyLong(), anyMap());
+        verify(clusterPublisher, times(1)).publishToUser(anyLong(), anyMap());
     }
 
     @Test
-    @DisplayName("publishAnnouncement：向全部在线用户广播 announcement")
+    @DisplayName("publishAnnouncement：向全部在线用户广播 announcement，并广播到其他实例")
     void publishAnnouncementBroadcasts() {
         LocalDateTime at = LocalDateTime.of(2027, 1, 2, 21, 10, 0);
         publisher.publishAnnouncement(3L, at);
@@ -126,14 +142,16 @@ class RealtimeEventPublisherTest {
         assertEquals(3L, event.get("announcementId"));
         assertEquals("2027-01-02T21:10:00", event.get("occurredAt"));
         verify(registry, never()).sendToUser(anyLong(), anyMap());
+        verify(clusterPublisher).publishBroadcast(event);
+        verify(clusterPublisher, never()).publishToUser(anyLong(), anyMap());
     }
 
     @Test
-    @DisplayName("事务同步激活：提交前不推送，afterCommit 后才推送")
+    @DisplayName("事务同步激活：提交前不推送，afterCommit 后才推送（本地与跨实例）")
     void publishAfterCommitDefersUntilCommit() {
         TransactionSynchronizationManager.initSynchronization();
         publisher.publishMessage(5L, 4, 123L, 4L, LocalDateTime.of(2027, 1, 2, 21, 10, 0));
-        verifyNoInteractions(registry);
+        verifyNoInteractions(registry, clusterPublisher);
 
         List<TransactionSynchronization> syncs = TransactionSynchronizationManager.getSynchronizations();
         assertEquals(1, syncs.size());
@@ -141,6 +159,7 @@ class RealtimeEventPublisherTest {
 
         Map<String, Object> event = captureSendEvent(5L);
         assertEquals("private", event.get("category"));
+        verify(clusterPublisher).publishToUser(eq(5L), anyMap());
     }
 
     @Test
@@ -148,17 +167,19 @@ class RealtimeEventPublisherTest {
     void rollbackDoesNotPublish() {
         TransactionSynchronizationManager.initSynchronization();
         publisher.publishAnnouncement(9L, LocalDateTime.now());
-        verifyNoInteractions(registry);
+        verifyNoInteractions(registry, clusterPublisher);
 
         List<TransactionSynchronization> syncs = TransactionSynchronizationManager.getSynchronizations();
         syncs.forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
 
         verify(registry, never()).broadcast(anyMap());
         verify(registry, never()).sendToUser(anyLong(), anyMap());
+        verify(clusterPublisher, never()).publishBroadcast(anyMap());
+        verify(clusterPublisher, never()).publishToUser(anyLong(), anyMap());
     }
 
     @Test
-    @DisplayName("通道关闭：所有发布方法 no-op")
+    @DisplayName("通道关闭：所有发布方法 no-op（本地与跨实例均不推送）")
     void disabledPublishesNothing() {
         properties.setEnabled(false);
         publisher.publishMessage(5L, 4, 1L, 4L, LocalDateTime.now());
@@ -166,7 +187,7 @@ class RealtimeEventPublisherTest {
         publisher.publishAnnouncement(1L, LocalDateTime.now());
         publisher.publishAfterCommit(5L, Map.of("type", "x"));
         publisher.broadcastAfterCommit(Map.of("type", "x"));
-        verifyNoInteractions(registry);
+        verifyNoInteractions(registry, clusterPublisher);
     }
 
     @Test
@@ -175,11 +196,11 @@ class RealtimeEventPublisherTest {
         publisher.publishAfterCommit(null, Map.of("type", "x"));
         publisher.publishAfterCommit(5L, null);
         publisher.broadcastAfterCommit(null);
-        verifyNoInteractions(registry);
+        verifyNoInteractions(registry, clusterPublisher);
     }
 
     @Test
-    @DisplayName("推送异常被吞掉：不影响调用方（含事务提交回调）")
+    @DisplayName("本地推送异常被吞掉：不影响调用方与跨实例广播")
     void registryFailureIsSwallowed() {
         doThrow(new RuntimeException("send failed")).when(registry).sendToUser(anyLong(), anyMap());
         doThrow(new RuntimeException("broadcast failed")).when(registry).broadcast(anyMap());
@@ -187,9 +208,25 @@ class RealtimeEventPublisherTest {
         assertDoesNotThrow(() -> publisher.publishMessage(5L, 4, 1L, 4L, LocalDateTime.now()));
         assertDoesNotThrow(() -> publisher.publishAnnouncement(1L, LocalDateTime.now()));
 
+        verify(clusterPublisher).publishToUser(eq(5L), anyMap());
+        verify(clusterPublisher).publishBroadcast(anyMap());
+
         TransactionSynchronizationManager.initSynchronization();
         publisher.publishMessage(5L, 4, 2L, 4L, LocalDateTime.now());
         List<TransactionSynchronization> syncs = TransactionSynchronizationManager.getSynchronizations();
         assertDoesNotThrow(() -> syncs.forEach(TransactionSynchronization::afterCommit));
+    }
+
+    @Test
+    @DisplayName("跨实例广播异常被吞掉：本地推送仍完成且不影响调用方")
+    void clusterFailureIsSwallowed() {
+        doThrow(new RuntimeException("redis down")).when(clusterPublisher).publishToUser(anyLong(), anyMap());
+        doThrow(new RuntimeException("redis down")).when(clusterPublisher).publishBroadcast(anyMap());
+
+        assertDoesNotThrow(() -> publisher.publishMessage(5L, 4, 1L, 4L, LocalDateTime.now()));
+        assertDoesNotThrow(() -> publisher.publishAnnouncement(1L, LocalDateTime.now()));
+
+        verify(registry).sendToUser(eq(5L), anyMap());
+        verify(registry).broadcast(anyMap());
     }
 }
