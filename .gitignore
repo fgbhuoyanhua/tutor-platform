@@ -69,3 +69,8 @@ docs/**
 
 # Agent 技能目录（junction 到工作区技能库，不提交）
 .dsh/
+
+# 本地编译解包目录、Vite 运行日志与运行期上传目录（仅移出版本跟踪，本地文件保留）
+.tmp_compile/
+web-app/vite.log
+uploads/
